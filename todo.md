@@ -3190,3 +3190,12 @@ Arquivos: docs/specs/SPEC-reparo-user-condominios-2026-11-16.md, docs/reparo-use
 - [ ] Implantar e homologar na VPS somente em etapa autorizada separadamente; não misturar BTG, reparo de userCondominios ou Central Jurídica.
 
 Referências: docs/specs/SPEC-documentos-dados-condominio-2026-11-17.md e tasks/plan-documentos-dados-condominio.md. Sem schema/migration/dependências/cadastro/permissões/credenciais/documentos antigos ou VPS alterados. Novo contexto de PDF não repopula valores e revalida antes do storage; impressão usa validação sem dados. Ramo antigo/tabelasHTML preservados. Renderizador simplificado/Helvetica/tabelas e URLs públicas antigos mantêm seus limites; nenhuma correção retroativa ou prova InnoDB/produção prometida.
+
+## Evolução — escopo condominial do Cobrador (28/11/2026)
+- [x] Usuário aprovou ampliar somente o alcance condominial do Cobrador, mantendo ações/RBAC atuais, Síndico restrito, legado NULL e sem concessão em lote.
+- [x] Frontend: opção Todos/Selecionados, novo Cobrador inicia em Todos, edição legada preserva NULL, filtro usa statusCadastro e estados de carregamento/erro/ausência não simulam lista vazia.
+- [x] Backend: tenant-guard, gestão transacional, autenticação, visibilidade, carteira global/restrita, futuros/inativos, principal opcional, revogação, rollback e auditoria cobertos.
+- [x] Consumidores de identidade, financeiro, documentos e relatórios revisados; alcance não concedeu ações jurídicas, administrativas ou BTG.
+- [x] Validação concluída: 148 arquivos, 3.668 testes aprovados e 1 teste externo opt-in ignorado; TypeScript, build e diff check aprovados.
+- [x] Checkpoint de desenvolvimento salvo em fadc350b; sem banco real, migration, cadastro/grant em lote ou deploy VPS.
+- [ ] Implantar e homologar na VPS somente em etapa posterior autorizada.
