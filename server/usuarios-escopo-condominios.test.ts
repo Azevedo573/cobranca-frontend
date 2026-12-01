@@ -16,7 +16,7 @@ const novo = { name: "Fixture", email: "novo@example.invalid", password: "SenhaF
 function fixture(user = target) {
   const state = { tables: {
     users: [structuredClone(actor), structuredClone(user)] as any[],
-    condominios: [{ id: 10, statusCadastro: "ativo" }, { id: 20, statusCadastro: "ativo" }, { id: 30, statusCadastro: "inativo" }],
+    condominios: [{ id: 10, statusCadastro: "ativo" }, { id: 20, statusCadastro: "ativo" }, { id: 30, statusCadastro: "inativo" }, { id: 40, statusCadastro: "arquivado" }],
     userCondominios: [{ userId: 2, condominioId: 10, isActive: 1 }] as any[],
     auditLogs: [] as any[],
   } as Record<string, any[]>, failAudit: false, failLinks: false, locks: [] as string[] };
@@ -80,7 +80,7 @@ describe("CRUD transacional de escopo condominial", () => {
     expect(block.match(/escopoCondominios: z.enum\(\["selecionados", "todos"\]\).optional\(\)/g)).toHaveLength(2);
     expect(block.match(/condominioId: z.number\(\).int\(\).positive\(\).nullable\(\).optional\(\)/g)).toHaveLength(2);
   });
-  it.each(["advogado", "colaborador"] as const)("cria %s global sem principal e sem vínculos artificiais", async role => {
+  it.each(["advogado", "colaborador", "cobrador"] as const)("cria %s global sem principal e sem vínculos artificiais", async role => {
     const { db, state } = fixture();
     const result = await criarUsuarioComEscopo(db, 1, { ...novo, role, escopoCondominios: "todos", condominioIds: [], condominioId: null });
     expect(result[0].insertId).toBeGreaterThan(0);
@@ -110,7 +110,7 @@ describe("CRUD transacional de escopo condominial", () => {
     await expect(criarUsuarioComEscopo(db, 1, { ...novo, ...input } as any)).rejects.toThrow();
     expect(state.tables).toEqual(before);
   });
-  it.each(["admin", "sindico", "cobrador"] as const)("rejeita qualquer escopo explícito para %s", async role => {
+  it.each(["admin", "sindico"] as const)("rejeita qualquer escopo explícito para %s", async role => {
     const { db } = fixture();
     for (const escopoCondominios of ["todos", "selecionados"] as const) {
       await expect(criarUsuarioComEscopo(db, 1, { ...novo, role, escopoCondominios, condominioIds: [10] })).rejects.toThrow();
@@ -120,7 +120,7 @@ describe("CRUD transacional de escopo condominial", () => {
     const { db, state } = fixture(); await criarUsuarioComEscopo(db, 1, { ...novo, role: "admin" });
     expect(state.tables.users.at(-1)).toMatchObject({ escopoCondominios: null, condominioId: null });
   });
-  it.each(["sindico", "cobrador"] as const)("%s conserva cadastro restrito", async role => {
+  it.each(["sindico"] as const)("%s conserva cadastro restrito", async role => {
     const { db, state } = fixture(); await criarUsuarioComEscopo(db, 1, { ...novo, role, condominioIds: [10] });
     expect(state.tables.users.at(-1)).toMatchObject({ escopoCondominios: null, condominioId: 10 });
   });
@@ -139,7 +139,7 @@ describe("CRUD transacional de escopo condominial", () => {
     expect(JSON.parse(state.tables.auditLogs[0].beforeData).escopoCondominios).toBe("todos");
     expect(JSON.parse(state.tables.auditLogs[0].afterData).condominioIds).toEqual([20]);
   });
-  it.each(["sindico", "cobrador"] as const)("troca global para %s exige carteira e limpa escopo", async role => {
+  it.each(["sindico"] as const)("troca global para %s exige carteira e limpa escopo", async role => {
     const { db, state } = fixture({ ...target, escopoCondominios: "todos", condominioId: null } as any);
     state.tables.userCondominios = [];
     await expect(atualizarUsuarioComEscopo(db, 1, { id: 2, role })).rejects.toThrow();
@@ -189,7 +189,7 @@ describe("CRUD transacional de escopo condominial", () => {
     { escopoCondominios: "selecionados", condominioIds: [] },
     { condominioIds: [20], condominioId: 10 },
     { condominioIds: [30] }, { condominioIds: [20, 20] },
-    { role: "cobrador", escopoCondominios: "selecionados", condominioIds: [10] },
+    { role: "sindico", escopoCondominios: "selecionados", condominioIds: [10] },
   ])("nega update inválido e preserva estado %j", async input => {
     const { db, state } = fixture(); const before = structuredClone(state.tables);
     await expect(atualizarUsuarioComEscopo(db, 1, { id: 2, ...input } as any)).rejects.toThrow();
@@ -241,6 +241,167 @@ describe("visibilidade no condomínio: explícitos vs legado", () => {
     expect(usuarioVisivelNoCondominio(selected, 20, false, [20])).toBe(false);
     expect(usuarioVisivelNoCondominio(target, 10, false, [])).toBe(true);
     expect(usuarioVisivelNoCondominio(target, 20, true, [20])).toBe(false);
-    expect(usuarioVisivelNoCondominio({ ...selected, role: "cobrador", escopoCondominios: "todos" }, 20, true, [])).toBe(false);
+    expect(usuarioVisivelNoCondominio({ ...selected, role: "cobrador", escopoCondominios: "todos" }, 20, true, [])).toBe(true);
+    expect(usuarioVisivelNoCondominio({ ...selected, role: "sindico", escopoCondominios: "todos" }, 20, true, [])).toBe(false);
+  });
+});
+
+describe("Cobrador — gestão e visibilidade de carteira", () => {
+  const cobrador = { ...target, role: "cobrador" };
+  const novoCobrador = { ...novo, role: "cobrador" as const };
+
+  it.each([undefined, null, 20])("cadastro global aceita principal opcional %s sem links ou admin principal", async condominioId => {
+    const { db, state } = fixture(cobrador);
+    const links = structuredClone(state.tables.userCondominios);
+    await criarUsuarioComEscopo(db, 1, { ...novoCobrador, escopoCondominios: "todos", condominioId });
+    const criado = state.tables.users.at(-1);
+    expect(criado).toMatchObject({ role: "cobrador", escopoCondominios: "todos", condominioId: condominioId ?? null, isPrimaryAdmin: 0 });
+    expect(state.tables.userCondominios).toEqual(links);
+    expect(JSON.parse(state.tables.auditLogs[0].afterData)).toMatchObject({ role: "cobrador", escopoCondominios: "todos", condominioIds: [], condominioId: condominioId ?? null });
+  });
+  it.each([undefined, "selecionados"] as const)("cadastro restrito com escopo %s mantém apenas seleção ativa", async escopoCondominios => {
+    const { db, state } = fixture(cobrador);
+    await criarUsuarioComEscopo(db, 1, { ...novoCobrador, escopoCondominios, condominioIds: [10, 20], condominioId: 20 });
+    const criado = state.tables.users.at(-1);
+    expect(criado).toMatchObject({ role: "cobrador", escopoCondominios: "selecionados", condominioId: 20 });
+    expect(state.tables.userCondominios.filter(v => v.userId === criado.id && v.isActive === 1).map(v => v.condominioId)).toEqual([10, 20]);
+  });
+  it.each([
+    {}, { condominioIds: [] }, { escopoCondominios: "selecionados", condominioIds: [] },
+    { escopoCondominios: "todos", condominioIds: [10] },
+    { condominioIds: [10, 10] }, { condominioIds: [30] }, { condominioIds: [40] }, { condominioIds: [999] },
+    { condominioIds: [10], condominioId: 20 }, { condominioIds: [10], condominioId: null },
+    { escopoCondominios: "todos", condominioId: 30 }, { escopoCondominios: "todos", condominioId: 40 },
+  ])("cadastro e edição rejeitam combinação inválida %j sem concessão parcial", async input => {
+    const { db, state } = fixture(cobrador);
+    const before = structuredClone(state.tables);
+    await expect(criarUsuarioComEscopo(db, 1, { ...novoCobrador, ...input } as any)).rejects.toThrow();
+    expect(state.tables).toEqual(before);
+    if (Object.keys(input).length) {
+      await expect(atualizarUsuarioComEscopo(db, 1, { id: 2, ...input } as any)).rejects.toThrow();
+      expect(state.tables).toEqual(before);
+    }
+  });
+  it.each([null, undefined])("nome/senha/status/no-op preservam escopo legado %s, inclusive links históricos", async escopoCondominios => {
+    const { db, state } = fixture({ ...cobrador, escopoCondominios } as any);
+    state.tables.condominios[0].statusCadastro = "inativo";
+    const links = structuredClone(state.tables.userCondominios);
+    await atualizarUsuarioComEscopo(db, 1, { id: 2, name: "Nome fixture alterado" });
+    await atualizarUsuarioComEscopo(db, 1, { id: 2, password: "SenhaNovaFixture2026" });
+    await atualizarUsuarioComEscopo(db, 1, { id: 2, isActive: 0 });
+    await atualizarUsuarioComEscopo(db, 1, { id: 2, isActive: 1 });
+    await atualizarUsuarioComEscopo(db, 1, { id: 2 });
+    expect(state.tables.users[1].escopoCondominios).toBe(escopoCondominios);
+    expect(state.tables.users[1]).toMatchObject({ role: "cobrador", condominioId: 10, isActive: 1 });
+    expect(state.tables.userCondominios).toEqual(links);
+    expect(state.tables.auditLogs).toHaveLength(5);
+    for (const log of state.tables.auditLogs) expect(JSON.parse(log.afterData)).toMatchObject({ escopoCondominios: null, condominioIds: [10] });
+    expect(JSON.stringify(state.tables.auditLogs)).not.toMatch(/SenhaNova|password|Nome fixture|example.invalid|\$2[aby]\$/);
+  });
+  it("edição explicitamente promove legado para todos, revoga links, altera/remove preferência e audita", async () => {
+    const { db, state } = fixture(cobrador);
+    await atualizarUsuarioComEscopo(db, 1, { id: 2, escopoCondominios: "todos", condominioId: null });
+    expect(state.tables.users[1]).toMatchObject({ role: "cobrador", escopoCondominios: "todos", condominioId: null });
+    expect(state.tables.userCondominios).toEqual([{ userId: 2, condominioId: 10, isActive: 0 }]);
+    expect(JSON.parse(state.tables.auditLogs[0].beforeData)).toMatchObject({ role: "cobrador", escopoCondominios: null, condominioId: 10, condominioIds: [10] });
+    expect(JSON.parse(state.tables.auditLogs[0].afterData)).toMatchObject({ role: "cobrador", escopoCondominios: "todos", condominioId: null, condominioIds: [] });
+    await atualizarUsuarioComEscopo(db, 1, { id: 2, condominioId: 20 });
+    expect(state.tables.users[1].condominioId).toBe(20);
+    expect(state.tables.userCondominios.filter(v => v.isActive === 1)).toEqual([]);
+    await atualizarUsuarioComEscopo(db, 1, { id: 2, condominioId: null });
+    expect(state.tables.users[1]).toMatchObject({ escopoCondominios: "todos", condominioId: null });
+  });
+  it("global omitido preserva carteira ao editar nome e revogação selecionada exige IDs válidos", async () => {
+    const { db, state } = fixture({ ...cobrador, escopoCondominios: "todos", condominioId: null } as any);
+    state.tables.userCondominios = [];
+    await atualizarUsuarioComEscopo(db, 1, { id: 2, name: "Nome fixture" });
+    expect(state.tables.users[1]).toMatchObject({ escopoCondominios: "todos", condominioId: null });
+    const before = structuredClone(state.tables);
+    await expect(atualizarUsuarioComEscopo(db, 1, { id: 2, escopoCondominios: "selecionados" })).rejects.toThrow(/ao menos um/i);
+    expect(state.tables).toEqual(before);
+    await atualizarUsuarioComEscopo(db, 1, { id: 2, escopoCondominios: "selecionados", condominioIds: [20] });
+    expect(state.tables.users[1]).toMatchObject({ role: "cobrador", escopoCondominios: "selecionados", condominioId: 20 });
+    expect(state.tables.userCondominios.filter(v => v.isActive === 1).map(v => v.condominioId)).toEqual([20]);
+    expect(JSON.parse(state.tables.auditLogs.at(-1).beforeData).escopoCondominios).toBe("todos");
+    expect(JSON.parse(state.tables.auditLogs.at(-1).afterData).condominioIds).toEqual([20]);
+  });
+  it.each([
+    ["advogado", "cobrador"], ["colaborador", "cobrador"], ["cobrador", "advogado"], ["cobrador", "colaborador"],
+  ] as const)("troca %s → %s preserva global e principal sem gerar carteira", async (from, role) => {
+    const { db, state } = fixture({ ...target, role: from, escopoCondominios: "todos", condominioId: 20 } as any);
+    state.tables.userCondominios = [];
+    await atualizarUsuarioComEscopo(db, 1, { id: 2, role });
+    expect(state.tables.users[1]).toMatchObject({ role, escopoCondominios: "todos", condominioId: 20 });
+    expect(state.tables.userCondominios).toEqual([]);
+    expect(JSON.parse(state.tables.auditLogs[0].beforeData).role).toBe(from);
+    expect(JSON.parse(state.tables.auditLogs[0].afterData).role).toBe(role);
+  });
+  it.each([["sindico", "cobrador"], ["cobrador", "sindico"]] as const)("troca legado %s → %s não concede global", async (from, role) => {
+    const { db, state } = fixture({ ...target, role: from });
+    await atualizarUsuarioComEscopo(db, 1, { id: 2, role });
+    expect(state.tables.users[1]).toMatchObject({ role, escopoCondominios: null, condominioId: 10 });
+    expect(state.tables.userCondominios.filter(v => v.isActive === 1).map(v => v.condominioId)).toEqual([10]);
+  });
+  it("Síndico pode virar Cobrador global somente por escolha explícita", async () => {
+    const { db, state } = fixture({ ...target, role: "sindico" });
+    await atualizarUsuarioComEscopo(db, 1, { id: 2, role: "cobrador", escopoCondominios: "todos", condominioId: null });
+    expect(state.tables.users[1]).toMatchObject({ role: "cobrador", escopoCondominios: "todos", condominioId: null });
+    expect(state.tables.userCondominios.filter(v => v.isActive === 1)).toEqual([]);
+  });
+  it("Cobrador global → Síndico exige carteira explícita e não usa principal como grant", async () => {
+    const { db, state } = fixture({ ...cobrador, escopoCondominios: "todos", condominioId: 20 } as any);
+    state.tables.userCondominios = [];
+    const before = structuredClone(state.tables);
+    await expect(atualizarUsuarioComEscopo(db, 1, { id: 2, role: "sindico" })).rejects.toThrow(/ao menos um/i);
+    expect(state.tables).toEqual(before);
+    for (const escopoCondominios of ["todos", "selecionados"] as const) {
+      await expect(atualizarUsuarioComEscopo(db, 1, { id: 2, role: "sindico", escopoCondominios, condominioIds: [20] })).rejects.toThrow(/incompatível/i);
+      expect(state.tables).toEqual(before);
+    }
+    await atualizarUsuarioComEscopo(db, 1, { id: 2, role: "sindico", condominioIds: [10] });
+    expect(state.tables.users[1]).toMatchObject({ role: "sindico", escopoCondominios: null, condominioId: 10 });
+  });
+  it("Cobrador selecionado → Síndico mantém carteira, limpa escopo sem ampliar alcance", async () => {
+    const { db, state } = fixture({ ...cobrador, escopoCondominios: "selecionados" } as any);
+    await atualizarUsuarioComEscopo(db, 1, { id: 2, role: "sindico" });
+    expect(state.tables.users[1]).toMatchObject({ role: "sindico", escopoCondominios: null, condominioId: 10 });
+    expect(state.tables.userCondominios.filter(v => v.isActive === 1).map(v => v.condominioId)).toEqual([10]);
+  });
+  it.each(["audit", "links"])("falha %s faz rollback integral de Cobrador create/update global", async failure => {
+    const { db, state } = fixture(cobrador); const before = structuredClone(state.tables);
+    if (failure === "audit") state.failAudit = true; else state.failLinks = true;
+    await expect(criarUsuarioComEscopo(db, 1, { ...novoCobrador, escopoCondominios: "todos", condominioId: null })).rejects.toThrow(failure);
+    expect(state.tables).toEqual(before);
+    await expect(atualizarUsuarioComEscopo(db, 1, { id: 2, escopoCondominios: "todos", condominioId: null })).rejects.toThrow(failure);
+    expect(state.tables).toEqual(before);
+  });
+  it.each([{ role: "cobrador" }, { isActive: 0 }, { isDeleted: 1 }])("admin fresco inválido %j não salva global nem links", async change => {
+    const { db, state } = fixture(cobrador); Object.assign(state.tables.users[0], change);
+    const before = structuredClone(state.tables);
+    await expect(criarUsuarioComEscopo(db, 1, { ...novoCobrador, escopoCondominios: "todos" })).rejects.toThrow(/Administrador ativo/i);
+    await expect(atualizarUsuarioComEscopo(db, 1, { id: 2, escopoCondominios: "todos" })).rejects.toThrow(/Administrador ativo/i);
+    expect(state.tables).toEqual(before);
+  });
+  it("listagem Cobrador respeita global/restrito/legado, ativos futuros e revogação de vínculos", async () => {
+    const { db, state } = fixture(cobrador);
+    state.tables.users.push({ ...cobrador, id: 3, escopoCondominios: "todos", condominioId: null, passwordHash: "hash-fixture" },
+      { ...cobrador, id: 4, escopoCondominios: "selecionados", condominioId: 10 },
+      { ...cobrador, id: 5, escopoCondominios: "todos", isDeleted: 1 },
+      { ...cobrador, id: 6, escopoCondominios: "todos", role: "sindico" });
+    state.tables.userCondominios.push({ userId: 4, condominioId: 20, isActive: 1 });
+    expect((await listarUsuariosPorCondominio(db, 10, false)).map(u => u.id)).toEqual([2, 3]);
+    const lista = await listarUsuariosPorCondominio(db, 20, false);
+    expect(lista.map(u => u.id)).toEqual([3, 4]);
+    expect(lista[0]).not.toHaveProperty("passwordHash");
+    expect((await listarUsuariosPorCondominio(db, 20, true)).map(u => u.id)).toEqual([3, 4, 5]);
+    state.tables.userCondominios.find(v => v.userId === 4).isActive = 0;
+    expect((await listarUsuariosPorCondominio(db, 20, false)).map(u => u.id)).toEqual([3]);
+    state.tables.condominios.push({ id: 999, statusCadastro: "ativo" });
+    expect((await listarUsuariosPorCondominio(db, 999, false)).map(u => u.id)).toEqual([3]);
+    expect(await listarUsuariosPorCondominio(db, 30, false)).toEqual([]);
+    expect(await listarUsuariosPorCondominio(db, 40, false)).toEqual([]);
+    expect(await listarUsuariosPorCondominio(db, 888, false)).toEqual([]);
+    state.tables.condominios[1].statusCadastro = "inativo";
+    expect(await listarUsuariosPorCondominio(db, 20, false)).toEqual([]);
   });
 });

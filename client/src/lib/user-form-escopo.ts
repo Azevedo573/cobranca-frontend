@@ -48,8 +48,19 @@ export type CreateUserPayload = AccessPayload & {
   role: UserRole;
   isActive: 0 | 1;
 };
-export const isScopeEligible = (role: string) => role === "advogado" || role === "colaborador";
+export const isScopeEligible = (role: string) => role === "advogado" || role === "colaborador" || role === "cobrador";
 export const isGlobalScope = (data: UserFormData) => isScopeEligible(data.role) && data.escopoCondominios === "todos";
+
+// Condominium DTOs use statusCadastro; isActive belongs to users and links.
+export function selectActiveCondominios<T extends { statusCadastro?: string | null }>(condominios: readonly T[] | undefined): T[] {
+  return condominios?.filter(condominio => condominio.statusCadastro === "ativo") ?? [];
+}
+export function getCondominiosAvailability(options: { loading: boolean; error: boolean; activeCount: number }): "loading" | "error" | "empty" | "ready" {
+  if (options.error) return "error";
+  if (options.loading) return "loading";
+  return options.activeCount ? "ready" : "empty";
+}
+
 const accessKeys = ["role", "escopoCondominios", "condominioId", "condominioIds"] as const;
 const sameIds = (a: string[], b: string[]) => {
   const sortedB = [...b].sort();
@@ -61,7 +72,7 @@ const sameField = (a: UserFormData, b: UserFormData, key: keyof UserFormData) =>
 export function createUserFormSession(userId: number | null): UserFormSession {
   return {
     userId,
-    data: { name: "", email: "", password: "", role: "cobrador", escopoCondominios: null, condominioId: "", condominioIds: [], isActive: 1 },
+    data: { name: "", email: "", password: "", role: "cobrador", escopoCondominios: userId === null ? "todos" : null, condominioId: "", condominioIds: [], isActive: 1 },
     baseline: null,
     dirty: {},
     hydrated: userId === null,
@@ -151,7 +162,7 @@ export function validateUserForm(session: UserFormSession, activeIds: number[]):
   if (data.password.trim() && (data.password.length < 10 || data.password.length > 128 || !/[a-z]/.test(data.password) || !/[A-Z]/.test(data.password) || !/\d/.test(data.password))) return "A senha deve ter de 10 a 128 caracteres, letra maiúscula, minúscula e número";
   const changed = hasAccessChanges(session);
   if (session.userId === null || changed) {
-    if (!isScopeEligible(data.role) && data.escopoCondominios !== null) return "Este perfil não permite escopo global profissional.";
+    if (!isScopeEligible(data.role) && data.escopoCondominios !== null) return "Este perfil não permite escopo explícito de condomínios.";
     if (isScopeEligible(data.role) && data.escopoCondominios === null && session.userId === null) return "Escolha o acesso aos condomínios.";
     if (isGlobalScope(data)) {
       if (data.condominioIds.length) return "O acesso global não deve conter vínculos individuais.";

@@ -165,7 +165,7 @@ beforeEach(() => {
 });
 
 describe("JWT assinado: identidade fresca, nunca concessão de role/carteira", () => {
-  it.each(["advogado", "colaborador"])("%s explícito autentica apesar da preferência antiga inativa", async role => {
+  it.each(["advogado", "colaborador", "cobrador"])("%s explícito autentica apesar da preferência antiga inativa", async role => {
     fixture.user.role = role;
     const signed = await token({ authType: "custom", userId: 701, condominioId: 90, role: "admin", escopoCondominios: "todos" });
     const user = await verifyCustomToken(signed);
@@ -197,9 +197,24 @@ describe("JWT assinado: identidade fresca, nunca concessão de role/carteira", (
     expect(await verifyCustomToken(await token({ authType: "custom", userId: 701, condominioId: 91 }))).not.toBeNull();
     expect(await verifyCustomToken(await token({ authType: "custom", userId: 701, condominioId: 92 }))).toBeNull();
   });
-  it.each(["sindico", "cobrador"])("%s não recebe exceção explícita de identidade", async role => {
+  it.each(["sindico"])("%s não recebe exceção explícita de identidade", async role => {
     fixture.user.role = role;
     expect(await verifyCustomToken(await token({ authType: "custom", userId: 701, condominioId: 90 }))).toBeNull();
+  });
+  it.each(["todos", "selecionados"])("Cobrador %s autentica sem principal no JWT, sem usar claims para conceder alcance", async scope => {
+    fixture.user.role = "cobrador"; fixture.user.escopoCondominios = scope; fixture.user.condominioId = null;
+    const user = await verifyCustomToken(await token({ authType: "custom", userId: 701, role: "admin", escopoCondominios: "todos" }));
+    expect(user).toMatchObject({ role: "cobrador", escopoCondominios: scope, condominioId: null });
+    await expect(assertCondominioAccess(user!, 91)).resolves.toBeUndefined();
+    if (scope === "selecionados") await expect(assertCondominioAccess(user!, 92)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(fixture.upsert).not.toHaveBeenCalled(); expect(fixture.post).not.toHaveBeenCalled();
+  });
+  it("Cobrador NULL não recebe alcance pelo claim global e preserva login vinculado", async () => {
+    fixture.user.role = "cobrador"; fixture.user.escopoCondominios = null;
+    expect(await verifyCustomToken(await token({ authType: "custom", userId: 701, condominioId: 90, escopoCondominios: "todos" }))).toBeNull();
+    expect(await verifyCustomToken(await token({ authType: "custom", userId: 701, condominioId: 91 }))).not.toBeNull();
+    expect(await verifyCustomToken(await token({ authType: "custom", userId: 701, condominioId: 92 }))).toBeNull();
+    expect(fixture.user.escopoCondominios).toBeNull();
   });
   it.each([{ isActive: 0 }, { isDeleted: 1 }])("custom nega usuário revogado %j", async change => {
     Object.assign(fixture.user, change);
@@ -262,6 +277,12 @@ describe("prefixos e cache RBAC", () => {
   });
   it("global com preferência inativa recebe contexto único ativo sem sentinela admin", async () => {
     await expect(consumer.createCaller(ctx()).tenant()).resolves.toEqual({ role: "advogado", id: 91 });
+  });
+  it("Cobrador global usa contexto ativo e continua negado no prefixo administrativo", async () => {
+    fixture.user.role = "cobrador";
+    await expect(consumer.createCaller(ctx()).tenant()).resolves.toEqual({ role: "cobrador", id: 91 });
+    await expect(consumer.createCaller(ctx()).admin()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(fixture.user.role).toBe("cobrador");
   });
   it("NULL conserva rejeição do principal inativo no prefixo legado", async () => {
     fixture.user.escopoCondominios = null;

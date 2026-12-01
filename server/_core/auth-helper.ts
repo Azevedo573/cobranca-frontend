@@ -58,7 +58,7 @@ export async function verifyCustomToken(token: string | undefined | null): Promi
 
     // Escopo explícito persistido separa identidade da antiga preferência do JWT.
     // Carteira/perfil continuam sendo autorizados pelos guards, não por este token.
-    if ((user.role === "advogado" || user.role === "colaborador") &&
+    if ((user.role === "advogado" || user.role === "colaborador" || user.role === "cobrador") &&
         (user.escopoCondominios === "todos" || user.escopoCondominios === "selecionados")) {
       await db.update(users).set({ lastSignedIn: new Date() }).where(eq(users.id, user.id));
       return user;

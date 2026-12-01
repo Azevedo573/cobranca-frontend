@@ -98,7 +98,7 @@ describe("user form: legacy preservation and differential payload", () => {
 });
 
 describe("user form: eligible global scope is not RBAC", () => {
-  it.each(["advogado", "colaborador"] as const)("offers recommended global for new %s, requiring acknowledgement", role => {
+  it.each(["advogado", "colaborador", "cobrador"] as const)("offers recommended global for new %s, requiring acknowledgement", role => {
     const draft = fresh(role);
     expect(isScopeEligible(role)).toBe(true);
     expect(draft.data.escopoCondominios).toBe("todos");
@@ -108,7 +108,7 @@ describe("user form: eligible global scope is not RBAC", () => {
     expect(buildCreateUserPayload(confirmed(draft))).toMatchObject({ role, escopoCondominios: "todos", condominioIds: [], condominioId: null });
     expect(buildCreateUserPayload(confirmed(draft))).not.toHaveProperty("profileId");
   });
-  it.each(["admin", "sindico", "cobrador"] as const)("never offers or sends professional scope to %s", role => {
+  it.each(["admin", "sindico"] as const)("never offers or sends explicit scope to %s", role => {
     const draft = fresh(role);
     expect(isScopeEligible(role)).toBe(false);
     expect(changeUserScope(draft, "todos")).toBe(draft);
@@ -151,6 +151,9 @@ describe("user form: eligible global scope is not RBAC", () => {
     expect(userScopeLabel("advogado", "todos")).toMatch(/Todos os ativos/);
     expect(userScopeLabel("colaborador", "selecionados")).toBe("Selecionados");
     expect(userScopeLabel("advogado", null)).toMatch(/Legado/);
+    expect(userScopeLabel("cobrador", "todos")).toMatch(/Todos os ativos/);
+    expect(userScopeLabel("cobrador", "selecionados")).toBe("Selecionados");
+    expect(userScopeLabel("cobrador", null)).toMatch(/Legado/);
   });
 });
 
@@ -210,7 +213,7 @@ describe("user form: selected validation, principal and role transitions", () =>
     expect(buildUpdateUserPayload(draft)).toEqual({ escopoCondominios: "selecionados", condominioIds: [1] });
     expect(validateUserForm(draft, [1])).toMatch(/administrativamente/);
   });
-  it.each(["sindico", "cobrador"] as const)("global to %s omits scope, requires selected IDs and confirms revocation", role => {
+  it.each(["sindico"] as const)("global to %s omits scope, requires selected IDs and confirms revocation", role => {
     const global = hydrateUserForm(createUserFormSession(17), { ...source, escopoCondominios: "todos", condominioId: null }, []);
     const changed = changeUserRole(global, role);
     expect(changed.data.escopoCondominios).toBeNull();
@@ -224,6 +227,78 @@ describe("user form: selected validation, principal and role transitions", () =>
     const draft = confirmed(changeUserRole(edit({ escopoCondominios: "todos" }), "admin"));
     expect(buildUpdateUserPayload(draft)).toEqual({ role: "admin", condominioIds: [], condominioId: null });
     expect(validateUserForm(draft, [])).toBeNull();
+  });
+});
+
+describe("user form: cobrador scope approval regressions", () => {
+  it("defaults only a new form to Cobrador and Todos without implicit acknowledgement", () => {
+    const created = createUserFormSession(null);
+    expect(created.data).toMatchObject({ role: "cobrador", escopoCondominios: "todos", condominioIds: [], condominioId: "" });
+    expect(created.globalAcknowledged).toBe(false);
+    expect(requiresGlobalAcknowledgement(created)).toBe(true);
+    expect(createUserFormSession(17).data.escopoCondominios).toBeNull();
+  });
+  it.each([null, "todos", "selecionados"] as const)("preserves Cobrador scope %s when editing personal data and status", scope => {
+    const original = hydrateUserForm(createUserFormSession(17), { ...source, role: "cobrador", escopoCondominios: scope, condominioId: scope === "todos" ? null : 1 }, scope === "todos" ? [] : links);
+    const draft = changeUserForm(original, { name: "Nome novo", password: "AnotherPass123", isActive: 0 });
+    expect(draft.data.escopoCondominios).toBe(scope);
+    expect(hasAccessChanges(draft)).toBe(false);
+    expect(requiresGlobalAcknowledgement(draft)).toBe(false);
+    expect(validateUserForm(draft, [])).toBeNull();
+    expect(buildUpdateUserPayload(draft)).toEqual({ name: "Nome novo", password: "AnotherPass123", isActive: 0 });
+  });
+  it("preserves an omitted legacy Cobrador scope and empty links without a grant", () => {
+    const { escopoCondominios: omitted, ...projection } = { ...source, role: "cobrador" as const };
+    const draft = changeUserForm(hydrateUserForm(createUserFormSession(17), projection, []), { name: "Nome novo" });
+    expect(draft.data.escopoCondominios).toBeNull();
+    expect(buildUpdateUserPayload(draft)).toEqual({ name: "Nome novo" });
+    expect(validateUserForm(draft, [])).toBeNull();
+  });
+  it("requires acknowledgement and administrative confirmation to grant Todos without changing Cobrador", () => {
+    const draft = changeUserScope(edit({ role: "cobrador" }), "todos");
+    expect(draft.data.role).toBe("cobrador");
+    expect(validateUserForm(draft, [1, 2])).toMatch(/ciente/);
+    expect(validateUserForm({ ...draft, globalAcknowledged: true }, [1, 2])).toMatch(/administrativamente/);
+    expect(validateUserForm(confirmed(draft), [])).toBeNull();
+    expect(buildUpdateUserPayload(confirmed(draft))).toEqual({ escopoCondominios: "todos", condominioIds: [], condominioId: null });
+  });
+  it("uses an optional valid principal for global Cobrador without creating a link", () => {
+    const global = fresh("cobrador");
+    expect(validateUserForm(confirmed(global), [])).toBeNull();
+    const preferred = changeUserPrincipal(global, "2");
+    expect(preferred.data.condominioIds).toEqual([]);
+    expect(validateUserForm(confirmed(preferred), [2])).toBeNull();
+    expect(validateUserForm(confirmed(preferred), [1])).toMatch(/principal ativo/);
+    expect(buildCreateUserPayload(confirmed(preferred))).toMatchObject({ role: "cobrador", escopoCondominios: "todos", condominioIds: [], condominioId: 2 });
+  });
+  it("requires valid selected links and confirmation when restricting global Cobrador", () => {
+    const global = hydrateUserForm(createUserFormSession(17), { ...source, role: "cobrador", escopoCondominios: "todos", condominioId: null }, []);
+    const selected = changeUserScope(global, "selecionados");
+    expect(validateUserForm(confirmed(selected), [1])).toMatch(/ao menos um/);
+    expect(validateUserForm(confirmed(changeUserVinculo(selected, "3", true)), [1])).toMatch(/ativos e válidos/);
+    const linked = changeUserVinculo(selected, "1", true);
+    expect(validateUserForm(linked, [1])).toMatch(/administrativamente/);
+    expect(validateUserForm(confirmed(linked), [1])).toBeNull();
+    expect(buildUpdateUserPayload(confirmed(linked))).toEqual({ escopoCondominios: "selecionados", condominioIds: [1] });
+    expect(linked.data.role).toBe("cobrador");
+  });
+  it("resets Cobrador confirmations on scope or role changes, but not personal data", () => {
+    const global = confirmed(fresh("cobrador"));
+    expect(changeUserForm(global, { name: "Nome novo" }).globalAcknowledged).toBe(true);
+    expect(changeUserScope(global, "selecionados")).toMatchObject({ globalAcknowledged: false, accessConfirmed: false });
+    expect(changeUserRole(global, "advogado")).toMatchObject({ globalAcknowledged: false, accessConfirmed: false });
+  });
+  it("keeps global scope when explicitly changing an eligible role to Cobrador, requiring review", () => {
+    const global = hydrateUserForm(createUserFormSession(17), { ...source, escopoCondominios: "todos", condominioId: null }, []);
+    const changed = changeUserRole(global, "cobrador");
+    expect(changed.data).toMatchObject({ role: "cobrador", escopoCondominios: "todos", condominioIds: [] });
+    expect(validateUserForm(changed, [])).toMatch(/ciente/);
+    expect(buildUpdateUserPayload(confirmed(changed))).toEqual({ role: "cobrador" });
+    expect(validateUserForm(confirmed(changed), [])).toBeNull();
+  });
+  it("rejects a forged global Sindico even when the acknowledgements are set", () => {
+    const forged = confirmed(changeUserForm(fresh("sindico"), { escopoCondominios: "todos" }));
+    expect(validateUserForm(forged, [1])).toMatch(/perfil não permite/);
   });
 });
 

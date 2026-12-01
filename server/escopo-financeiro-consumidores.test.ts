@@ -105,7 +105,7 @@ const createInput = () => ({ condominioId: 1, devedorId: 10, cobrancaIds: [100],
 function noWrites() { expect(mutations).toEqual([]); for (const m of [f.createDevedor, f.createCobranca, f.updateCobranca, f.deleteCobranca, f.importar, f.createAcordo, f.createParcelas, f.createLinks, f.updateAcordo, f.updateParcela, f.sequencial, f.custas, f.storage]) expect(m).not.toHaveBeenCalled(); }
 
 describe("escopo financeiro — consumidores reais com ORM mockado", () => {
-  it.each(["colaborador", "advogado"])("%s selecionado usa condomínio explicitamente autorizado, não principal", async role => { await appRouter.createCaller(context(role)).cobrancas.list({ condominioId: 2 }); expect(f.list).toHaveBeenCalledWith(2); });
+  it.each(["colaborador", "advogado", "cobrador"])("%s selecionado usa condomínio explicitamente autorizado, não principal", async role => { await appRouter.createCaller(context(role)).cobrancas.list({ condominioId: 2 }); expect(f.list).toHaveBeenCalledWith(2); });
   it("NULL colaborador mantém ternário histórico por principal", async () => { await appRouter.createCaller(context("colaborador", null)).cobrancas.list({ condominioId: 3 }); expect(f.list).toHaveBeenCalledWith(1); });
   it("NULL advogado mantém seletor histórico", async () => { await appRouter.createCaller(context("advogado", null)).cobrancas.list({ condominioId: 3 }); expect(f.list).toHaveBeenCalledWith(3); });
   it("global sem principal inclui futuro ativo sem vínculo", async () => { tables.condominios.push({ id: 4, statusCadastro: "ativo" }); await appRouter.createCaller(context("advogado", "todos", null)).cobrancas.list({ condominioId: 4 }); expect(f.list).toHaveBeenCalledWith(4); });
@@ -190,7 +190,7 @@ describe("escopo financeiro — consumidores reais com ORM mockado", () => {
     await expect(call).rejects.toMatchObject({ code: "FORBIDDEN" }); noWrites();
     expect(selects.some(q => q.table === "cobrancas")).toBe(false);
   });
-  it.each(["sindico", "cobrador"])("%s não recebe escopo todos indevido", async role => {
+  it.each(["sindico"])("%s não recebe escopo todos indevido", async role => {
     await expect(appRouter.createCaller(context(role, "todos")).cobrancas.list({ condominioId: 1 })).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(f.list).not.toHaveBeenCalled();
   });
@@ -229,5 +229,35 @@ describe("escopo financeiro — consumidores reais com ORM mockado", () => {
     const caller = appRouter.createCaller(context("admin", null, null)); tables.users[0].isActive = 0;
     await expect(caller.condominios.list()).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(selects.some(q => q.table === "condominios")).toBe(false);
+  });
+});
+
+describe("Cobrador — carteira ampliada sem privilégio administrativo", () => {
+  it("global sem principal consulta futuro ativo sem vínculo e exclui inativo/arquivado", async () => {
+    tables.userCondominios = [];
+    tables.condominios[1].statusCadastro = "inativo"; tables.condominios[2].statusCadastro = "arquivado";
+    tables.condominios.push({ id: 4, statusCadastro: "ativo" });
+    const caller = appRouter.createCaller(context("cobrador", "todos", null));
+    expect((await caller.condominios.list()).map(c => c.id)).toEqual([1, 4]);
+    await caller.cobrancas.list({ condominioId: 4 }); expect(f.list).toHaveBeenCalledWith(4);
+    await expect(caller.cobrancas.list({ condominioId: 2 })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(f.list).toHaveBeenCalledTimes(1); noWrites();
+  });
+  it("restrito recusa consulta direta de cobrança e condomínio externos antes da leitura", async () => {
+    const caller = appRouter.createCaller(context("cobrador", "selecionados", null));
+    await expect(caller.cobrancas.list({ condominioId: 3 })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(caller.cobrancas.getById({ id: 300 })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(f.list).not.toHaveBeenCalled(); expect(f.byId).not.toHaveBeenCalled(); noWrites();
+  });
+  it("revogação de Todos é observada por sessão já aberta", async () => {
+    const caller = appRouter.createCaller(context("cobrador", "todos", null));
+    await caller.cobrancas.list({ condominioId: 3 });
+    tables.users[0].escopoCondominios = "selecionados"; tables.userCondominios = [{ userId: 901, condominioId: 1, isActive: 1 }];
+    await expect(caller.cobrancas.list({ condominioId: 3 })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(f.list).toHaveBeenCalledTimes(1); noWrites();
+  });
+  it("global continua Cobrador e não lê gestão administrativa de usuários", async () => {
+    await expect(appRouter.createCaller(context("cobrador", "todos", null)).users.list()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(tables.users[0].role).toBe("cobrador"); noWrites();
   });
 });

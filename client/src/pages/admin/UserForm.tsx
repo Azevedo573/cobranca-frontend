@@ -10,13 +10,19 @@ import {
   buildCreateUserPayload, buildUpdateUserPayload, canSubmitUserForm, changeUserForm,
   changeUserPrincipal, changeUserRole, changeUserScope, changeUserVinculo,
   createUserFormSession, hasAccessChanges, hydrateUserForm, isGlobalScope,
-  isScopeEligible, requiresGlobalAcknowledgement, userFormInvalidationTargets,
+  getCondominiosAvailability, isScopeEligible, requiresGlobalAcknowledgement,
+  selectActiveCondominios, userFormInvalidationTargets, userScopeLabel,
   validateUserForm, type UserRole,
 } from "@/lib/user-form-escopo";
 import { ArrowLeft, Eye, EyeOff, Save } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useRoute } from "wouter";
 import { toast } from "sonner";
+
+const roleLabels: Record<UserRole, string> = {
+  admin: "Administrador", sindico: "Síndico", cobrador: "Cobrador",
+  colaborador: "Colaborador interno", advogado: "Advogado",
+};
 
 export default function UserForm() {
   const [, params] = useRoute("/admin/usuarios/:id");
@@ -38,7 +44,7 @@ function UserFormEditor({ userId }: { userId: number | null }) {
   const vinculosQuery = trpc.users.getVinculosCondominios.useQuery({ userId: userId! }, { enabled: isEdit && actorIsAdmin });
   const condominiosQuery = trpc.condominios.list.useQuery(undefined, { enabled: actorIsAdmin });
   const { data: condominios } = condominiosQuery;
-  const ativos = condominios?.filter(condominio => condominio.isActive === 1) ?? [];
+  const ativos = selectActiveCondominios(condominios);
 
   useEffect(() => {
     setSession(current => hydrateUserForm(current, userQuery.data, vinculosQuery.data));
@@ -78,6 +84,7 @@ function UserFormEditor({ userId }: { userId: number | null }) {
   const loading = authLoading || condominiosQuery.isFetching || (isEdit && (userQuery.isFetching || vinculosQuery.isFetching || !session.hydrated));
   const queryError = !!authError || condominiosQuery.isError || (isEdit && (userQuery.isError || vinculosQuery.isError || (userQuery.isSuccess && !userQuery.data)));
   const canSubmit = canSubmitUserForm(session, { pending: salvando, loading, error: queryError, actorIsAdmin });
+  const condominiosAvailability = getCondominiosAvailability({ loading, error: queryError, activeCount: ativos.length });
   const global = isGlobalScope(formData);
   const accessChanged = hasAccessChanges(session);
   const needsGlobalAcknowledgement = requiresGlobalAcknowledgement(session);
@@ -160,7 +167,7 @@ function UserFormEditor({ userId }: { userId: number | null }) {
                   <div className="space-y-2">
                     <Label htmlFor="condominioId">Condomínio principal (opcional)</Label>
                     <Select value={formData.condominioId || "none"} onValueChange={value => setSession(current => changeUserPrincipal(current, value === "none" ? "" : value))} disabled={!canSubmit}>
-                      <SelectTrigger id="condominioId"><SelectValue placeholder="Selecione o condomínio" /></SelectTrigger>
+                      <SelectTrigger id="condominioId"><SelectValue placeholder="Sem preferência (opcional)" /></SelectTrigger>
                       <SelectContent><SelectItem value="none">Sem preferência</SelectItem>{ativos.map(condominio => <SelectItem key={condominio.id} value={String(condominio.id)}>{condominio.name}</SelectItem>)}</SelectContent>
                     </Select>
                     <p className="text-xs text-muted-foreground">{global ? "Preferência de contexto inicial; não limita nem concede acesso. Pode ficar vazio." : "Contexto inicial após o login; deve estar na carteira autorizada. Sem preferência, será usado um condomínio autorizado."} Administradores mantêm visão global administrativa.</p>
@@ -171,7 +178,7 @@ function UserFormEditor({ userId }: { userId: number | null }) {
                 {isScopeEligible(formData.role) && <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
                   <Label htmlFor="escopoCondominios">Acesso aos condomínios *</Label>
                   <Select value={formData.escopoCondominios ?? ""} onValueChange={value => { if (value === "todos" || value === "selecionados") setSession(current => changeUserScope(current, value)); }} disabled={!canSubmit}>
-                    <SelectTrigger id="escopoCondominios"><SelectValue placeholder="Legado preservado — escolha apenas para alterar" /></SelectTrigger>
+                    <SelectTrigger id="escopoCondominios"><SelectValue placeholder={isEdit ? "Legado preservado — escolha apenas para alterar" : "Escolha o acesso aos condomínios"} /></SelectTrigger>
                     <SelectContent><SelectItem value="todos">Todos os condomínios ativos (recomendado para novos acessos)</SelectItem><SelectItem value="selecionados">Somente os condomínios selecionados</SelectItem></SelectContent>
                   </Select>
                   {!isEdit && <p className="text-xs text-muted-foreground">Recomendado: todos os condomínios ativos. A escolha só será concedida ao salvar por um administrador ativo.</p>}
@@ -179,18 +186,18 @@ function UserFormEditor({ userId }: { userId: number | null }) {
                 </div>}
 
                 {global ? <div role="note" className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-4 text-sm">
-                  <p><strong>Todos os condomínios ativos, atuais e futuros.</strong> Não é necessário selecionar vínculos nem condomínio principal. O perfil permanece {formData.role === "advogado" ? "Advogado" : "Colaborador interno"}, sem permissões administrativas adicionais.</p>
+                  <p><strong>Todos os condomínios ativos, atuais e futuros.</strong> Não é necessário selecionar vínculos nem condomínio principal. O perfil permanece {roleLabels[formData.role]}, sem permissões administrativas adicionais.</p>
                   {needsGlobalAcknowledgement && <label className="flex items-start gap-2"><Checkbox id="globalAcknowledged" checked={session.globalAcknowledged} disabled={!canSubmit} onCheckedChange={checked => setSession(current => ({ ...current, globalAcknowledged: checked === true }))} /><span>Estou ciente da concessão de acesso a todos os condomínios ativos atuais e futuros.</span></label>}
                 </div> : <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
                   <div><Label>Condomínios autorizados {formData.role !== "admin" && "*"}</Label><p className="mt-1 text-xs text-muted-foreground">{session.baseline?.escopoCondominios === null && !accessChanged ? "Carteira atual. Os vínculos serão preservados se não forem alterados." : "Acesso somente aos condomínios ativos marcados; selecione ao menos um para perfis não administrativos."}</p></div>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {ativos.map(condominio => { const id = String(condominio.id); return <label key={condominio.id} className="flex cursor-pointer items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm hover:bg-muted/50"><Checkbox checked={formData.condominioIds.includes(id)} disabled={!canSubmit} onCheckedChange={checked => setSession(current => changeUserVinculo(current, id, checked === true))} aria-label={`Autorizar acesso a ${condominio.name}`} /><span>{condominio.name}</span></label>; })}
                   </div>
-                  {!ativos.length && <p className="text-sm text-muted-foreground">Nenhum condomínio ativo disponível.</p>}
+                  {actorIsAdmin && condominiosAvailability === "empty" && <p className="text-sm text-muted-foreground">Nenhum condomínio ativo disponível.</p>}
                 </div>}
                 {accessChanged && <div role="alert" className="space-y-3 rounded-lg border border-amber-300 bg-amber-50/50 p-4 text-sm dark:bg-amber-950/20">
                   <p><strong>Confirmação administrativa de alteração de acesso.</strong> O perfil, alcance, principal ou carteira será alterado ao salvar. Trocar para selecionados restringe o acesso aos vínculos marcados e exclui futuros condomínios não selecionados.</p>
-                  <p className="text-xs">Perfil: {session.baseline?.role} → {formData.role}. Escopo: {session.baseline?.escopoCondominios ?? "legado"} → {formData.escopoCondominios ?? (formData.role === "admin" ? "administrativo" : "carteira do perfil")}. Carteira: {session.baseline?.condominioIds.length ?? 0} → {formData.condominioIds.length} vínculo(s).</p>
+                  <p className="text-xs">Perfil: {session.baseline && roleLabels[session.baseline.role]} → {roleLabels[formData.role]}. Escopo: {session.baseline && userScopeLabel(session.baseline.role, session.baseline.escopoCondominios)} → {userScopeLabel(formData.role, formData.escopoCondominios)}. Carteira: {session.baseline?.condominioIds.length ?? 0} → {formData.condominioIds.length} vínculo(s).</p>
                   <label className="flex items-start gap-2"><Checkbox id="accessConfirmed" checked={session.accessConfirmed} disabled={!canSubmit} onCheckedChange={checked => setSession(current => ({ ...current, accessConfirmed: checked === true }))} /><span>Como administrador, confirmo a alteração de acesso e eventual restrição desta carteira.</span></label>
                 </div>}
                 <div className="space-y-2">

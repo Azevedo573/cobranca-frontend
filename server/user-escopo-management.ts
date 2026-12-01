@@ -15,7 +15,7 @@ type CreateInput = CarteiraInput & { name: string; email: string; password: stri
 type UpdateInput = CarteiraInput & { id: number; name?: string; email?: string; password?: string; isActive?: number };
 type UserScope = { id: number; role: string; escopoCondominios?: Escopo; condominioId: number | null };
 type ScopeState = { role: string; escopoCondominios: Escopo; condominioId: number | null; condominioIds: number[] };
-const elegivel = (role: string) => role === "advogado" || role === "colaborador";
+const elegivel = (role: string) => role === "advogado" || role === "colaborador" || role === "cobrador";
 const invalid = (message: string): never => { throw new TRPCError({ code: "BAD_REQUEST", message }); };
 
 /** Serializa as mudanças administrativas e reconfirma o ator atual, nunca headers/JWT. */

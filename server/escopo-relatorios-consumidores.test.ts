@@ -127,7 +127,7 @@ describe("relatórios — carteira explícita com guard e caller reais", () => {
     const rows = result.rows ?? result.acordos;
     if (name !== "recuperacao") expect(rows).toHaveLength(1);
   });
-  it.each(["advogado", "colaborador"])("%s global sem principal inclui futuros ativos, não inativos", async role => {
+  it.each(["advogado", "colaborador", "cobrador"])("%s global sem principal inclui futuros ativos, não inativos", async role => {
     state.pessoa.role = role;
     const caller = appRouter.createCaller(contexto());
     expect((await caller.relatorios.extrato({})).totais.totalCobrado).toBe(300);
@@ -153,7 +153,7 @@ describe("relatórios — carteira explícita com guard e caller reais", () => {
     state.vinculos = [];
     await expect(caller.relatorios.extrato({})).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
-  it.each(["sindico", "cobrador"])("%s não herda todos indevido", async role => {
+  it.each(["sindico"])("%s não herda todos indevido", async role => {
     state.pessoa.role = role;
     await expect(appRouter.createCaller(contexto()).relatorios.extrato({})).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(reportQueries()).toHaveLength(0);
@@ -203,8 +203,8 @@ describe("relatórios — carteira explícita com guard e caller reais", () => {
 });
 
 describe("exportações — explícito ativo e contraste NULL", () => {
-  it.each(exports)("%s permite colaborador global sem principal e ID ativo", async name => {
-    state.pessoa.role = "colaborador";
+  it.each(exports)("%s permite perfil explícito global sem principal e ID ativo", async name => {
+    state.pessoa.role = "cobrador";
     await expect(appRouter.createCaller(contexto()).exportacao[name]({ condominioId: 2 })).resolves.toMatchObject({ success: true });
     const loader = name === "devedores" ? state.loadDevedores : name === "cobrancas" ? state.loadCobrancas : name === "acordos" ? state.loadAcordos : state.loadTentativas;
     expect(loader).toHaveBeenCalledWith(2);

@@ -71,7 +71,7 @@ beforeEach(() => {
 afterEach(() => { expect(fetch).not.toHaveBeenCalled(); vi.unstubAllGlobals(); });
 
 describe("CNAB e boletos — escopo explícito versus NULL", () => {
-  it.each(["advogado", "colaborador"])("%s selecionado usa input autorizado sem principal", async role => {
+  it.each(["advogado", "colaborador", "cobrador"])("%s selecionado usa input autorizado sem principal", async role => {
     user().role = role;
     await caller().cnab.listarRemessas({ condominioId: 2 }); await caller().cnab.listarRetornos({ condominioId: 2 });
     expect(mocks.remessas).toHaveBeenCalledWith(2); expect(mocks.retornos).toHaveBeenCalledWith(2);
@@ -177,7 +177,7 @@ describe("CNAB e boletos — escopo explícito versus NULL", () => {
     user().role = "admin"; user().condominioId = null;
     expect(await resolverCondominioRetornoDocumento(ctx("admin").user!)).toBe(0); expect(await condominiosPermitidosFilaCnab(ctx("admin").user!)).toBeUndefined();
   });
-  it.each(["sindico", "cobrador"])("%s nunca aceita todos", async role => {
+  it.each(["sindico"])("%s nunca aceita todos", async role => {
     user().role = role; user().escopoCondominios = "todos";
     await expect(caller().cnab.listarRemessas({ condominioId: 1 })).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
@@ -241,5 +241,19 @@ describe("modelos e anexos — tenant real e compartilhados especiais", () => {
     expect((await caller().modelosDocumento.list({}))[0].id).toBe(999); expect(mocks.listModelos).toHaveBeenCalledWith(null);
     await caller().modelosDocumento.update({ id: 902, nome: "fixture" }); expect(mocks.updateModelo).toHaveBeenCalledWith(902, { nome: "fixture" });
     await caller().modelosDocumento.deleteAnexo({ id: 1002 }); expect(mocks.deleteAnexo).toHaveBeenCalledWith(1002);
+  });
+});
+
+describe("Cobrador — consumidores documentais com carteira explícita", () => {
+  it("global lista modelos de ativos e compartilhados, mas nega condomínio inativo", async () => {
+    user().role = "cobrador"; user().escopoCondominios = "todos";
+    expect((await caller().modelosDocumento.list({})).map(item => item.id)).toEqual([901, 902, 903]);
+    await expect(caller().modelosDocumento.list({ condominioId: 4 })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(mocks.storage).not.toHaveBeenCalled(); expect(fixture.state.writes).toEqual([]);
+  });
+  it("selecionado nega PDF externo antes de geração e storage", async () => {
+    user().role = "cobrador";
+    await expect(caller().modelosDocumento.gerarPDF({ modeloId: 902 })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(mocks.pdf).not.toHaveBeenCalled(); expect(mocks.storage).not.toHaveBeenCalled();
   });
 });

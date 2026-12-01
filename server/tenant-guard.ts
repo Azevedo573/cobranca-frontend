@@ -80,7 +80,7 @@ export async function getCarteiraCondominialAtual(actor: TenantActor): Promise<C
     throw acessoNegado("Identidade ou perfil atualizado indisponível. Entre novamente.");
   }
   const escopo = atual.escopoCondominios ?? null;
-  const elegivel = atual.role === "advogado" || atual.role === "colaborador";
+  const elegivel = atual.role === "advogado" || atual.role === "colaborador" || atual.role === "cobrador";
   if (escopo !== null && !elegivel) throw acessoNegado("Escopo incompatível com o perfil.");
   if (escopo !== null && escopo !== "todos" && escopo !== "selecionados") {
     throw acessoNegado("Escopo de condomínios inválido.");
