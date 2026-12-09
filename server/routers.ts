@@ -53,6 +53,14 @@ export function assertDemandaTenant(scope: DemandaScope, condominioId?: number |
   }
 }
 
+/** Atribui (ou remove) o perfil de permissões de um usuário e invalida o cache de permissões dele. */
+async function atribuirPerfilUsuario(userId: number, profileId: number | null, atorId: number) {
+  const { assignProfileToUser } = await import("./db-profiles");
+  const { invalidatePermCache } = await import("./rbac");
+  await assignProfileToUser(userId, profileId, atorId);
+  invalidatePermCache(userId);
+}
+
 function demandaTargetUser(scope: DemandaScope, targetUserId?: number) {
   if (targetUserId && targetUserId !== scope.actor.id && !scope.admin) {
     throw new TRPCError({ code: "FORBIDDEN", message: "Preferências pessoais não podem ser alteradas por outro usuário" });
@@ -2441,12 +2449,20 @@ export const appRouter = router({
       condominioId: z.number().int().positive().nullable().optional(),
       condominioIds: z.array(z.number().int().positive()).optional(),
       isActive: z.number().int().min(0).max(1).optional(),
+      // Perfil de permissões (tabela profiles) — atribuído junto com o cadastro
+      profileId: z.number().int().positive().nullable().optional(),
     })).mutation(async ({ input, ctx }) => {
       const { getDb } = await import("./db");
       const db = await getDb();
       if (!db) throw new Error("Database not available");
       const { criarUsuarioComEscopo } = await import("./user-escopo-management");
-      return criarUsuarioComEscopo(db, ctx.user.id, input);
+      const { profileId, ...dados } = input;
+      const result = await criarUsuarioComEscopo(db, ctx.user.id, dados);
+      const novoId = Number((result as any)?.[0]?.insertId);
+      if (profileId != null && Number.isInteger(novoId) && novoId > 0) {
+        await atribuirPerfilUsuario(novoId, profileId, ctx.user.id);
+      }
+      return result;
     }),
     update: adminProcedure.input(z.object({
       id: z.number(),
@@ -2458,12 +2474,17 @@ export const appRouter = router({
       condominioId: z.number().int().positive().nullable().optional(),
       condominioIds: z.array(z.number().int().positive()).optional(),
       isActive: z.number().int().min(0).max(1).optional(),
+      // Enviado somente quando o perfil de permissões muda (null = remover perfil)
+      profileId: z.number().int().positive().nullable().optional(),
     })).mutation(async ({ input, ctx }) => {
       const { getDb } = await import("./db");
       const db = await getDb();
       if (!db) throw new Error("Database not available");
       const { atualizarUsuarioComEscopo } = await import("./user-escopo-management");
-      return atualizarUsuarioComEscopo(db, ctx.user.id, input);
+      const { profileId, ...dados } = input;
+      const result = await atualizarUsuarioComEscopo(db, ctx.user.id, dados);
+      if (profileId !== undefined) await atribuirPerfilUsuario(input.id, profileId, ctx.user.id);
+      return result;
     }),
     delete: adminProcedure.input(z.object({ id: z.number().int().positive() })).mutation(async ({ input, ctx }) => {
       const { getDb } = await import("./db");

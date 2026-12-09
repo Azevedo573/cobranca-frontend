@@ -43,7 +43,7 @@ const COR_OPCOES = [
   "#8b5cf6", "#ec4899", "#64748b", "#1e293b",
 ];
 
-export default function Profiles() {
+export default function Profiles({ embedded = false }: { embedded?: boolean } = {}) {
   const [, navigate] = useLocation();
   const utils = trpc.useUtils();
 
@@ -86,7 +86,7 @@ export default function Profiles() {
   const totalAcoes = modulosAcoes?.acoes.length ?? 0;
 
   return (
-    <div className="p-6 space-y-6">
+    <div className={embedded ? "space-y-6" : "p-6 space-y-6"}>
       {/* Cabeçalho */}
       <div className="flex items-start justify-between gap-4">
         <div>

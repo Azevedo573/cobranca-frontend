@@ -15,7 +15,6 @@ import SindicoDashboard from "./pages/SindicoDashboard";
 import CobradorDashboard from "./pages/CobradorDashboard";
 import Condominios from "./pages/admin/Condominios";
 import CondominioForm from "./pages/admin/CondominioForm";
-import Users from "./pages/admin/Users";
 import UserForm from "./pages/admin/UserForm";
 import Devedores from "./pages/Devedores";
 import DevedorForm from "./pages/DevedorForm";
@@ -63,9 +62,8 @@ import Solicitacoes from "./pages/juridico/Solicitacoes";
 import TicketDetalhes from "./pages/juridico/TicketDetalhes";
 import TicketForm from "./pages/admin/TicketForm";
 import KanbanJuridico from "./pages/juridico/KanbanJuridico";
-import Profiles from "./pages/admin/Profiles";
 import ProfileEditor from "./pages/admin/ProfileEditor";
-import UsersProfiles from "./pages/admin/UsersProfiles";
+import UsuariosPerfis from "./pages/admin/UsuariosPerfis";
 import ColaboradorDashboard from "./pages/colaborador/ColaboradorDashboard";
 import AdvogadoDashboard from "./pages/advogado/AdvogadoDashboard";
 import WhatsApp from "./pages/WhatsApp";
@@ -210,7 +208,7 @@ function Router() {
 
       {/* Rotas de Usuários (Admin) */}
       <Route path="/admin/usuarios">
-        {() => <ProtectedRoute component={Users} allowedRoles={["admin"]} />}
+        {() => <ProtectedRoute component={UsuariosPerfis} allowedRoles={["admin"]} />}
       </Route>
       <Route path="/admin/usuarios/:id">
         {() => <ProtectedRoute component={UserForm} allowedRoles={["admin"]} />}
@@ -441,13 +439,14 @@ function Router() {
 
       {/* Perfis e Permissões */}
       <Route path="/admin/perfis">
-        {() => <ProtectedRoute component={Profiles} allowedRoles={["admin"]} />}
+        {() => <ProtectedRoute component={UsuariosPerfis} allowedRoles={["admin"]} />}
       </Route>
       <Route path="/admin/perfis/:id">
         {() => <ProtectedRoute component={ProfileEditor} allowedRoles={["admin"]} />}
       </Route>
+      {/* Antiga tela de atribuição: agora fica na aba Usuários de /admin/usuarios */}
       <Route path="/admin/usuarios-perfis">
-        {() => <ProtectedRoute component={UsersProfiles} allowedRoles={["admin"]} />}
+        {() => <Redirect to="/admin/usuarios" />}
       </Route>
 
       <Route path="/whatsapp/grupos">
