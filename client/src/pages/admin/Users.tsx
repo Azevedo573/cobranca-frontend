@@ -48,9 +48,20 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
-export default function Users() {
+export default function Users({ embedded = false }: { embedded?: boolean } = {}) {
   const { user } = useAuth();
   const utils = trpc.useUtils();
+  const { data: perfis = [] } = trpc.profiles.list.useQuery();
+  const [filtroPerfil, setFiltroPerfil] = useState("todos");
+  const atribuirPerfil = trpc.profiles.assignToUser.useMutation({
+    onSuccess: () => {
+      toast.success("Perfil de permissões atualizado");
+      utils.users.list.invalidate();
+      utils.users.listByCondominio.invalidate();
+      utils.profiles.invalidate();
+    },
+    onError: (e) => toast.error(e.message),
+  });
   const [filtroCondominioId, setFiltroCondominioId] = useState<number | null>(null);
   const [filtroBusca, setFiltroBusca] = useState("");
   const [filtroRole, setFiltroRole] = useState("todos");
@@ -74,6 +85,9 @@ export default function Users() {
       u.name?.toLowerCase().includes(filtroBusca.toLowerCase()) ||
       u.email?.toLowerCase().includes(filtroBusca.toLowerCase());
     const roleOk = filtroRole === "todos" || u.role === filtroRole;
+    const perfilOk = filtroPerfil === "todos" ||
+      (filtroPerfil === "sem" ? !u.profileId : String(u.profileId) === filtroPerfil);
+    if (!perfilOk) return false;
     if (u.isDeleted === 1) return filtroStatus === "excluido";
     const statusOk = filtroStatus === "todos" ||
       (filtroStatus === "ativo" && u.isActive === 1) ||
@@ -140,9 +154,9 @@ export default function Users() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5">
+    <div className={embedded ? "" : "min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5"}>
       {/* Header */}
-      <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+      {!embedded && <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
@@ -167,10 +181,10 @@ export default function Users() {
             </div>
           </div>
         </div>
-      </header>
+      </header>}
 
       {/* Main Content */}
-      <main className="container mx-auto px-4 py-8 space-y-6">
+      <main className={embedded ? "space-y-6" : "container mx-auto px-4 py-8 space-y-6"}>
 
         {/* Filtros */}
         <Card>
@@ -221,15 +235,27 @@ export default function Users() {
               {/* Filtro por role */}
               <Select value={filtroRole} onValueChange={setFiltroRole}>
                 <SelectTrigger className="w-44">
-                  <SelectValue placeholder="Todos os perfis" />
+                  <SelectValue placeholder="Todos os cargos" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="todos">Todos os perfis</SelectItem>
+                  <SelectItem value="todos">Todos os cargos</SelectItem>
                   <SelectItem value="admin">Administrador</SelectItem>
                   <SelectItem value="sindico">Síndico</SelectItem>
                   <SelectItem value="cobrador">Cobrador</SelectItem>
                   <SelectItem value="colaborador">Colaborador</SelectItem>
                   <SelectItem value="advogado">Advogado</SelectItem>
+                </SelectContent>
+              </Select>
+
+              {/* Filtro por perfil de permissões */}
+              <Select value={filtroPerfil} onValueChange={setFiltroPerfil}>
+                <SelectTrigger className="w-52">
+                  <SelectValue placeholder="Todos os perfis" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos os perfis de permissões</SelectItem>
+                  <SelectItem value="sem">Sem perfil</SelectItem>
+                  {perfis.map(p => <SelectItem key={p.id} value={String(p.id)}>{p.nome}</SelectItem>)}
                 </SelectContent>
               </Select>
 
@@ -247,12 +273,13 @@ export default function Users() {
               </Select>
 
               {/* Limpar filtros */}
-              {(filtroCondominioId !== null || filtroBusca || filtroRole !== "todos" || filtroStatus !== "todos") && (
+              {(filtroCondominioId !== null || filtroBusca || filtroRole !== "todos" || filtroStatus !== "todos" || filtroPerfil !== "todos") && (
                 <Button variant="ghost" size="sm" onClick={() => {
                   setFiltroCondominioId(null);
                   setFiltroBusca("");
                   setFiltroRole("todos");
                   setFiltroStatus("todos");
+                  setFiltroPerfil("todos");
                 }}>
                   <X className="h-4 w-4 mr-1" />
                   Limpar filtros
@@ -298,7 +325,8 @@ export default function Users() {
                     <TableRow>
                       <TableHead>Nome</TableHead>
                       <TableHead>E-mail / Login</TableHead>
-                      <TableHead>Perfil</TableHead>
+                      <TableHead>Cargo</TableHead>
+                      <TableHead className="min-w-[200px]">Perfil de permissões</TableHead>
                       <TableHead>Acesso aos condomínios / principal</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead className="text-right">Ações</TableHead>
@@ -323,6 +351,34 @@ export default function Users() {
                         </TableCell>
                         <TableCell className="font-mono text-sm">{u.email || "-"}</TableCell>
                         <TableCell>{getRoleBadge(u.role)}</TableCell>
+                        <TableCell>
+                          {u.role === "admin" ? (
+                            <span className="text-xs text-muted-foreground">Acesso total (admin)</span>
+                          ) : u.isDeleted === 1 ? (
+                            <span className="text-xs text-muted-foreground">{perfis.find(p => p.id === u.profileId)?.nome ?? "—"}</span>
+                          ) : (
+                            <Select
+                              value={u.profileId ? String(u.profileId) : "none"}
+                              disabled={atribuirPerfil.isPending}
+                              onValueChange={(val) => atribuirPerfil.mutate({ userId: u.id, profileId: val === "none" ? null : Number(val) })}
+                            >
+                              <SelectTrigger className="h-8 text-xs" aria-label={`Perfil de permissões de ${u.name ?? "usuário"}`}>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="none"><span className="text-muted-foreground">Sem perfil</span></SelectItem>
+                                {perfis.map(p => (
+                                  <SelectItem key={p.id} value={String(p.id)}>
+                                    <span className="flex items-center gap-2">
+                                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: p.cor ?? "#6366f1" }} />
+                                      {p.nome}
+                                    </span>
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          )}
+                        </TableCell>
                         <TableCell>
                           <div className="space-y-1">
                             <Badge variant="outline" className={isScopeEligible(u.role) && u.escopoCondominios === "todos" ? "border-primary/30 bg-primary/5 text-primary" : ""}>

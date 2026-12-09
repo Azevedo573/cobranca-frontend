@@ -3224,3 +3224,9 @@ Referências: docs/specs/SPEC-documentos-dados-condominio-2026-11-17.md e tasks/
 - [x] Painel "Carga por pessoa" na aba Equipe da Central de Trabalho; clique filtra as tarefas da pessoa
 - [x] Link "Ver quadro" (admin) abre o Kanban pessoal da pessoa via `/admin/juridico/kanban?responsavel=ID`
 - [x] Quadros pessoais (etapas de cada advogado) preservados sem alteração
+
+## Usuários e Perfis em uma tela só
+- [x] `/admin/usuarios` virou "Usuários e Perfis" com abas Usuários e Perfis de acesso (`/admin/perfis` abre a aba Perfis)
+- [x] Coluna "Perfil de permissões" editável direto na lista de usuários + filtro por perfil
+- [x] Formulário de usuário (novo/editar) com seleção do perfil de permissões (`users.create`/`users.update` aceitam `profileId`)
+- [x] `/admin/usuarios-perfis` redireciona para a nova tela; menu "Perfis e Permissões" unificado em Configurações → Usuários e Perfis

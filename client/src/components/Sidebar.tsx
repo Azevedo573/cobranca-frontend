@@ -98,7 +98,7 @@ const menuGroups: MenuGroup[] = [
     roles: ["admin"],
     items: [
       { label: "Condomínios", href: "/admin/condominios", icon: Building2, roles: ["admin"] },
-      { label: "Usuários", href: "/admin/usuarios", icon: Users, roles: ["admin"] },
+      { label: "Usuários e Perfis", href: "/admin/usuarios", icon: UserCog, roles: ["admin"] },
       { label: "Modelos de Documentos", href: "/modelos-documento", icon: ScrollText, roles: ["admin", "cobrador", "colaborador", "advogado"], rbacModulo: "modelos_documento" },
       { label: "Índices de correção", href: "/configuracoes/indices", icon: TrendingUp, roles: ["admin"] },
       { label: "Exclusão em massa", href: "/admin/exclusao-em-massa", icon: Trash2, roles: ["admin"] },
@@ -215,17 +215,6 @@ const menuGroups: MenuGroup[] = [
       { label: "Importar Devedores", href: "/admin/importar-devedores", icon: Upload, roles: ["admin", "colaborador"], rbacModulo: "importacoes" },
       { label: "Importar Condomínios", href: "/admin/importar-condominios", icon: Building2, roles: ["admin"] },
       { label: "Histórico de Importações", href: "/admin/historico-importacoes", icon: ClipboardList, roles: ["admin", "colaborador"], rbacModulo: "importacoes" },
-    ],
-  },
-
-  // ── Perfis e Permissões ──
-  {
-    label: "Perfis e Permissões",
-    icon: KeyRound,
-    roles: ["admin"],
-    items: [
-      { label: "Perfis de Acesso", href: "/admin/perfis", icon: Shield, roles: ["admin"] },
-      { label: "Atribuir Perfis", href: "/admin/usuarios-perfis", icon: UserCog, roles: ["admin"] },
     ],
   },
 
@@ -394,7 +383,9 @@ export default function Sidebar() {
   };
 
   const isItemActive = (href: string) =>
-    location === href || location.startsWith(href + "/");
+    location === href || location.startsWith(href + "/") ||
+    // Perfis de acesso é uma aba da tela "Usuários e Perfis"
+    (href === "/admin/usuarios" && location.startsWith("/admin/perfis"));
 
   const isGroupActive = (group: MenuGroup) =>
     group.items.some((item) => isItemActive(item.href));

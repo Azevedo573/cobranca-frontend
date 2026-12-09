@@ -44,6 +44,21 @@ function UserFormEditor({ userId }: { userId: number | null }) {
   const vinculosQuery = trpc.users.getVinculosCondominios.useQuery({ userId: userId! }, { enabled: isEdit && actorIsAdmin });
   const condominiosQuery = trpc.condominios.list.useQuery(undefined, { enabled: actorIsAdmin });
   const { data: condominios } = condominiosQuery;
+  // Perfil de permissões (dinâmico, de /admin/perfis), guardado à parte do cargo/escopo
+  const perfisQuery = trpc.profiles.list.useQuery(undefined, { enabled: actorIsAdmin });
+  const [perfilId, setPerfilId] = useState<string>("none");
+  const [perfilBase, setPerfilBase] = useState<string>("none");
+  useEffect(() => {
+    if (!userQuery.data) return;
+    const atual = userQuery.data.profileId ? String(userQuery.data.profileId) : "none";
+    setPerfilId(atual);
+    setPerfilBase(atual);
+  }, [userQuery.data]);
+  const perfilPayload = () => {
+    if (isEdit && perfilId === perfilBase) return {};
+    if (!isEdit && perfilId === "none") return {};
+    return { profileId: perfilId === "none" ? null : Number(perfilId) };
+  };
   const ativos = selectActiveCondominios(condominios);
 
   useEffect(() => {
@@ -60,12 +75,13 @@ function UserFormEditor({ userId }: { userId: number | null }) {
         case "users.getVinculosCondominios": return utils.users.getVinculosCondominios.invalidate();
         case "auth.me": return utils.auth.me.invalidate();
         case "condominios.list": return utils.condominios.list.invalidate();
+        default: return undefined;
       }
     }));
   };
   const createMutation = trpc.users.create.useMutation({
     onSuccess: async () => {
-      await invalidateAfterSave(true, true);
+      await Promise.all([invalidateAfterSave(true, true), utils.profiles.invalidate()]);
       toast.success("Usuário cadastrado com sucesso!");
       setLocation("/admin/usuarios");
     },
@@ -73,7 +89,10 @@ function UserFormEditor({ userId }: { userId: number | null }) {
   });
   const updateMutation = trpc.users.update.useMutation({
     onSuccess: async () => {
-      await invalidateAfterSave(hasAccessChanges(session), session.data.isActive !== session.baseline?.isActive);
+      await Promise.all([
+        invalidateAfterSave(hasAccessChanges(session), session.data.isActive !== session.baseline?.isActive),
+        utils.users.list.invalidate(), utils.profiles.invalidate(),
+      ]);
       toast.success("Usuário atualizado com sucesso!");
       setLocation("/admin/usuarios");
     },
@@ -96,9 +115,9 @@ function UserFormEditor({ userId }: { userId: number | null }) {
     submitLock.current = true;
     try {
       if (userId !== null) {
-        await updateMutation.mutateAsync({ id: userId, ...buildUpdateUserPayload(session) });
+        await updateMutation.mutateAsync({ id: userId, ...buildUpdateUserPayload(session), ...perfilPayload() });
       } else {
-        await createMutation.mutateAsync(buildCreateUserPayload(session));
+        await createMutation.mutateAsync({ ...buildCreateUserPayload(session), ...perfilPayload() });
       }
     } catch {
       // Mutation callbacks display the server error; keep the draft for correction.
@@ -157,12 +176,12 @@ function UserFormEditor({ userId }: { userId: number | null }) {
                 </div>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="role">Perfil de acesso *</Label>
+                    <Label htmlFor="role">Cargo (tipo de usuário) *</Label>
                     <Select value={formData.role} onValueChange={value => setSession(current => changeUserRole(current, value as UserRole))} disabled={!canSubmit}>
                       <SelectTrigger id="role"><SelectValue placeholder="Selecione o perfil" /></SelectTrigger>
                       <SelectContent><SelectItem value="admin">Administrador</SelectItem><SelectItem value="sindico">Síndico</SelectItem><SelectItem value="cobrador">Cobrador</SelectItem><SelectItem value="colaborador">Colaborador interno</SelectItem><SelectItem value="advogado">Advogado</SelectItem></SelectContent>
                     </Select>
-                    <p className="text-xs text-muted-foreground">O perfil determina as ações permitidas. O escopo abaixo determina quais condomínios podem ser acessados.</p>
+                    <p className="text-xs text-muted-foreground">O cargo define o tipo de acesso. O escopo abaixo determina quais condomínios podem ser acessados.</p>
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="condominioId">Condomínio principal (opcional)</Label>
@@ -172,6 +191,18 @@ function UserFormEditor({ userId }: { userId: number | null }) {
                     </Select>
                     <p className="text-xs text-muted-foreground">{global ? "Preferência de contexto inicial; não limita nem concede acesso. Pode ficar vazio." : "Contexto inicial após o login; deve estar na carteira autorizada. Sem preferência, será usado um condomínio autorizado."} Administradores mantêm visão global administrativa.</p>
                   </div>
+                </div>
+
+                <div className="space-y-2 rounded-lg border border-primary/20 bg-primary/5 p-4">
+                  <Label htmlFor="profileId">Perfil de permissões</Label>
+                  <Select value={perfilId} onValueChange={setPerfilId} disabled={!canSubmit || formData.role === "admin"}>
+                    <SelectTrigger id="profileId"><SelectValue placeholder="Sem perfil" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Sem perfil (permissões padrão do cargo)</SelectItem>
+                      {(perfisQuery.data ?? []).map(p => <SelectItem key={p.id} value={String(p.id)}><span className="flex items-center gap-2"><span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: p.cor ?? "#6366f1" }} />{p.nome}</span></SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">{formData.role === "admin" ? "Administradores têm acesso total; perfil de permissões não se aplica." : "Define quais módulos e ações este usuário pode usar. Os perfis são criados e editados na aba \"Perfis de acesso\" desta mesma tela."}</p>
                 </div>
 
                 {isEdit && session.baseline?.escopoCondominios === null && <div role="note" className="rounded-lg border border-amber-300 bg-amber-50/50 p-4 text-sm dark:bg-amber-950/20"><strong>Acesso legado preservado.</strong> Alterar apenas nome, e-mail, senha ou status não muda o alcance nem os vínculos atuais. Uma nova escolha de escopo exige confirmação administrativa.</div>}
