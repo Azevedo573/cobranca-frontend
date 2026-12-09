@@ -77,6 +77,7 @@ import AtendimentoConfig from "./pages/AtendimentoConfig";
 import FluxosAtendimento from "./pages/FluxosAtendimento";
 import BTGConfig from "./pages/configuracoes/BTGConfig";
 import IndicesCorrecao from "./pages/configuracoes/IndicesCorrecao";
+import ExclusaoMassa from "./pages/admin/ExclusaoMassa";
 import BTGConciliacao from "./pages/admin/BTGConciliacao";
 import BTGRemessas from "./pages/admin/BTGRemessas";
 import CentralDemandas from "./pages/admin/juridico/CentralDemandas";
@@ -469,6 +470,9 @@ function Router() {
       </Route>
       <Route path="/configuracoes/fluxos">
         {() => <ProtectedRoute component={FluxosAtendimento} allowedRoles={["admin"]} />}
+      </Route>
+      <Route path="/admin/exclusao-em-massa">
+        {() => <ProtectedRoute component={ExclusaoMassa} allowedRoles={["admin"]} />}
       </Route>
       <Route path="/configuracoes/indices">
         {() => <ProtectedRoute component={IndicesCorrecao} allowedRoles={["admin"]} />}

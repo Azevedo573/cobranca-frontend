@@ -3213,3 +3213,8 @@ Referências: docs/specs/SPEC-documentos-dados-condominio-2026-11-17.md e tasks/
 - [x] Rota /processos/:id/editar não existia (formulário escutava /cobrancas/:id/editar, também sem rota). Rota criada; link do detalhe corrigido.
 - [x] Formulário: voltar/cancelar/salvar iam para /cobrancas (404) — agora voltam à tela de origem; título de edição; condomínio/devedor travados na edição; tipo, custas e mês de referência passam a ser salvos.
 - [x] Servidor: update aceita tipo/custas/mês; valor, custas e vencimento bloqueados em débito pago, em acordo ou com boleto registrado (mesmas travas da exclusão).
+
+## Evolução — exclusão em massa por condomínio (09/12/2026)
+- [x] Tela admin Configurações → Exclusão em massa (/admin/exclusao-em-massa): escolhe condomínio, abas Devedores/Cobranças, busca, filtro de status, "só excluíveis", motivo de bloqueio por linha, confirmação digitando EXCLUIR, lotes de 200.
+- [x] Excluir devedor apaga cobranças e tentativas, cancela fila WhatsApp/régua pendente; bloqueado com acordo não cancelado, cobrança travada, custas ou demanda jurídica. A exclusão individual de devedor existente deixava cobranças/acordos órfãos — passa a usar a mesma regra.
+- [ ] Deploy VPS junto com a correção da edição de cobrança.

@@ -887,12 +887,31 @@ export const appRouter = router({
       await logAudit(ctx, { action: "update", entity: "devedor", entityId: String(id), afterData: data as Record<string, unknown>, severity: "info" });
       return result;
     }),
+    // Exclui o devedor junto com as cobranças dele, se nada tiver trava
+    // (antes apagava só o cadastro e deixava cobranças/acordos órfãos).
     delete: requirePermission("devedores", "excluir").input(z.object({ id: z.number() })).mutation(async ({ input, ctx }) => {
-      await (await import("./tenant-guard")).assertDevedorAcessivel(ctx.user, input.id);
-      const { deleteDevedor } = await import("./db-devedores");
-      await deleteDevedor(input.id);
-      await logAudit(ctx, { action: "delete", entity: "devedor", entityId: String(input.id), severity: "warning" });
+      const { excluirDevedores } = await import("./exclusao-massa");
+      const resultado = await excluirDevedores(ctx.user, [input.id]);
+      if (resultado.bloqueados.length > 0) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Não é possível excluir o devedor: ${resultado.bloqueados[0].motivo}.` });
+      }
+      await logAudit(ctx, { action: "delete", entity: "devedor", entityId: String(input.id), afterData: { cobrancasExcluidas: resultado.cobrancasExcluidas }, severity: "warning" });
       return { success: true };
+    }),
+    // Exclusão em massa (tela por condomínio).
+    listarParaExclusao: requirePermission("devedores", "excluir").input(z.object({ condominioId: z.number().int().positive() })).query(async ({ input, ctx }) => {
+      const { listarDevedoresParaExclusao } = await import("./exclusao-massa");
+      return listarDevedoresParaExclusao(ctx.user, input.condominioId);
+    }),
+    excluirVarios: requirePermission("devedores", "excluir").input(z.object({
+      ids: z.array(z.number().int().positive()).min(1).max(200),
+    })).mutation(async ({ input, ctx }) => {
+      const { excluirDevedores } = await import("./exclusao-massa");
+      const resultado = await excluirDevedores(ctx.user, input.ids);
+      for (const id of resultado.excluidos) {
+        await logAudit(ctx, { action: "delete", entity: "devedor", entityId: String(id), severity: "warning" });
+      }
+      return resultado;
     }),
 
     listarTodos: adminProcedure
@@ -1048,6 +1067,10 @@ export const appRouter = router({
       }
       await logAudit(ctx, { action: "delete", entity: "cobranca", entityId: String(input.id), severity: "warning" });
       return { success: true };
+    }),
+    listarParaExclusao: requirePermission("cobrancas", "excluir").input(z.object({ condominioId: z.number().int().positive() })).query(async ({ input, ctx }) => {
+      const { listarCobrancasParaExclusao } = await import("./exclusao-massa");
+      return listarCobrancasParaExclusao(ctx.user, input.condominioId);
     }),
     // Exclui vários débitos; os que têm trava (pago, acordo, boleto registrado) são devolvidos com o motivo.
     excluirVarias: requirePermission("cobrancas", "excluir").input(z.object({
