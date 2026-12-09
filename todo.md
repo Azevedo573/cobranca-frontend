@@ -3207,3 +3207,9 @@ Referências: docs/specs/SPEC-documentos-dados-condominio-2026-11-17.md e tasks/
 - [x] Exclusão de débitos na página do devedor (seleção múltipla) com travas no servidor: pago/em acordo, acordo não cancelado, boleto BTG ativo ou CNAB registrado. Exclusão individual existente passou a usar as mesmas travas.
 - [ ] saldo-devedor.ts (totalDue persistido no recebimento) continua com percentual fixo; avaliar em etapa própria.
 - [ ] Deploy VPS + carga inicial dos índices + instalação do timer.
+
+## Correção — edição de cobrança dava 404 (09/12/2026)
+- [x] Deploy de índices/exclusão concluído na VPS: versão ad91e60, índices carregados (IPCA/INPC até 10/2026, IGP-M/IGP-DI até 11/2026), timer diário instalado, backup indices-exclusao-2026-12-09-122418-9T8NaT.
+- [x] Rota /processos/:id/editar não existia (formulário escutava /cobrancas/:id/editar, também sem rota). Rota criada; link do detalhe corrigido.
+- [x] Formulário: voltar/cancelar/salvar iam para /cobrancas (404) — agora voltam à tela de origem; título de edição; condomínio/devedor travados na edição; tipo, custas e mês de referência passam a ser salvos.
+- [x] Servidor: update aceita tipo/custas/mês; valor, custas e vencimento bloqueados em débito pago, em acordo ou com boleto registrado (mesmas travas da exclusão).

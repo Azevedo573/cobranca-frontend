@@ -312,6 +312,9 @@ function Router() {
       <Route path="/processos/novo">
         {() => <ProtectedRoute component={ProcessoCobrancaForm} allowedRoles={["admin", "sindico"]} />}
       </Route>
+      <Route path="/processos/:id/editar">
+        {() => <PermissionRoute component={ProcessoCobrancaForm} allowedRoles={["admin", "sindico", "cobrador", "colaborador"]} requiredModulo="cobrancas" />}
+      </Route>
       <Route path="/processos/:id">
         {() => <ProtectedRoute component={ProcessoCobrancaDetalhes} allowedRoles={["admin", "sindico", "cobrador"]} />}
       </Route>

@@ -1021,13 +1021,20 @@ export const appRouter = router({
     }),
     update: requirePermission("cobrancas", "editar").input(z.object({
       id: z.number(),
+      tipoCobranca: z.enum(["condominio", "salao_jogos", "churrasqueira", "cota_extra", "multa", "outros"]).optional(),
       description: z.string().optional(),
-      amount: z.number().optional(),
+      amount: z.number().int().nonnegative().optional(),
+      custasJudiciais: z.number().int().nonnegative().optional(),
       dueDate: z.date().optional(),
+      monthReference: z.string().max(20).optional(),
       status: z.enum(["pendente", "em_cobranca", "pago", "acordo"]).optional(),
     })).mutation(async ({ input, ctx }) => {
       const { id, ...data } = input;
       await (await import("./escopo-financeiro")).preflightCobrancaFinanceiro(ctx.user, id);
+      // Valor, custas e vencimento não mudam em débito pago, em acordo ou com boleto registrado.
+      const { motivoBloqueioAlteracaoValores } = await import("./exclusao-cobrancas");
+      const motivo = await motivoBloqueioAlteracaoValores(ctx.user, id, data);
+      if (motivo) throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Não é possível alterar valor, custas ou vencimento: ${motivo}.` });
       const { updateCobranca } = await import("./db-cobrancas");
       const result = await updateCobranca(id, data);
       await logAudit(ctx, { action: "update", entity: "cobranca", entityId: String(id), afterData: data as Record<string, unknown>, severity: "info" });
