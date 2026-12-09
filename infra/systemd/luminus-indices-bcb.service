@@ -1,0 +1,17 @@
+[Unit]
+Description=Luminus - Sincronização dos índices de correção (Banco Central)
+Wants=network-online.target
+After=network-online.target mariadb.service
+
+[Service]
+Type=oneshot
+User=cobranca
+Group=cobranca
+WorkingDirectory=/var/www/cobranca
+Environment=NODE_ENV=production
+EnvironmentFile=/var/www/cobranca/.env
+ExecStart=/usr/bin/env pnpm exec tsx scripts/sincronizar-indices-bcb.ts
+StandardOutput=journal
+StandardError=journal
+NoNewPrivileges=true
+PrivateTmp=true

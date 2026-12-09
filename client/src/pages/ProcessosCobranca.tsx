@@ -26,7 +26,8 @@ import { Link, useLocation } from "wouter";
 import { useState, useMemo } from "react";
 import { format } from "date-fns";
 import { formatarDataVencimento } from "@/lib/dateUtils";
-import { calcularValorDevido, formatarMoeda, type TaxasCondominio } from "../../../shared/calculos";
+import { formatarMoeda, type TaxasCondominio } from "../../../shared/calculos";
+import { useCalculoValorDevido } from "@/hooks/useCorrecaoIndice";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -77,6 +78,8 @@ export default function ProcessosCobranca() {
     { id: condominioId! },
     { enabled: condominioId !== null && condominioId !== undefined }
   );
+
+  const { calcular: calcularValorDevido } = useCalculoValorDevido(condominio);
 
   const taxas: TaxasCondominio | null = useMemo(() => {
     if (!condominio) return null;

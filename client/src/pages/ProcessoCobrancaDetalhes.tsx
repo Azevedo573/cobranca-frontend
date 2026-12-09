@@ -11,7 +11,8 @@ import { format } from "date-fns";
 import { formatarDataVencimento } from "@/lib/dateUtils";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { calcularValorDevido, formatarMoeda, type TaxasCondominio } from "../../../shared/calculos";
+import { formatarMoeda, type TaxasCondominio } from "../../../shared/calculos";
+import { useCalculoValorDevido } from "@/hooks/useCorrecaoIndice";
 import BreakdownValorComponent from "@/components/BreakdownValor";
 import { SimuladorAcordo } from "@/components/SimuladorAcordo";
 import { ControleParcelas } from "@/components/ControleParcelas";
@@ -36,6 +37,8 @@ export default function CobrancaDetalhes() {
     { enabled: !!cobranca?.condominioId }
   );
 
+  const { calcular: calcularValorDevido } = useCalculoValorDevido(condominio);
+
   const taxas: TaxasCondominio | null = useMemo(() => {
     if (!condominio) return null;
     return {
@@ -53,7 +56,7 @@ export default function CobrancaDetalhes() {
       new Date(cobranca.dueDate),
       taxas
     );
-  }, [cobranca, taxas]);
+  }, [cobranca, taxas, calcularValorDevido]);
 
   const getStatusBadge = (status: string) => {
     const variants: Record<string, { variant: "default" | "secondary" | "outline" | "destructive"; label: string }> = {

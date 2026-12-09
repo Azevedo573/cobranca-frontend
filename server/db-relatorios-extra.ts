@@ -241,7 +241,6 @@ export async function getRelatorioInadimplenciaCompleto(filtro: FiltroInadimplen
   const db = await getDb();
   if (!db) return { rows: [], totais: { totalDevedores: 0, totalValorOriginal: 0, totalJuros: 0, totalMulta: 0, totalCorrecao: 0, totalHonorarios: 0, totalCustas: 0, totalOutras: 0, totalAtualizado: 0, totalCobrado: 0 } };
 
-  const { calcularValorDevido } = await import("../shared/calculos");
 
   const cond: any[] = [];
   if (carteira) cond.push(inArray(devedores.condominioId, carteira.condominioIds));
@@ -279,6 +278,8 @@ export async function getRelatorioInadimplenciaCompleto(filtro: FiltroInadimplen
       taxaMulta: condominios.taxaMulta,
       taxaHonorarios: condominios.taxaHonorarios,
       correcaoMonetaria: condominios.correcaoMonetaria,
+      indiceCorrecao: condominios.indiceCorrecao,
+      aplicarCorrecaoAuto: condominios.aplicarCorrecaoAuto,
       cobrancaId: cobrancas.id,
       tipoCobranca: cobrancas.tipoCobranca,
       descricao: cobrancas.description,
@@ -296,6 +297,11 @@ export async function getRelatorioInadimplenciaCompleto(filtro: FiltroInadimplen
 
   // Data base para cálculo de encargos
   const dataBase = filtro.atualizadoAte ? new Date(filtro.atualizadoAte + "T23:59:59") : new Date();
+
+  // Séries de índices oficiais para condomínios com correção automática.
+  const { obterSeriesIndices } = await import("./indices-bcb");
+  const { calcularCorrecaoPorIndice, indiceAutomaticoDoCondominio } = await import("../shared/calculos");
+  const seriesIndices = rows.some((r) => indiceAutomaticoDoCondominio(r)) ? await obterSeriesIndices() : {};
 
   // Calcular encargos para cada linha
   const rowsComEncargos = rows.map((r) => {
@@ -317,7 +323,10 @@ export async function getRelatorioInadimplenciaCompleto(filtro: FiltroInadimplen
 
     const juros = (valorOriginalReais * (taxas.taxaJurosMensal / 100)) * mesesAtraso;
     const multa = mesesAtraso > 0 ? (valorOriginalReais * (taxas.taxaMulta / 100)) : 0;
-    const correcao = (valorOriginalReais * (taxas.correcaoMonetaria / 100)) * mesesAtraso;
+    const indiceAuto = indiceAutomaticoDoCondominio(r);
+    const correcao = indiceAuto
+      ? calcularCorrecaoPorIndice(valorOriginalReais, vencimento, seriesIndices[indiceAuto] ?? [], dataBase)
+      : (valorOriginalReais * (taxas.correcaoMonetaria / 100)) * mesesAtraso;
     const baseHonorarios = valorOriginalReais + juros + multa + correcao;
     const honorarios = mesesAtraso > 0 ? (baseHonorarios * (taxas.taxaHonorarios / 100)) : 0;
 

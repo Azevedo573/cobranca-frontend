@@ -1,7 +1,8 @@
 import { getDb } from "./db";
 import { devedores, cobrancas, tentativasCobranca, condominios, acordos } from "../drizzle/schema";
 import { eq, and, sql, desc, or, like, isNull } from "drizzle-orm";
-import { calcularValorDevido } from "../shared/calculos";
+import { calcularValorDevidoComIndice } from "../shared/calculos";
+import { obterSeriesIndices } from "./indices-bcb";
 
 /**
  * Busca a fila de cobrança ativa: devedores com cobranças pendentes, ordenados por score (prioridade)
@@ -75,7 +76,7 @@ export async function buscarFilaAtiva(condominioId: number | null, limite = 50) 
 
       for (const cob of cobrancasPendentes) {
         if (cob.dueDate && cond) {
-          const calc = calcularValorDevido(
+          const calc = calcularValorDevidoComIndice(
             cob.amount,
             cob.dueDate,
             {
@@ -84,7 +85,9 @@ export async function buscarFilaAtiva(condominioId: number | null, limite = 50) 
               taxaHonorarios: Number(cond.taxaHonorarios || 0),
               correcaoMonetaria: Number(cond.correcaoMonetaria || 0),
             },
-            cob.custasJudiciais || 0
+            cob.custasJudiciais || 0,
+            cond,
+            await obterSeriesIndices()
           );
           valorTotalDevido += calc.valorTotal;
           const dias = Math.floor((hoje.getTime() - new Date(cob.dueDate).getTime()) / 86400000);
@@ -179,12 +182,13 @@ export async function buscarDevedorParaAtendimento(devedorId: number) {
   let valorTotalDevido = 0;
   let diasMaxAtraso = 0;
 
+  const seriesIndices = await obterSeriesIndices();
   const cobrancasComCalculo = cobrancasPendentes.map((cob) => {
     let valorAtualizado = cob.amount;
     let diasAtraso = 0;
 
     if (cob.dueDate && cond) {
-      const calc = calcularValorDevido(
+      const calc = calcularValorDevidoComIndice(
         cob.amount,
         cob.dueDate,
         {
@@ -193,7 +197,9 @@ export async function buscarDevedorParaAtendimento(devedorId: number) {
           taxaHonorarios: Number(cond.taxaHonorarios || 0),
           correcaoMonetaria: Number(cond.correcaoMonetaria || 0),
         },
-        cob.custasJudiciais || 0
+        cob.custasJudiciais || 0,
+        cond,
+        seriesIndices
       );
       valorAtualizado = calc.valorTotal;
       diasAtraso = Math.max(0, Math.floor((hoje.getTime() - new Date(cob.dueDate).getTime()) / 86400000));

@@ -29,6 +29,7 @@ import { doerjMonitoramentosRouter } from "./routers/doerj-monitoramentos";
 import { pjePublicacoesRouter } from "./routers/pje-publicacoes";
 import { tjrjRouter } from "./routers/tjrj";
 import { operacionalRouter } from "./routers/operacional";
+import { indicesRouter } from "./routers/indices";
 import { listHeartbeatJobs } from "./_core/heartbeat";
 import { parse as parseCookieHeader } from "cookie";
 import { canAttemptLogin, getRequestIp, recordLoginAttempt } from "./login-rate-limit";
@@ -108,6 +109,7 @@ export const appRouter = router({
   juridicoCondominios: juridicoCondominiosRouter,
   juridicoEquipes: juridicoEquipesRouter,
   operacional: operacionalRouter,
+  indices: indicesRouter,
   auth: router({
     me: publicProcedure.query(opts => {
       if (!opts.ctx.user) return null;
@@ -1032,11 +1034,24 @@ export const appRouter = router({
       return result;
     }),
     delete: requirePermission("cobrancas", "excluir").input(z.object({ id: z.number() })).mutation(async ({ input, ctx }) => {
-      await (await import("./escopo-financeiro")).preflightCobrancaFinanceiro(ctx.user, input.id);
-      const { deleteCobranca } = await import("./db-cobrancas");
-      await deleteCobranca(input.id);
+      const { excluirCobrancas } = await import("./exclusao-cobrancas");
+      const resultado = await excluirCobrancas(ctx.user, [input.id]);
+      if (resultado.bloqueados.length > 0) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: `Não é possível excluir: ${resultado.bloqueados[0].motivo}.` });
+      }
       await logAudit(ctx, { action: "delete", entity: "cobranca", entityId: String(input.id), severity: "warning" });
       return { success: true };
+    }),
+    // Exclui vários débitos; os que têm trava (pago, acordo, boleto registrado) são devolvidos com o motivo.
+    excluirVarias: requirePermission("cobrancas", "excluir").input(z.object({
+      ids: z.array(z.number().int().positive()).min(1).max(200),
+    })).mutation(async ({ input, ctx }) => {
+      const { excluirCobrancas } = await import("./exclusao-cobrancas");
+      const resultado = await excluirCobrancas(ctx.user, input.ids);
+      for (const id of resultado.excluidos) {
+        await logAudit(ctx, { action: "delete", entity: "cobranca", entityId: String(id), severity: "warning" });
+      }
+      return resultado;
     }),
     importarPlanilha: condominioAccessProcedure.input(z.object({
       devedorId: z.number(),
@@ -2995,8 +3010,13 @@ export const appRouter = router({
       const cobrancas = await getCobrancasByCondominio(condominioId);
       const devedores = await getDevedoresByCondominio(condominioId);
       const allCondominios = await db.select().from(condominios);
+      const { obterSeriesIndices } = await import("./indices-bcb");
+      const { indiceAutomaticoDoCondominio } = await import("../shared/calculos");
+      // Índices só são lidos quando o condomínio exportado usa correção automática.
+      const condominioExportado = allCondominios.find((c) => c.id === condominioId);
+      const series = indiceAutomaticoDoCondominio(condominioExportado) ? await obterSeriesIndices() : {};
       
-      const buffer = await exportCobrancas(cobrancas, devedores, allCondominios);
+      const buffer = await exportCobrancas(cobrancas, devedores, allCondominios, series);
       return {
         success: true,
         base64: buffer.toString("base64"),
