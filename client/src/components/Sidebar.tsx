@@ -103,7 +103,6 @@ const menuGroups: MenuGroup[] = [
       { label: "Índices de correção", href: "/configuracoes/indices", icon: TrendingUp, roles: ["admin"] },
       { label: "Exclusão em massa", href: "/admin/exclusao-em-massa", icon: Trash2, roles: ["admin"] },
       { label: "Configuração de E-mail", href: "/admin/email-config", icon: Mail, roles: ["admin"] },
-      { label: "Grupos WhatsApp", href: "/whatsapp/grupos", icon: Users, roles: ["admin"] },
       { label: "Auditoria do Sistema", href: "/admin/auditoria", icon: Shield, roles: ["admin"] },
       { label: "Agendamentos", href: "/admin/agendamentos", icon: Timer, roles: ["admin"] },
     ],
@@ -225,6 +224,7 @@ const menuGroups: MenuGroup[] = [
     roles: ["admin", "cobrador", "colaborador"],
     items: [
       { label: "Central de Atendimento", href: "/atendimento", icon: Headphones, roles: ["admin", "cobrador", "colaborador"], rbacModulo: "whatsapp" },
+      { label: "Grupos WhatsApp", href: "/whatsapp/grupos", icon: Users, roles: ["admin"] },
       { label: "Configurar Instâncias", href: "/configuracoes/whatsapp", icon: Settings, roles: ["admin"] },
       { label: "Fila de Envio", href: "/configuracoes/whatsapp-fila", icon: Activity, roles: ["admin"] },
       { label: "Config. Atendimento", href: "/configuracoes/atendimento", icon: Settings, roles: ["admin"] },
