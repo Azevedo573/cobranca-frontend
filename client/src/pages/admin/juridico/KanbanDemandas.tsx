@@ -825,7 +825,15 @@ export default function KanbanDemandas() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [overColunaId, setOverColunaId] = useState<number | null>(null);
   const [modalGerenciar, setModalGerenciar] = useState(false);
-  const [filtroAdvogadoId, setFiltroAdvogadoId] = useState<number | null>(null);
+  // ?responsavel=ID abre o quadro de uma pessoa (link do painel "Carga por pessoa" da Central de Trabalho)
+  const [filtroAdvogadoId, setFiltroAdvogadoId] = useState<number | null>(() => {
+    try {
+      const v = Number(new URLSearchParams(window.location.search).get("responsavel"));
+      return Number.isInteger(v) && v > 0 ? v : null;
+    } catch {
+      return null;
+    }
+  });
   const [modalDemandaId, setModalDemandaId] = useState<number | null>(null);
   const [concluindoId, setConcluindoId] = useState<number | null>(null);
   const [filtroBusca, setFiltroBusca] = useState("");
@@ -840,7 +848,11 @@ export default function KanbanDemandas() {
 
   // Visão consolidada do administrador
   const [visaoAdmin, setVisaoAdmin] = useState<boolean>(() => {
-    try { return localStorage.getItem("kanban-demandas-visao-admin") === "true"; }
+    try {
+      // Link com ?responsavel= abre o quadro pessoal daquela pessoa, não a visão consolidada
+      if (new URLSearchParams(window.location.search).get("responsavel")) return false;
+      return localStorage.getItem("kanban-demandas-visao-admin") === "true";
+    }
     catch { return false; }
   });
   const [filtroAdvogadoConsolidado, setFiltroAdvogadoConsolidado] = useState<number | undefined>(undefined);
