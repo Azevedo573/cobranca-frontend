@@ -17,6 +17,7 @@ import { TarefaColecao } from "@/components/juridico/TarefaCards";
 import { TarefaPainel } from "@/components/juridico/TarefaPainel";
 import { TarefaFormDialog } from "@/components/juridico/TarefaFormDialog";
 import { EquipeConfigDialog } from "@/components/juridico/EquipeConfigDialog";
+import { CargaEquipe } from "@/components/juridico/CargaEquipe";
 import {
   ESTADOS,
   STATUS_LABEL,
@@ -290,6 +291,18 @@ export default function MinhasTarefas() {
                 </p>
               </div>
             )}
+          {equipe && (
+            <CargaEquipe
+              condominioId={condominioId ? Number(condominioId) : undefined}
+              prioridade={prioridade}
+              selecionado={responsavelId}
+              onSelecionar={v => {
+                setResponsavelId(v);
+                setOffset(0);
+              }}
+              podeVerQuadro={user?.role === "admin"}
+            />
+          )}
           {equipe && (
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {[

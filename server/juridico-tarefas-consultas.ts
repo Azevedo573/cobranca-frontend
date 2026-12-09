@@ -127,3 +127,69 @@ export async function lerNotificacao(actor: User, id: number) {
     return { ok: true as const };
   });
 }
+
+export type CargaPessoa = {
+  responsavelId: number | null; responsavelNome: string;
+  pendentes: number; emAndamento: number; emRevisao: number; bloqueadas: number;
+  abertas: number; atrasadas: number; vencemHoje: number; vencem7dias: number;
+  concluidas7dias: number; concluidas30dias: number; ultimaAtividade: Date | null;
+};
+type CargaLinhaBruta = { [K in keyof CargaPessoa]: unknown };
+const num = (v: unknown) => Number(v ?? 0) || 0;
+/** Normaliza o resultado agregado do banco e ordena: sem responsável primeiro, depois atrasadas e abertas. */
+export function montarCargaPorPessoa(linhas: readonly CargaLinhaBruta[]): CargaPessoa[] {
+  return linhas.map(l => {
+    const id = l.responsavelId == null ? null : Number(l.responsavelId);
+    const ultima = l.ultimaAtividade ? new Date(l.ultimaAtividade as string) : null;
+    return {
+      responsavelId: id,
+      responsavelNome: id == null ? "Sem responsável" : (String(l.responsavelNome ?? "").trim() || `Usuário #${id}`),
+      pendentes: num(l.pendentes), emAndamento: num(l.emAndamento), emRevisao: num(l.emRevisao),
+      bloqueadas: num(l.bloqueadas), abertas: num(l.abertas), atrasadas: num(l.atrasadas),
+      vencemHoje: num(l.vencemHoje), vencem7dias: num(l.vencem7dias),
+      concluidas7dias: num(l.concluidas7dias), concluidas30dias: num(l.concluidas30dias),
+      ultimaAtividade: ultima && !Number.isNaN(ultima.getTime()) ? ultima : null,
+    };
+  }).sort((a, b) => (a.responsavelId == null ? -1 : b.responsavelId == null ? 1 : 0)
+    || b.atrasadas - a.atrasadas || b.abertas - a.abertas || a.responsavelNome.localeCompare(b.responsavelNome, "pt-BR"));
+}
+
+/**
+ * Carga de trabalho por responsável no mesmo escopo da aba Equipe (admin: tudo; gestor: equipes que gerencia).
+ * Considera tarefas abertas e as concluídas nos últimos 30 dias; canceladas ficam fora.
+ */
+export async function cargaPorPessoa(actor: User, input: { condominioId?: number; prioridade?: TarefaPrioridade | "todas" }, agora = new Date()) {
+  const scope = await getJuridicoScope(actor, "visualizar");
+  if (!scope.canManage) throw new TRPCError({ code: "FORBIDDEN", message: "Sem permissão para visualizar a equipe jurídica." });
+  const hoje = new Date(agora); hoje.setHours(0, 0, 0, 0);
+  const amanha = new Date(hoje); amanha.setDate(amanha.getDate() + 1);
+  const em7 = new Date(hoje); em7.setDate(em7.getDate() + 7);
+  const ha7 = new Date(agora); ha7.setDate(ha7.getDate() - 7);
+  const ha30 = new Date(agora); ha30.setDate(ha30.getDate() - 30);
+  const t = tarefasDemanda;
+  const aberta = sql`${t.status} IN ('pendente','em_andamento','em_revisao')`;
+  const conditions: SQL[] = [tarefaScopeCondition(scope), ne(t.status, "cancelada"),
+    sql`(${aberta} OR (${t.status} = 'concluida' AND COALESCE(${t.concluidaEm}, ${t.updatedAt}) >= ${ha30}))`];
+  if (!scope.admin) conditions.push(scope.gestorEquipeIds.length ? inArray(demandas.equipeId, scope.gestorEquipeIds) : sql`1 = 0`);
+  if (input.condominioId !== undefined) conditions.push(eq(demandas.condominioId, input.condominioId));
+  if (input.prioridade && input.prioridade !== "todas") conditions.push(eq(t.prioridade, input.prioridade));
+  const conta = (cond: SQL) => sql<number>`SUM(CASE WHEN ${cond} THEN 1 ELSE 0 END)`;
+  const db = await tarefasDb();
+  const linhas = await db.select({
+    responsavelId: t.responsavelId,
+    responsavelNome: sql<string>`MAX(${t.responsavelNome})`,
+    pendentes: conta(sql`${t.status} = 'pendente'`),
+    emAndamento: conta(sql`${t.status} = 'em_andamento'`),
+    emRevisao: conta(sql`${t.status} = 'em_revisao'`),
+    bloqueadas: conta(sql`${aberta} AND ${t.bloqueada} = 1`),
+    abertas: conta(aberta),
+    atrasadas: conta(sql`${aberta} AND ${t.prazo} < ${hoje}`),
+    vencemHoje: conta(sql`${aberta} AND ${t.prazo} >= ${hoje} AND ${t.prazo} < ${amanha}`),
+    vencem7dias: conta(sql`${aberta} AND ${t.prazo} >= ${hoje} AND ${t.prazo} < ${em7}`),
+    concluidas7dias: conta(sql`${t.status} = 'concluida' AND COALESCE(${t.concluidaEm}, ${t.updatedAt}) >= ${ha7}`),
+    concluidas30dias: conta(sql`${t.status} = 'concluida'`),
+    ultimaAtividade: sql<Date>`MAX(${t.updatedAt})`,
+  }).from(t).innerJoin(demandas, eq(t.demandaId, demandas.id))
+    .where(and(...conditions)).groupBy(t.responsavelId);
+  return montarCargaPorPessoa(linhas as CargaLinhaBruta[]);
+}

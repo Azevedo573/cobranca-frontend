@@ -9,7 +9,7 @@ import { alterarTarefa, criarTarefa, listarResponsaveis, nomeUsuario, responsave
   revisoresNotificaveis, tarefaCapacidades, tarefasDb, type TarefaAccess } from "../juridico-tarefas";
 import { acaoParaStatus, exigirGestao, transicaoTarefa } from "../juridico-tarefas-transicoes";
 import { consultarCentral, consultarNotificacoes, contarDemandas, detalheTarefa, historicoTarefa,
-  lerNotificacao, listarDaDemanda, totalCentral } from "../juridico-tarefas-consultas";
+  lerNotificacao, listarDaDemanda, totalCentral, cargaPorPessoa } from "../juridico-tarefas-consultas";
 
 const id = z.number().int().positive();
 const versao = z.number().int().positive().optional();
@@ -59,6 +59,9 @@ export const tarefasDemandaRouter = router({
       const total = await totalCentral(ctx.user, options);
       return { tarefas, total, limit: options.limit, offset: options.offset };
     }),
+  cargaPorPessoa: protectedProcedure.input(z.object({ condominioId: id.optional(),
+    prioridade: z.enum([...TAREFA_PRIORIDADES, "todas"]).default("todas") }).optional())
+    .query(({ ctx, input }) => cargaPorPessoa(ctx.user, input ?? {})),
   create: protectedProcedure.input(z.object({ demandaId: id, titulo: z.string().trim().min(1).max(255),
     descricao: z.string().max(10000).optional(), responsavelId: id.optional(), responsavelNome: z.string().max(255).optional(),
     prioridade: z.enum(TAREFA_PRIORIDADES).default("media"), prazo: data.optional(), exigeRevisao: flag.default(0),

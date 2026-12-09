@@ -3218,3 +3218,9 @@ Referências: docs/specs/SPEC-documentos-dados-condominio-2026-11-17.md e tasks/
 - [x] Tela admin Configurações → Exclusão em massa (/admin/exclusao-em-massa): escolhe condomínio, abas Devedores/Cobranças, busca, filtro de status, "só excluíveis", motivo de bloqueio por linha, confirmação digitando EXCLUIR, lotes de 200.
 - [x] Excluir devedor apaga cobranças e tentativas, cancela fila WhatsApp/régua pendente; bloqueado com acordo não cancelado, cobrança travada, custas ou demanda jurídica. A exclusão individual de devedor existente deixava cobranças/acordos órfãos — passa a usar a mesma regra.
 - [ ] Deploy VPS junto com a correção da edição de cobrança.
+
+## Jurídico — Carga por pessoa (controle das tarefas da equipe)
+- [x] Endpoint `juridicoDemandas.tarefas.cargaPorPessoa` (mesmo escopo da aba Equipe; totais do servidor, sem limite de página)
+- [x] Painel "Carga por pessoa" na aba Equipe da Central de Trabalho; clique filtra as tarefas da pessoa
+- [x] Link "Ver quadro" (admin) abre o Kanban pessoal da pessoa via `/admin/juridico/kanban?responsavel=ID`
+- [x] Quadros pessoais (etapas de cada advogado) preservados sem alteração
