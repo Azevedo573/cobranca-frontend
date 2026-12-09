@@ -21,7 +21,7 @@ import {
   gerarTextoAcordo,
   type PlanoAcordo,
 } from "@/../../shared/calculos-acordo";
-import { calcularValorDevido } from "@/../../shared/calculos";
+import { useCalculoValorDevido } from "@/hooks/useCorrecaoIndice";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 
@@ -93,6 +93,7 @@ export function SimuladorAcordoMultiplo({
 
   // Buscar desconto máximo do condomínio
   const { data: condominio } = trpc.condominios.getById.useQuery({ id: condominioId });
+  const { calcular: calcularValorDevido } = useCalculoValorDevido(condominio);
   const descontoMaximo = parseFloat(condominio?.descontoMaximo || "0");
   
   // Filtrar apenas cobranças pendentes ou em cobrança
@@ -119,7 +120,7 @@ export function SimuladorAcordoMultiplo({
         };
       }
       
-      // Fallback: se não tem breakdown, calcular no frontend (sem correção BCB)
+      // Fallback: se não tem breakdown, calcular no frontend (com o mesmo índice do servidor)
       if (!c.dueDate || !condominio) {
         return { ...c, valorAtualizado: c.amount };
       }
@@ -142,7 +143,7 @@ export function SimuladorAcordoMultiplo({
         valorAtualizado: Math.round(breakdown.valorTotal * 100),
       };
     });
-  }, [cobrancasDisponiveis, condominio, incluirJuros, incluirMulta, incluirCorrecao]);
+  }, [cobrancasDisponiveis, condominio, incluirJuros, incluirMulta, incluirCorrecao, calcularValorDevido]);
   
   // Buscar acordos ativos do devedor
   const { data: acordosAtivos, error: acordosError, isLoading: acordosLoading } = trpc.acordos.getAtivosComParcelas.useQuery({ devedorId });

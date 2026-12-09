@@ -3199,3 +3199,11 @@ Referências: docs/specs/SPEC-documentos-dados-condominio-2026-11-17.md e tasks/
 - [x] Validação concluída: 148 arquivos, 3.668 testes aprovados e 1 teste externo opt-in ignorado; TypeScript, build e diff check aprovados.
 - [x] Checkpoint de desenvolvimento salvo em fadc350b; sem banco real, migration, cadastro/grant em lote ou deploy VPS.
 - [ ] Implantar e homologar na VPS somente em etapa posterior autorizada.
+
+## Correção — correção monetária zerada e exclusão de débitos (09/12/2026)
+- [x] Diagnóstico na VPS: tabela indicesBCB vazia (nenhum índice); 3 condomínios com IPCA e correção automática ligada; VPS acessa api.bcb.gov.br (HTTP 200).
+- [x] Sincronização com o Banco Central (server/indices-bcb.ts): IPCA/IGP-M/INPC/IGP-DI desde 2010, janelas de 5 anos, idempotente, nunca apaga. Script scripts/sincronizar-indices-bcb.ts, timer diário infra/systemd/luminus-indices-bcb.*, tela admin Configurações → Índices de correção.
+- [x] Cálculo unificado (shared/calculos.ts calcularValorDevidoComIndice): listas de devedores/processos, detalhe do devedor, simulador, export Excel, operações, scoring e relatório de inadimplência usam o índice; aviso quando o índice está vazio/desatualizado. Export Excel de cobranças lia campos inexistentes (valorOriginal/dataVencimento/nome) — corrigido.
+- [x] Exclusão de débitos na página do devedor (seleção múltipla) com travas no servidor: pago/em acordo, acordo não cancelado, boleto BTG ativo ou CNAB registrado. Exclusão individual existente passou a usar as mesmas travas.
+- [ ] saldo-devedor.ts (totalDue persistido no recebimento) continua com percentual fixo; avaliar em etapa própria.
+- [ ] Deploy VPS + carga inicial dos índices + instalação do timer.

@@ -2,7 +2,8 @@ import { getDb } from "./db";
 import { devedores, cobrancas, tentativasCobranca, condominios } from "../drizzle/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { calcularScore } from "../shared/scoring";
-import { calcularValorDevido } from "../shared/calculos";
+import { calcularValorDevidoComIndice } from "../shared/calculos";
+import { obterSeriesIndices } from "./indices-bcb";
 
 /**
  * Atualiza o score e prioridade de um devedor específico
@@ -41,7 +42,7 @@ export async function atualizarScoreDevedor(devedorId: number) {
 
   for (const cobranca of cobrancasPendentes) {
     if (cobranca.dueDate) {
-      const resultado = calcularValorDevido(
+      const resultado = calcularValorDevidoComIndice(
         cobranca.amount,
         cobranca.dueDate,
         {
@@ -50,7 +51,9 @@ export async function atualizarScoreDevedor(devedorId: number) {
           taxaHonorarios: Number(condominio.taxaHonorarios || 0),
           correcaoMonetaria: Number(condominio.correcaoMonetaria || 0),
         },
-        cobranca.custasJudiciais || 0
+        cobranca.custasJudiciais || 0,
+        condominio,
+        await obterSeriesIndices()
       );
       valorTotalDevido += resultado.valorTotal;
 

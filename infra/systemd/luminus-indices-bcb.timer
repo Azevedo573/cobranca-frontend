@@ -1,0 +1,11 @@
+[Unit]
+Description=Luminus - Sincroniza os índices de correção diariamente
+
+[Timer]
+OnCalendar=*-*-* 06:20:00
+Persistent=true
+RandomizedDelaySec=600
+Unit=luminus-indices-bcb.service
+
+[Install]
+WantedBy=timers.target

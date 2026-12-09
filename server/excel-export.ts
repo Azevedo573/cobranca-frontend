@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { calcularValorDevido } from "../shared/calculos";
+import { calcularValorDevidoComIndice, type SeriesIndices } from "../shared/calculos";
 
 /**
  * Helper para criar workbook Excel com formatação padrão
@@ -123,7 +123,8 @@ export async function exportDevedores(
 export async function exportCobrancas(
   cobrancas: any[],
   devedores: any[],
-  condominios: any[]
+  condominios: any[],
+  series: SeriesIndices = {}
 ): Promise<Buffer> {
   const workbook = createWorkbook();
   const worksheet = workbook.addWorksheet("Cobranças Ativas");
@@ -152,41 +153,39 @@ export async function exportCobrancas(
 
   cobrancas.forEach((cobranca) => {
     const devedor = devedores.find((d) => d.id === cobranca.devedorId);
-    const condominio = condominios.find((c) => c.id === devedor?.condominioId);
+    const condominio = condominios.find((c) => c.id === (devedor?.condominioId ?? cobranca.condominioId));
 
-    // Calcular valores
+    // Linhas do banco usam amount (centavos)/dueDate; formato antigo usa valorOriginal/dataVencimento.
+    const valorOriginal = cobranca.valorOriginal ?? Number(cobranca.amount ?? 0) / 100;
+    const dataVencimento = new Date(cobranca.dataVencimento ?? cobranca.dueDate);
+    const custas = cobranca.valorOriginal !== undefined
+      ? Number(cobranca.custasJudiciais || 0)
+      : Number(cobranca.custasJudiciais || 0) / 100;
+
     const taxas = {
-      taxaJurosMensal: condominio?.taxaJurosMensal || 0,
-      taxaMulta: condominio?.taxaMulta || 0,
-      taxaHonorarios: condominio?.taxaHonorarios || 0,
-      correcaoMonetaria: condominio?.correcaoMonetaria || 0,
+      taxaJurosMensal: Number(condominio?.taxaJurosMensal || 0),
+      taxaMulta: Number(condominio?.taxaMulta || 0),
+      taxaHonorarios: Number(condominio?.taxaHonorarios || 0),
+      correcaoMonetaria: Number(condominio?.correcaoMonetaria || 0),
     };
 
-    const breakdown = calcularValorDevido(
-      cobranca.valorOriginal,
-      cobranca.dataVencimento,
-      taxas,
-      cobranca.custasJudiciais || 0
-    );
+    const breakdown = calcularValorDevidoComIndice(valorOriginal, dataVencimento, taxas, custas, condominio, series);
 
-    totalOriginal += cobranca.valorOriginal;
+    totalOriginal += valorOriginal;
     totalDevido += breakdown.valorTotal;
 
     const diasAtraso = Math.max(
       0,
-      Math.floor(
-        (new Date().getTime() - new Date(cobranca.dataVencimento).getTime()) /
-          (1000 * 60 * 60 * 24)
-      )
+      Math.floor((new Date().getTime() - dataVencimento.getTime()) / (1000 * 60 * 60 * 24))
     );
 
     const row = worksheet.addRow([
       cobranca.id,
-      devedor?.nome || "",
-      condominio?.nome || "",
-      cobranca.tipo || "condomínio",
-      cobranca.valorOriginal,
-      new Date(cobranca.dataVencimento).toLocaleDateString("pt-BR"),
+      devedor?.nome || devedor?.name || "",
+      condominio?.nome || condominio?.name || "",
+      cobranca.tipo || cobranca.tipoCobranca || "condomínio",
+      valorOriginal,
+      dataVencimento.toLocaleDateString("pt-BR"),
       diasAtraso,
       breakdown.juros,
       breakdown.multa,

@@ -28,7 +28,8 @@ import { Link, useRoute, useLocation } from "wouter";
 import { format } from "date-fns";
 import { formatarDataVencimento } from "@/lib/dateUtils";
 import { agruparParcelasPorAcordo } from "@/lib/resumoAcordos";
-import { calcularValorDevido, calcularTotalMultiplasCobrancas, formatarMoeda, type TaxasCondominio } from "../../../shared/calculos";
+import { formatarMoeda, type TaxasCondominio } from "../../../shared/calculos";
+import { useCalculoValorDevido } from "@/hooks/useCorrecaoIndice";
 import { SimuladorAcordoMultiplo } from "@/components/SimuladorAcordoMultiplo";
 import { DashboardDevedorMetricas } from "@/components/DashboardDevedorMetricas";
 import { TimelineTentativas } from "@/components/TimelineTentativas";
@@ -43,6 +44,12 @@ import EnviarEmailModal from "@/components/EnviarEmailModal";
 import { CustasJudiciais } from "@/components/CustasJudiciais";
 
 import { invalidarCanaisBtg } from "@/lib/invalidarCanaisBtg";
+import { usePermissions } from "@/hooks/usePermissions";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function DevedorDetalhes() {
   const { user } = useAuth();
@@ -164,6 +171,7 @@ export default function DevedorDetalhes() {
     { id: devedor?.condominioId! },
     { enabled: !!devedor?.condominioId }
   );
+  const { calcular: calcularValorDevido, situacaoIndice, indice: indiceCorrecao } = useCalculoValorDevido(condominio);
   const taxas: TaxasCondominio | null = useMemo(() => {
     if (!condominio) return null;
     return {
@@ -187,14 +195,9 @@ export default function DevedorDetalhes() {
     
     let valorTotalDevido = 0;
     if (cobrancasAtivas.length > 0) {
-      const breakdown = calcularTotalMultiplasCobrancas(
-        cobrancasAtivas.map((c: any) => ({
-          amount: c.amount / 100,  // Converter centavos para reais
-          dueDate: new Date(c.dueDate),
-        })),
-        taxas
-      );
-      valorTotalDevido = breakdown.valorTotal;  // Já está em reais
+      // Mesmo cálculo do servidor (inclui correção pelo índice oficial, quando ativa).
+      valorTotalDevido = cobrancasAtivas.reduce((sum: number, c: any) =>
+        c.dueDate ? sum + calcularValorDevido(c.amount / 100, new Date(c.dueDate), taxas).valorTotal : sum + c.amount / 100, 0);
     }
 
     const taxaRecuperacao = cobrancas.length > 0 
@@ -242,7 +245,7 @@ export default function DevedorDetalhes() {
       tentativasSemSucesso,
       temAcordoAtivo: cobrancasEmAcordo.length > 0,
     };
-  }, [cobrancas, tentativas, taxas]);
+  }, [cobrancas, tentativas, taxas, calcularValorDevido]);
 
   const getStatusBadge = (status: string) => {
     const variants: Record<string, { variant: "default" | "secondary" | "outline"; label: string }> = {
@@ -501,6 +504,17 @@ export default function DevedorDetalhes() {
 
           {/* Coluna Direita: 4 cards de métricas em grid 2×2 + gráfico */}
           <div className="lg:col-span-2 space-y-4">
+            {situacaoIndice && situacaoIndice.situacao !== "ok" && (
+              <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+                <span>
+                  {situacaoIndice.situacao === "vazia"
+                    ? `Não há índices ${indiceCorrecao} carregados: a correção monetária está zerada.`
+                    : `Índice ${indiceCorrecao} desatualizado (último mês: ${situacaoIndice.ultimoMes?.slice(5, 7)}/${situacaoIndice.ultimoMes?.slice(0, 4)}): a correção pode estar menor que a devida.`}
+                  {" "}Um administrador pode atualizar em Configurações → Índices de correção.
+                </span>
+              </div>
+            )}
             {metricas && (
               <DashboardDevedorMetricas {...metricas} />
             )}
@@ -1245,6 +1259,41 @@ function CobrancasTabela({
   const cobFiltradas = filtroStatus === "todos" ? cobrancas : cobrancas.filter((c: any) => c.status === filtroStatus);
   const cobVisiveis = mostrarTodas ? cobFiltradas : cobFiltradas.slice(0, limiteInicial);
 
+  // Exclusão de débitos (somente débitos, nunca parcelas de acordo). O servidor
+  // confere as travas (pago, acordo, boleto registrado) e devolve os bloqueados.
+  const { can } = usePermissions();
+  const podeExcluir = can("cobrancas", "excluir");
+  const utils = trpc.useUtils();
+  const [selecionados, setSelecionados] = useState<Set<number>>(new Set());
+  const [confirmarExclusao, setConfirmarExclusao] = useState(false);
+  const statusComTrava = new Set(["pago", "acordo", "em_acordo", "acordo_atrasado"]);
+  const selecionavel = (cob: any) => cob._tipo !== "parcela_acordo" && !statusComTrava.has(cob.status);
+  const visiveisSelecionaveis = cobVisiveis.filter(selecionavel).map((c: any) => c.id as number);
+  const todosMarcados = visiveisSelecionaveis.length > 0 && visiveisSelecionaveis.every((id: number) => selecionados.has(id));
+  const alternarSelecao = (id: number) => setSelecionados((prev) => {
+    const next = new Set(prev);
+    next.has(id) ? next.delete(id) : next.add(id);
+    return next;
+  });
+  const excluirMutation = trpc.cobrancas.excluirVarias.useMutation({
+    onSuccess: (r) => {
+      if (r.excluidos.length) toast.success(`${r.excluidos.length} débito(s) excluído(s).`);
+      if (r.bloqueados.length) {
+        toast.warning(`${r.bloqueados.length} débito(s) não excluído(s): ` +
+          r.bloqueados.slice(0, 3).map((b) => `#${b.id} (${b.motivo})`).join("; ") +
+          (r.bloqueados.length > 3 ? "…" : ""), { duration: 10000 });
+      }
+      setSelecionados(new Set());
+      setConfirmarExclusao(false);
+      utils.cobrancas.invalidate();
+      utils.devedores.invalidate();
+    },
+    onError: (e) => {
+      toast.error(e.message || "Erro ao excluir débitos.");
+      setConfirmarExclusao(false);
+    },
+  });
+
   // Controle de linhas de snapshot expandidas
   const [breakdownExpandido, setBreakdownExpandido] = useState<Set<number>>(new Set());
   const toggleBreakdown = (id: number) => {
@@ -1264,10 +1313,56 @@ function CobrancasTabela({
 
   return (
     <>
+      {podeExcluir && selecionados.size > 0 && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2">
+          <span className="text-sm">{selecionados.size} débito(s) selecionado(s)</span>
+          <div className="flex gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setSelecionados(new Set())}>Limpar seleção</Button>
+            <Button variant="destructive" size="sm" onClick={() => setConfirmarExclusao(true)} disabled={excluirMutation.isPending}>
+              <Trash2 className="h-4 w-4 mr-1" /> Excluir selecionados
+            </Button>
+          </div>
+        </div>
+      )}
+      <AlertDialog open={confirmarExclusao} onOpenChange={setConfirmarExclusao}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir {selecionados.size} débito(s)?</AlertDialogTitle>
+            <AlertDialogDescription>
+              A exclusão é definitiva e fica registrada na auditoria. Débitos pagos, em acordo ou com boleto
+              registrado no banco não serão excluídos e o motivo será informado.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={excluirMutation.isPending}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={excluirMutation.isPending}
+              onClick={(e) => { e.preventDefault(); excluirMutation.mutate({ ids: Array.from(selecionados) }); }}
+            >
+              {excluirMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Excluir"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <div className="overflow-x-auto">
       <Table>
         <TableHeader>
           <TableRow>
+            {podeExcluir && (
+              <TableHead className="w-8">
+                <Checkbox
+                  checked={todosMarcados}
+                  disabled={visiveisSelecionaveis.length === 0}
+                  aria-label="Selecionar todos os débitos"
+                  onCheckedChange={(v) => setSelecionados((prev) => {
+                    const next = new Set(prev);
+                    visiveisSelecionaveis.forEach((id: number) => (v ? next.add(id) : next.delete(id)));
+                    return next;
+                  })}
+                />
+              </TableHead>
+            )}
             <TableHead>Descrição</TableHead>
             <TableHead>Vencimento</TableHead>
             <TableHead>Valor Original</TableHead>
@@ -1311,6 +1406,19 @@ function CobrancasTabela({
                         return (
                           <React.Fragment key={`${isParcela ? "p" : "c"}-${cob.id}`}>
                           <TableRow className={isParcela ? "bg-blue-50/40" : ""}>
+                            {podeExcluir && (
+                              <TableCell className="w-8">
+                                {!isParcela && (
+                                  <Checkbox
+                                    checked={selecionados.has(cob.id)}
+                                    disabled={!selecionavel(cob)}
+                                    title={selecionavel(cob) ? "Selecionar para excluir" : "Débito pago ou em acordo não pode ser excluído"}
+                                    aria-label={`Selecionar débito ${cob.id}`}
+                                    onCheckedChange={() => alternarSelecao(cob.id)}
+                                  />
+                                )}
+                              </TableCell>
+                            )}
                             <TableCell className="font-medium">
                               <div className="flex items-center gap-1.5">
                                 {isParcela && <Handshake className="h-3.5 w-3.5 text-blue-500 shrink-0" />}
@@ -1352,7 +1460,7 @@ function CobrancasTabela({
                           {/* Linha de snapshot expandida — apenas para parcelas de acordo com snapshot */}
                           {temSnapshot && breakdownExpandido.has(cob.id) && (
                             <TableRow className="bg-blue-50/70 dark:bg-blue-950/20">
-                              <TableCell colSpan={10} className="py-3 px-4">
+                              <TableCell colSpan={podeExcluir ? 11 : 10} className="py-3 px-4">
                                 <div className="mb-3 flex items-center justify-between rounded-md border border-blue-200 bg-white px-3 py-2 dark:border-blue-900 dark:bg-background">
                                   <span className="text-xs font-semibold text-blue-800 dark:text-blue-300">Valor desta parcela</span>
                                   <span className="text-base font-bold text-blue-800 dark:text-blue-200">{fmtCents(cob.amount)}</span>

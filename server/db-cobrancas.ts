@@ -1,8 +1,8 @@
 import { and, eq, ne } from "drizzle-orm";
 import { cobrancas, InsertCobranca, condominios, acordos, acordoCobrancas, parcelasAcordo, custasJudiciais as custasJudiciaisTable } from "../drizzle/schema";
 import { getDb } from "./db";
-import { calcularValorDevido, BreakdownValor } from "../shared/calculos";
-import { calcularCorrecaoBCB } from "./bcb-api";
+import { calcularValorDevidoComIndice, indiceAutomaticoDoCondominio, BreakdownValor } from "../shared/calculos";
+import { carregarSeriesIndices } from "./indices-bcb";
 
 export async function getCobrancasByCondominio(condominioId: number) {
   const db = await getDb();
@@ -186,9 +186,8 @@ export async function getCobrancasComCalculos(devedorId: number): Promise<Cobran
     correcaoMonetaria: Number(condominio.correcaoMonetaria || 0),
   };
   
-  const aplicarCorrecaoBCB = Boolean(condominio.aplicarCorrecaoAuto) && 
-                             condominio.indiceCorrecao && 
-                             condominio.indiceCorrecao !== "NENHUM";
+  // Correção automática por índice oficial (tabela indicesBCB), lida uma única vez.
+  const series = indiceAutomaticoDoCondominio(condominio) ? await carregarSeriesIndices() : null;
   
   // Buscar total de custas judiciais da tabela separada (cadastradas no perfil do devedor)
   const custasRows = await db.select().from(custasJudiciaisTable).where(eq(custasJudiciaisTable.devedorId, devedorId));
@@ -210,34 +209,7 @@ export async function getCobrancasComCalculos(devedorId: number): Promise<Cobran
     const custasPropriaCobranca = cobranca.custasJudiciais ? cobranca.custasJudiciais / 100 : 0;
     
     // Calcular valores base (juros, multa, honorários)
-    let breakdown = calcularValorDevido(valorOriginal, dataVencimento, taxas, custasPropriaCobranca);
-    
-    // Se correção BCB estiver ativada, substituir correção monetária
-    if (aplicarCorrecaoBCB && condominio.indiceCorrecao) {
-      try {
-        const correcaoBCB = await calcularCorrecaoBCB(
-          valorOriginal,
-          dataVencimento,
-          condominio.indiceCorrecao
-        );
-        
-        // Recalcular honorários sobre o valor atualizado (com correção BCB)
-        const baseHonorarios = valorOriginal + breakdown.juros + breakdown.multa + correcaoBCB;
-        const mesesAtraso = breakdown.mesesAtraso;
-        const honorarios = mesesAtraso > 0 ? (baseHonorarios * (taxas.taxaHonorarios / 100)) : 0;
-        
-        // Recalcular valor total com correção BCB e honorários atualizados
-        breakdown = {
-          ...breakdown,
-          honorarios,
-          correcaoMonetaria: correcaoBCB,
-          valorTotal: valorOriginal + breakdown.juros + breakdown.multa + honorarios + custasPropriaCobranca + correcaoBCB,
-        };
-      } catch (error) {
-        console.error("Erro ao calcular correção BCB, usando percentual fixo:", error);
-        // Mantém o breakdown original com percentual fixo
-      }
-    }
+    const breakdown = calcularValorDevidoComIndice(valorOriginal, dataVencimento, taxas, custasPropriaCobranca, condominio, series);
     
     cobrancasComCalculos.push({
       ...cobranca,
@@ -282,9 +254,7 @@ export async function getCobrancasComCalculosPorAcordo(acordoId: number): Promis
     correcaoMonetaria: Number(condominio.correcaoMonetaria || 0),
   };
 
-  const aplicarCorrecaoBCB = Boolean(condominio.aplicarCorrecaoAuto) &&
-    condominio.indiceCorrecao &&
-    condominio.indiceCorrecao !== "NENHUM";
+  const series = indiceAutomaticoDoCondominio(condominio) ? await carregarSeriesIndices() : null;
 
   const cobrancasComCalculos: CobrancaComCalculos[] = [];
 
@@ -294,24 +264,7 @@ export async function getCobrancasComCalculosPorAcordo(acordoId: number): Promis
     const dataVencimento = new Date(cobranca.dueDate);
     const custasPropriaCobranca = cobranca.custasJudiciais ? cobranca.custasJudiciais / 100 : 0;
 
-    let breakdown = calcularValorDevido(valorOriginal, dataVencimento, taxas, custasPropriaCobranca);
-
-    if (aplicarCorrecaoBCB && condominio.indiceCorrecao) {
-      try {
-        const correcaoBCB = await calcularCorrecaoBCB(valorOriginal, dataVencimento, condominio.indiceCorrecao);
-        const baseHonorarios = valorOriginal + breakdown.juros + breakdown.multa + correcaoBCB;
-        const mesesAtraso = breakdown.mesesAtraso;
-        const honorarios = mesesAtraso > 0 ? (baseHonorarios * (taxas.taxaHonorarios / 100)) : 0;
-        breakdown = {
-          ...breakdown,
-          honorarios,
-          correcaoMonetaria: correcaoBCB,
-          valorTotal: valorOriginal + breakdown.juros + breakdown.multa + honorarios + custasPropriaCobranca + correcaoBCB,
-        };
-      } catch {
-        // mantém breakdown original
-      }
-    }
+    const breakdown = calcularValorDevidoComIndice(valorOriginal, dataVencimento, taxas, custasPropriaCobranca, condominio, series);
 
     cobrancasComCalculos.push({ ...cobranca, breakdown });
   }
