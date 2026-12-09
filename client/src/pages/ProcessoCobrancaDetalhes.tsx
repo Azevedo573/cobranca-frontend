@@ -182,7 +182,7 @@ export default function CobrancaDetalhes() {
                 {(user?.role === "admin" || user?.role === "sindico") && (
                   <>
                     <Separator />
-                    <Link href={`/cobrancas/${cobranca.id}/editar`}>
+                    <Link href={`/processos/${cobranca.id}/editar`}>
                       <Button className="w-full" variant="outline">
                         Editar Cobrança
                       </Button>

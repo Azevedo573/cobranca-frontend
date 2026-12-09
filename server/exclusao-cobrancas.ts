@@ -112,3 +112,49 @@ export async function excluirCobrancas(actor: TenantActor, idsEntrada: number[])
     return { excluidos: permitidos, bloqueados };
   });
 }
+
+/**
+ * Edição: valor, custas e vencimento seguem as mesmas travas da exclusão
+ * (um boleto ou acordo já emitido ficaria divergente). Descrição, tipo e mês
+ * de referência podem ser alterados sempre. Devolve o motivo do bloqueio ou null.
+ */
+export async function motivoBloqueioAlteracaoValores(
+  actor: TenantActor,
+  cobrancaId: number,
+  alteracao: { amount?: number; custasJudiciais?: number; dueDate?: Date },
+): Promise<string | null> {
+  await assertCobrancaAcessivel(actor, cobrancaId);
+  const db = await getDb();
+  if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Banco de dados indisponível." });
+  const [atual] = await db
+    .select({
+      id: cobrancas.id,
+      status: cobrancas.status,
+      amount: cobrancas.amount,
+      custasJudiciais: cobrancas.custasJudiciais,
+      dueDate: cobrancas.dueDate,
+      btgCollectionId: cobrancas.btgCollectionId,
+      btgStatus: cobrancas.btgStatus,
+      statusRemessa: cobrancas.statusRemessa,
+    })
+    .from(cobrancas)
+    .where(eq(cobrancas.id, cobrancaId))
+    .limit(1);
+  if (!atual) throw new TRPCError({ code: "NOT_FOUND", message: "Cobrança não encontrada" });
+
+  const dia = (d: Date | null | undefined) => (d ? new Date(d).toISOString().slice(0, 10) : null);
+  const mudaValores =
+    (alteracao.amount !== undefined && alteracao.amount !== atual.amount) ||
+    (alteracao.custasJudiciais !== undefined && alteracao.custasJudiciais !== (atual.custasJudiciais ?? 0)) ||
+    (alteracao.dueDate !== undefined && dia(alteracao.dueDate) !== dia(atual.dueDate));
+  if (!mudaValores) return null;
+
+  const vinculos = await db
+    .select({ cobrancaId: acordoCobrancas.cobrancaId })
+    .from(acordoCobrancas)
+    .innerJoin(acordos, eq(acordos.id, acordoCobrancas.acordoId))
+    .where(and(eq(acordoCobrancas.cobrancaId, cobrancaId), ne(acordos.status, "cancelado")))
+    .limit(1);
+  const motivo = motivoBloqueioExclusao(atual, vinculos.length > 0);
+  return motivo ? motivo.replace(" — cancele o boleto antes", " — cancele o boleto antes de alterar").replace(" — faça a baixa no banco antes", " — faça a baixa no banco antes de alterar") : null;
+}

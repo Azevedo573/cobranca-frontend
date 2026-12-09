@@ -15,7 +15,7 @@ import { toast } from "sonner";
 export default function CobrancaForm() {
   const { user, logout } = useAuth();
   const [, setLocation] = useLocation();
-  const [, params] = useRoute("/cobrancas/:id/editar");
+  const [, params] = useRoute("/processos/:id/editar");
   const isEdit = params?.id !== undefined;
   const cobrancaId = isEdit ? parseInt(params.id) : null;
   const [selectedCondominioId, setSelectedCondominioId] = useState<number | null>(null);
@@ -30,17 +30,26 @@ export default function CobrancaForm() {
     monthReference: "",
   });
 
-  // Admin precisa selecionar um condomínio, síndicos/cobradores usam o próprio
-  const condominioId = user?.role === "admin" ? selectedCondominioId : user?.condominioId;
+  // Volta para a tela de origem (lista de devedores, processos ou detalhe).
+  const voltar = () => {
+    if (window.history.length > 1) window.history.back();
+    else setLocation("/devedores");
+  };
 
   const { data: condominios } = trpc.condominios.list.useQuery(undefined, {
     enabled: user?.role === "admin"
   });
 
-  const { data: cobranca } = trpc.cobrancas.getById.useQuery(
+  const { data: cobranca, isLoading: carregandoCobranca, error: erroCobranca } = trpc.cobrancas.getById.useQuery(
     { id: cobrancaId! },
     { enabled: !!cobrancaId }
   );
+
+  // Na edição o condomínio é o da própria cobrança; na criação, admin escolhe
+  // e síndicos/cobradores usam o próprio.
+  const condominioId = isEdit
+    ? cobranca?.condominioId
+    : user?.role === "admin" ? selectedCondominioId : user?.condominioId;
 
   const { data: devedores } = trpc.devedores.list.useQuery(
     { condominioId: condominioId ?? 0 },
@@ -67,9 +76,8 @@ export default function CobrancaForm() {
   const createMutation = trpc.cobrancas.create.useMutation({
     onSuccess: () => {
       toast.success("Cobrança cadastrada com sucesso!");
-      utils.cobrancas.list.invalidate();
-      utils.cobrancas.getByDevedor.invalidate();
-      setLocation("/cobrancas");
+      utils.cobrancas.invalidate();
+      voltar();
     },
     onError: (error) => {
       toast.error("Erro ao cadastrar: " + error.message);
@@ -79,10 +87,9 @@ export default function CobrancaForm() {
   const updateMutation = trpc.cobrancas.update.useMutation({
     onSuccess: () => {
       toast.success("Cobrança atualizada com sucesso!");
-      utils.cobrancas.list.invalidate();
-      utils.cobrancas.getByDevedor.invalidate();
-      utils.cobrancas.getById.invalidate();
-      setLocation("/cobrancas");
+      utils.cobrancas.invalidate();
+      utils.devedores.invalidate();
+      voltar();
     },
     onError: (error) => {
       toast.error("Erro ao atualizar: " + error.message);
@@ -112,9 +119,12 @@ export default function CobrancaForm() {
     if (isEdit && cobrancaId) {
       updateMutation.mutate({
         id: cobrancaId,
-        description: formData.description || undefined,
+        tipoCobranca: formData.tipoCobranca,
+        description: formData.description,
         amount: amountInCents,
+        custasJudiciais: formData.custasJudiciais ? Math.round(parseFloat(formData.custasJudiciais) * 100) : 0,
         dueDate: formData.dueDate ? new Date(formData.dueDate) : undefined,
+        monthReference: formData.monthReference,
       });
     } else {
       const custasJudiciaisInCents = formData.custasJudiciais ? Math.round(parseFloat(formData.custasJudiciais) * 100) : 0;
@@ -142,12 +152,12 @@ export default function CobrancaForm() {
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <Button variant="ghost" size="icon" onClick={() => setLocation("/cobrancas")}>
+              <Button variant="ghost" size="icon" onClick={voltar}>
                 <ArrowLeft className="h-5 w-5" />
               </Button>
               <div>
-                <h1 className="text-2xl font-bold text-primary">Nova Cobrança</h1>
-                <p className="text-sm text-muted-foreground">Preencha os dados abaixo</p>
+                <h1 className="text-2xl font-bold text-primary">{isEdit ? `Editar Cobrança #${cobrancaId}` : "Nova Cobrança"}</h1>
+                <p className="text-sm text-muted-foreground">{isEdit ? "Altere os dados e salve" : "Preencha os dados abaixo"}</p>
               </div>
             </div>
             <div className="flex items-center gap-4">
@@ -165,6 +175,14 @@ export default function CobrancaForm() {
 
       {/* Main Content */}
       <main className="container mx-auto px-4 py-8 max-w-4xl">
+        {isEdit && (carregandoCobranca || erroCobranca || !cobranca) ? (
+          <Card>
+            <CardContent className="py-10 text-center text-muted-foreground">
+              {carregandoCobranca ? "Carregando cobrança..." : `Cobrança não encontrada ou sem acesso${erroCobranca ? `: ${erroCobranca.message}` : "."}`}
+              <div className="mt-4"><Button variant="outline" onClick={voltar}>Voltar</Button></div>
+            </CardContent>
+          </Card>
+        ) : (
         <form onSubmit={handleSubmit}>
           <Card>
             <CardHeader>
@@ -177,6 +195,7 @@ export default function CobrancaForm() {
                 <div className="space-y-2">
                   <Label htmlFor="condominioId">Condomínio *</Label>
                   <Select
+                    disabled={isEdit}
                     value={selectedCondominioId?.toString() || ""}
                     onValueChange={(value) => {
                       setSelectedCondominioId(Number(value));
@@ -202,6 +221,7 @@ export default function CobrancaForm() {
               <div className="space-y-2">
                 <Label htmlFor="devedorId">Devedor *</Label>
                 <Select
+                  disabled={isEdit}
                   value={formData.devedorId}
                   onValueChange={(value) => setFormData({ ...formData, devedorId: value })}
                 >
@@ -313,7 +333,7 @@ export default function CobrancaForm() {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setLocation("/cobrancas")}
+                  onClick={voltar}
                   className="flex-1"
                 >
                   Cancelar
@@ -321,15 +341,16 @@ export default function CobrancaForm() {
                 <Button
                   type="submit"
                   className="flex-1 bg-accent hover:bg-accent/90 text-accent-foreground"
-                  disabled={createMutation.isPending}
+                  disabled={createMutation.isPending || updateMutation.isPending}
                 >
                   <Save className="mr-2 h-4 w-4" />
-                  {createMutation.isPending ? "Salvando..." : "Salvar"}
+                  {createMutation.isPending || updateMutation.isPending ? "Salvando..." : "Salvar"}
                 </Button>
               </div>
             </CardContent>
           </Card>
         </form>
+        )}
       </main>
     </div>
   );
