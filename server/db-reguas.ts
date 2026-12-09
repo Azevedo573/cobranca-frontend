@@ -1,6 +1,11 @@
 import { getDb } from "./db";
-import { reguasCobranca, reguaPosicoes, reguaDisparos, cobrancas, devedores, tentativasCobranca } from "../drizzle/schema";
-import { eq, and, desc, inArray } from "drizzle-orm";
+import { reguasCobranca, reguaPosicoes, reguaDisparos, cobrancas, devedores, tentativasCobranca, condominios } from "../drizzle/schema";
+import { eq, and, desc, inArray, isNotNull, gte } from "drizzle-orm";
+import {
+  condominiosDaRegua, dentroDaFaixa, destinatariosDoDevedor, diasBloqueioContato, diasDeAtraso, estadoDisparos,
+  faixaDiasDaRegua, montarEmailRegua, planejarCobranca, renderizarTexto, statusAlvoDaRegua, STATUS_CONCLUIDOS,
+  type DadosMensagem, type PosicaoMotor,
+} from "./regua-motor";
 
 type TipoCobrancaRegua = "todos" | "condominio" | "salao_jogos" | "churrasqueira" | "cota_extra" | "multa" | "outros";
 type TipoAcao = "whatsapp" | "email" | "sms" | "carta" | "ligacao" | "notificacao_interna";
@@ -201,261 +206,250 @@ export async function deletePosicao(id: number) {
 
 // ===== ENGINE DE EXECUÇÃO =====
 
-function substituirVariaveis(template: string, dados: {
-  nome: string;
-  cpfCnpj?: string | null;
-  unidade: string;
-  bloco?: string | null;
-  valor: number;
-  vencimento: Date | null;
-  diasAtraso: number;
-  condominio: string;
-}): string {
-  const valorFormatado = (dados.valor / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-  const vencimentoFormatado = dados.vencimento
-    ? new Date(dados.vencimento).toLocaleDateString("pt-BR")
-    : "N/A";
+export type OrcamentoEmails = { restante: number };
+export type OpcoesExecucao = {
+  /** Não envia nem grava nada: só calcula o que seria disparado. */
+  simular?: boolean;
+  /** Limite de e-mails compartilhado entre réguas na mesma execução. */
+  orcamentoEmails?: OrcamentoEmails;
+  /** Pausa entre e-mails (ms), para respeitar o limite de envio do Microsoft 365. */
+  intervaloEmailMs?: number;
+  /** Sobrescreve o condomínio da régua (execução manual filtrada). */
+  condominioId?: number | null;
+};
+export type PreviaDisparo = {
+  devedorId: number; devedorNome: string; condominio: string; etapa: string; diasEtapa: number; canal: string;
+  destinatarios: string[]; quantidadeDebitos: number; valorTotal: number; situacao: "enviar" | "sem_email" | "bloqueado_contato" | "adiado";
+};
+export type ResultadoExecucaoRegua = {
+  disparosRealizados: number; disparosIgnorados: number; erros: string[];
+  emailsEnviados: number; emailsComErro: number; semEmail: number; bloqueadosContato: number; adiados: number;
+  previa?: PreviaDisparo[];
+};
 
-  return template
-    .replace(/\{\{nome\}\}/gi, dados.nome)
-    .replace(/\{\{cpf_cnpj\}\}/gi, dados.cpfCnpj ?? "")
-    .replace(/\{\{unidade\}\}/gi, dados.unidade)
-    .replace(/\{\{bloco\}\}/gi, dados.bloco ?? "")
-    .replace(/\{\{valor\}\}/gi, valorFormatado)
-    .replace(/\{\{vencimento\}\}/gi, vencimentoFormatado)
-    .replace(/\{\{dias_atraso\}\}/gi, String(dados.diasAtraso))
-    .replace(/\{\{condominio\}\}/gi, dados.condominio);
-}
+const LIMITE_PREVIA = 500;
+export const intervaloEmailPadrao = () => Math.max(0, Number(process.env.EMAIL_REGUA_INTERVALO_MS ?? 2500) || 0);
+export const maxEmailsPorExecucao = () => Math.max(1, Number(process.env.EMAIL_REGUA_MAX_POR_EXECUCAO ?? 300) || 300);
+const pausa = (ms: number) => new Promise(r => setTimeout(r, ms));
 
-export async function executarRegua(reguaId: number, condominioId?: number | null): Promise<{
-  disparosRealizados: number;
-  disparosIgnorados: number;
-  erros: string[];
-}> {
+export async function executarRegua(reguaId: number, condominioIdOuOpcoes?: number | null | OpcoesExecucao, opcoesExtra: OpcoesExecucao = {}): Promise<ResultadoExecucaoRegua> {
+  const opcoes: OpcoesExecucao = typeof condominioIdOuOpcoes === "object" && condominioIdOuOpcoes !== null
+    ? condominioIdOuOpcoes : { ...opcoesExtra, condominioId: condominioIdOuOpcoes ?? opcoesExtra.condominioId };
+  const simular = !!opcoes.simular;
+  const orcamento = opcoes.orcamentoEmails ?? { restante: maxEmailsPorExecucao() };
+  const intervalo = opcoes.intervaloEmailMs ?? intervaloEmailPadrao();
+  const r: ResultadoExecucaoRegua = { disparosRealizados: 0, disparosIgnorados: 0, erros: [], emailsEnviados: 0, emailsComErro: 0,
+    semEmail: 0, bloqueadosContato: 0, adiados: 0, ...(simular ? { previa: [] } : {}) };
   const db = await getDb();
-  if (!db) return { disparosRealizados: 0, disparosIgnorados: 0, erros: ["DB não disponível"] };
+  if (!db) return { ...r, erros: ["DB não disponível"] };
   const regua = await getReguaById(reguaId);
-  if (!regua || !regua.ativa) {
-    return { disparosRealizados: 0, disparosIgnorados: 0, erros: ["Régua não encontrada ou inativa"] };
-  }
+  if (!regua || !regua.ativa) return { ...r, erros: ["Régua não encontrada ou inativa"] };
 
-  const posicoes = regua.posicoes.filter((p: { ativa: number | null }) => p.ativa);
-  if (posicoes.length === 0) {
-    return { disparosRealizados: 0, disparosIgnorados: 0, erros: ["Nenhuma posição ativa na régua"] };
-  }
+  const posicoes: PosicaoMotor[] = regua.posicoes.filter((p: { ativa: number | null }) => p.ativa);
+  if (posicoes.length === 0) return { ...r, erros: ["Nenhuma posição ativa na régua"] };
 
-  // Régua global: aplica a todos os condomínios; régua específica: filtra pelo condominioId
-  const condIdFiltro = condominioId ?? regua.condominioId;
+  const condominiosAlvo = opcoes.condominioId ? [opcoes.condominioId] : condominiosDaRegua(regua);
+  if (condominiosAlvo && condominiosAlvo.length === 0) return { ...r, erros: ["Régua sem condomínios selecionados"] };
+  const statusAlvo = statusAlvoDaRegua(regua.abrangenciaCategoria);
+  const faixa = faixaDiasDaRegua(regua.criterios);
 
-  const cobrancasFiltradas = await db
-    .select({
-      id: cobrancas.id,
-      devedorId: cobrancas.devedorId,
-      amount: cobrancas.amount,
-      dueDate: cobrancas.dueDate,
-      tipoCobranca: cobrancas.tipoCobranca,
-      status: cobrancas.status,
-    })
-    .from(cobrancas)
-    .where(
-      condIdFiltro
-        ? and(eq(cobrancas.condominioId, condIdFiltro), inArray(cobrancas.status, ["pendente", "em_cobranca"]))
-        : inArray(cobrancas.status, ["pendente", "em_cobranca"])
-    );
-
-  const cobrancasAlvo = regua.tipoCobranca === "todos"
-    ? cobrancasFiltradas
-    : cobrancasFiltradas.filter((c) => c.tipoCobranca === regua.tipoCobranca);
-
+  const filtros = [inArray(cobrancas.status, statusAlvo), isNotNull(cobrancas.dueDate)];
+  if (condominiosAlvo) filtros.push(inArray(cobrancas.condominioId, condominiosAlvo));
+  const candidatas = await db.select({
+    id: cobrancas.id, devedorId: cobrancas.devedorId, condominioId: cobrancas.condominioId, amount: cobrancas.amount,
+    dueDate: cobrancas.dueDate, tipoCobranca: cobrancas.tipoCobranca, monthReference: cobrancas.monthReference, description: cobrancas.description,
+  }).from(cobrancas).where(and(...filtros));
+  const cobrancasAlvo = regua.tipoCobranca === "todos" ? candidatas : candidatas.filter(c => c.tipoCobranca === regua.tipoCobranca);
   if (cobrancasAlvo.length === 0) {
-    return { disparosRealizados: 0, disparosIgnorados: 0, erros: [] };
+    if (!simular) await db.update(reguasCobranca).set({ ultimaExecucao: new Date() }).where(eq(reguasCobranca.id, reguaId));
+    return r;
   }
 
-  const devedorIdsSet = new Set<number>(cobrancasAlvo.map((c) => c.devedorId));
-  const devedorIds = Array.from(devedorIdsSet);
-  const devedoresMap = new Map<number, { name: string | null; cpfCnpj: string | null; unitNumber: string; bloco: string | null; email: string | null; phone: string | null }>();
+  const devedorIds = Array.from(new Set(cobrancasAlvo.map(c => c.devedorId)));
+  const devedoresMap = new Map((await db.select({ id: devedores.id, name: devedores.name, cpfCnpj: devedores.cpfCnpj,
+    unitNumber: devedores.unitNumber, bloco: devedores.bloco, email: devedores.email, email2: devedores.email2, phone: devedores.phone })
+    .from(devedores).where(inArray(devedores.id, devedorIds))).map(d => [d.id, d]));
+  const condIds = Array.from(new Set(cobrancasAlvo.map(c => c.condominioId)));
+  const condNomes = new Map((await db.select({ id: condominios.id, name: condominios.name }).from(condominios)
+    .where(inArray(condominios.id, condIds))).map(c => [c.id, c.name ?? `Condomínio #${c.id}`]));
 
-  if (devedorIds.length > 0) {
-    const devedoresList = await db
-      .select({ id: devedores.id, name: devedores.name, cpfCnpj: devedores.cpfCnpj, unitNumber: devedores.unitNumber, bloco: devedores.bloco, email: devedores.email, phone: devedores.phone })
-      .from(devedores)
-      .where(inArray(devedores.id, devedorIds));
-    devedoresList.forEach((d) => devedoresMap.set(d.id, d));
+  // Bloqueio por contato recente (qualquer canal, inclusive etapas anteriores desta régua)
+  const diasBloqueio = diasBloqueioContato(regua);
+  const bloqueados = new Set<number>();
+  if (diasBloqueio > 0) {
+    const desde = new Date(Date.now() - diasBloqueio * 86_400_000);
+    const recentes = await db.select({ devedorId: tentativasCobranca.devedorId }).from(tentativasCobranca)
+      .where(and(inArray(tentativasCobranca.devedorId, devedorIds), gte(tentativasCobranca.attemptDate, desde)));
+    recentes.forEach(t => bloqueados.add(t.devedorId));
   }
 
-  // Buscar instância WhatsApp ativa para disparos automáticos
-  const { whatsappInstancias } = await import("../drizzle/schema");
-  const [instanciaWhatsApp] = await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.ativo, 1)).limit(1);
+  const estado = estadoDisparos(await db.select({ posicaoId: reguaDisparos.posicaoId, cobrancaId: reguaDisparos.cobrancaId, status: reguaDisparos.status })
+    .from(reguaDisparos).where(eq(reguaDisparos.reguaId, reguaId)));
 
-  // Buscar configuração de e-mail ativa
-  const { getEmailConfig } = await import("./email-service");
-  const emailConfigAtivo = await getEmailConfig();
-
-  const disparosExistentes = await db
-    .select({ posicaoId: reguaDisparos.posicaoId, cobrancaId: reguaDisparos.cobrancaId })
-    .from(reguaDisparos)
-    .where(eq(reguaDisparos.reguaId, reguaId));
-
-  const disparosSet = new Set<string>(disparosExistentes.map((d) => `${d.posicaoId}-${d.cobrancaId}`));
-
-  const hoje = new Date();
-  hoje.setHours(0, 0, 0, 0);
-
-  let disparosRealizados = 0;
-  let disparosIgnorados = 0;
-  const erros: string[] = [];
-
+  // Cada item guarda a própria etapa: no e-mail, um devedor recebe UMA mensagem com a etapa mais avançada
+  // entre seus débitos, e cada cobrança registra a etapa que ela própria alcançou.
+  type Item = { cobranca: (typeof cobrancasAlvo)[number]; dias: number; posicao: PosicaoMotor };
+  const grupos = new Map<string, { posicao: PosicaoMotor; devedorId: number; itens: Item[] }>();
+  const superadas: Array<{ posicao: PosicaoMotor; item: Item }> = [];
+  const devedoresAdiadosContato = new Set<number>();
   for (const cobranca of cobrancasAlvo) {
-    if (!cobranca.dueDate) continue;
+    const dias = diasDeAtraso(cobranca.dueDate!);
+    if (!dentroDaFaixa(dias, faixa) || !devedoresMap.has(cobranca.devedorId)) continue;
+    const plano = planejarCobranca(posicoes, dias, cobranca.id, estado);
+    if (!plano.disparar) { r.disparosIgnorados++; continue; }
+    if (bloqueados.has(cobranca.devedorId)) { devedoresAdiadosContato.add(cobranca.devedorId); continue; } // tenta de novo quando o intervalo passar
+    const item: Item = { cobranca, dias, posicao: plano.disparar };
+    plano.superadas.forEach(posicao => superadas.push({ posicao, item: { ...item, posicao } }));
+    const k = plano.disparar.tipoAcao === "email" ? `${cobranca.devedorId}|email` : `${cobranca.devedorId}|${plano.disparar.id}`;
+    const g = grupos.get(k) ?? { posicao: plano.disparar, devedorId: cobranca.devedorId, itens: [] };
+    if (plano.disparar.diasInadimplencia > g.posicao.diasInadimplencia) g.posicao = plano.disparar;
+    g.itens.push(item);
+    grupos.set(k, g);
+  }
+  r.bloqueadosContato = devedoresAdiadosContato.size;
 
-    const vencimento = new Date(cobranca.dueDate);
-    vencimento.setHours(0, 0, 0, 0);
-    const diffMs = hoje.getTime() - vencimento.getTime();
-    const diasAtraso = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  const dadosMensagem = (devedorId: number, itens: Item[]): DadosMensagem => {
+    const d = devedoresMap.get(devedorId)!;
+    return {
+      nome: d.name ?? `${d.bloco ? d.bloco + " - " : ""}Unidade ${d.unitNumber}`, cpfCnpj: d.cpfCnpj, unidade: d.unitNumber, bloco: d.bloco,
+      condominio: condNomes.get(itens[0].cobranca.condominioId) ?? "Condomínio",
+      debitos: itens.map(i => ({ valor: i.cobranca.amount, vencimento: i.cobranca.dueDate, referencia: i.cobranca.monthReference || i.cobranca.description, diasAtraso: i.dias })),
+    };
+  };
+  const previa = (g: { posicao: PosicaoMotor; devedorId: number; itens: Item[] }, situacao: PreviaDisparo["situacao"], destinatarios: string[] = []) => {
+    if (!r.previa || r.previa.length >= LIMITE_PREVIA) return;
+    const dm = dadosMensagem(g.devedorId, g.itens);
+    r.previa.push({ devedorId: g.devedorId, devedorNome: dm.nome, condominio: dm.condominio, etapa: g.posicao.titulo, diasEtapa: g.posicao.diasInadimplencia,
+      canal: g.posicao.tipoAcao, destinatarios, quantidadeDebitos: g.itens.length, valorTotal: dm.debitos.reduce((s, x) => s + x.valor, 0), situacao });
+  };
 
-    const devedor = devedoresMap.get(cobranca.devedorId);
-    if (!devedor) continue;
+  const registrar = async (posicao: PosicaoMotor, item: Item, status: "pendente" | "enviado" | "erro" | "ignorado", mensagem: string | null, tentativaId: number | null = null) => {
+    await db.insert(reguaDisparos).values({
+      reguaId, posicaoId: posicao.id, cobrancaId: item.cobranca.id, devedorId: item.cobranca.devedorId, condominioId: item.cobranca.condominioId,
+      diasInadimplencia: item.dias, tipoAcao: posicao.tipoAcao, mensagemGerada: mensagem, status, tentativaId, dataDisparo: new Date(),
+    });
+  };
+  const tentativa = async (item: Item, contactType: "telefone" | "email" | "whatsapp", nota: string) => {
+    const [res] = await db.insert(tentativasCobranca).values({
+      cobrancaId: item.cobranca.id, devedorId: item.cobranca.devedorId, condominioId: item.cobranca.condominioId, userId: 1,
+      contactType, notes: nota.slice(0, 60_000), result: "outro", attemptDate: new Date(),
+    });
+    return Number(res.insertId) || null;
+  };
 
-    const nomeDevedor = devedor.name ?? `${devedor.bloco ? devedor.bloco + " - " : ""}Unidade ${devedor.unitNumber}`;
-
-    for (const posicao of posicoes) {
-      const chave = `${posicao.id}-${cobranca.id}`;
-
-      if (disparosSet.has(chave)) {
-        disparosIgnorados++;
-        continue;
-      }
-
-      const deveDisparar = posicao.diasInadimplencia <= diasAtraso;
-      if (!deveDisparar) {
-        disparosIgnorados++;
-        continue;
-      }
-
-      try {
-        const mensagem = posicao.template
-          ? substituirVariaveis(posicao.template, {
-              nome: nomeDevedor,
-              cpfCnpj: devedor.cpfCnpj,
-              unidade: devedor.unitNumber,
-              bloco: devedor.bloco,
-              valor: cobranca.amount,
-              vencimento: cobranca.dueDate,
-              diasAtraso,
-              condominio: "Condomínio",
-            })
-          : null;
-
-        let tentativaId: number | null = null;
-        let statusDisparo: "pendente" | "enviado" | "erro" | "ignorado" = "pendente"; // padrão: pendente (sem canal de envio real)
-        let erroEnvio: string | null = null;
-
-        // ─── Envio real por canal ──────────────────────────────────────────────
-        if (posicao.tipoAcao === "email") {
-          const emailDevedor = devedor.email;
-          if (!emailDevedor) {
-            erroEnvio = "Devedor sem e-mail cadastrado";
-            statusDisparo = "erro";
-          } else if (!emailConfigAtivo) {
-            erroEnvio = "Configuração de e-mail não encontrada";
-            statusDisparo = "erro";
-          } else {
-            try {
-              const { enviarEmailMicrosoft365 } = await import("./email-service");
-              const resultado = await enviarEmailMicrosoft365({
-                destinatario: emailDevedor,
-                nomeDestinatario: nomeDevedor,
-                assunto: posicao.titulo,
-                corpoHtml: mensagem ? mensagem.replace(/\n/g, "<br>") : posicao.titulo,
-                devedorId: cobranca.devedorId,
-                condominioId: condIdFiltro ?? undefined,
-              });
-              statusDisparo = resultado.sucesso ? "enviado" : "erro";
-              if (!resultado.sucesso) erroEnvio = resultado.erro ?? "Erro desconhecido";
-            } catch (e: any) {
-              statusDisparo = "erro";
-              erroEnvio = e?.message ?? "Erro ao enviar e-mail";
-            }
-          }
-        } else if (posicao.tipoAcao === "whatsapp") {
-          const telefoneDevedor = devedor.phone;
-          if (!telefoneDevedor) {
-            erroEnvio = "Devedor sem telefone cadastrado";
-            statusDisparo = "erro";
-          } else if (!instanciaWhatsApp) {
-            erroEnvio = "Nenhuma instância WhatsApp ativa configurada";
-            statusDisparo = "erro";
-          } else {
-            try {
-              const { enfileirarMensagemWhatsApp } = await import("./job-whatsapp-fila");
-              const { formatPhone } = await import("./zapi-service");
-              const telefoneFormatado = formatPhone(telefoneDevedor);
-              await enfileirarMensagemWhatsApp({
-                instanciaId: instanciaWhatsApp.id,
-                telefone: telefoneFormatado,
-                mensagem: mensagem ?? posicao.titulo,
-                reguaId: regua.id,
-                posicaoId: posicao.id,
-                cobrancaId: cobranca.id,
-                devedorId: cobranca.devedorId,
-              });
-              // Mensagem enfileirada — será enviada com cadência pelo job-whatsapp-fila
-              statusDisparo = "enviado"; // registra como enviado (enfileirado)
-            } catch (e: any) {
-              statusDisparo = "erro";
-              erroEnvio = e?.message ?? "Erro ao enfileirar mensagem WhatsApp";
-            }
-          }
-        }
-
-        // ─── Registrar tentativa de cobrança ──────────────────────────────────
-        if (["whatsapp", "email", "ligacao"].includes(posicao.tipoAcao)) {
-          const contactTypeMap: Record<string, "telefone" | "email" | "pessoal" | "whatsapp"> = {
-            whatsapp: "whatsapp",
-            email: "email",
-            ligacao: "telefone",
-          };
-          const notaEnvio = erroEnvio
-            ? `[AUTOMÁTICO - Régua: ${regua.nome}] ERRO: ${erroEnvio} | ${mensagem ?? posicao.titulo}`
-            : `[AUTOMÁTICO - Régua: ${regua.nome}] ${mensagem ?? posicao.titulo}`;
-          const [tentResult] = await db.insert(tentativasCobranca).values({
-            cobrancaId: cobranca.id,
-            devedorId: cobranca.devedorId,
-            condominioId: condIdFiltro ?? 0,
-            userId: 1,
-            contactType: contactTypeMap[posicao.tipoAcao] ?? "whatsapp",
-            notes: notaEnvio,
-            result: "outro",
-            attemptDate: new Date(),
-          });
-          tentativaId = tentResult.insertId;
-        }
-
-        await db.insert(reguaDisparos).values({
-          reguaId,
-          posicaoId: posicao.id,
-          cobrancaId: cobranca.id,
-          devedorId: cobranca.devedorId,
-          condominioId: condIdFiltro ?? 0,
-          diasInadimplencia: diasAtraso,
-          tipoAcao: posicao.tipoAcao,
-          mensagemGerada: mensagem,
-          status: statusDisparo,
-          tentativaId,
-          dataDisparo: new Date(),
-        });
-
-        disparosSet.add(chave);
-        disparosRealizados++;
-      } catch (err) {
-        erros.push(`Erro ao disparar posição ${posicao.id} para cobrança ${cobranca.id}: ${String(err)}`);
-      }
+  // Etapas superadas: registradas como ignoradas para nunca dispararem atrasadas
+  if (!simular) {
+    for (const s of superadas) {
+      try { await registrar(s.posicao, s.item, "ignorado", "Etapa superada: a cobrança já havia alcançado uma etapa posterior quando foi avaliada."); r.disparosIgnorados++; }
+      catch (e) { r.erros.push(`Erro ao registrar etapa superada ${s.posicao.id}/${s.item.cobranca.id}: ${String(e)}`); }
     }
   }
 
-  await db.update(reguasCobranca).set({ ultimaExecucao: new Date() }).where(eq(reguasCobranca.id, reguaId));
+  const gruposEmail = Array.from(grupos.values()).filter(g => g.posicao.tipoAcao === "email");
+  const { getEmailConfig, enviarEmailMicrosoft365 } = await import("./email-service");
+  const emailConfigAtivo = gruposEmail.length ? await getEmailConfig() : null;
+  if (gruposEmail.length && !emailConfigAtivo) r.erros.push("Configuração de e-mail (Microsoft 365) não encontrada ou inativa: e-mails da régua não foram enviados.");
 
-  return { disparosRealizados, disparosIgnorados, erros };
+  const { whatsappInstancias } = await import("../drizzle/schema");
+  const temWhatsapp = Array.from(grupos.values()).some(g => g.posicao.tipoAcao === "whatsapp");
+  const [instanciaWhatsApp] = temWhatsapp ? await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.ativo, 1)).limit(1) : [];
+
+  let primeiroEmail = true;
+  for (const g of Array.from(grupos.values())) {
+    const dm = dadosMensagem(g.devedorId, g.itens);
+    try {
+      if (g.posicao.tipoAcao === "email") {
+        const destinatarios = destinatariosDoDevedor(devedoresMap.get(g.devedorId)!);
+        if (!destinatarios.length) { r.semEmail++; previa(g, "sem_email"); continue; }
+        if (!simular && !emailConfigAtivo) continue;
+        if (orcamento.restante <= 0) { r.adiados++; previa(g, "adiado", destinatarios); continue; }
+        orcamento.restante--;
+        if (simular) { previa(g, "enviar", destinatarios); r.emailsEnviados++; continue; }
+        // Outra execução (manual x agendada) pode ter enviado no meio-tempo
+        const ja = await db.select({ cobrancaId: reguaDisparos.cobrancaId, posicaoId: reguaDisparos.posicaoId }).from(reguaDisparos).where(and(
+          eq(reguaDisparos.reguaId, reguaId), inArray(reguaDisparos.cobrancaId, g.itens.map(i => i.cobranca.id)),
+          inArray(reguaDisparos.status, [...STATUS_CONCLUIDOS])));
+        const jaSet = new Set(ja.map(j => `${j.posicaoId}-${j.cobrancaId}`));
+        const itens = g.itens.filter(i => !jaSet.has(`${i.posicao.id}-${i.cobranca.id}`));
+        if (!itens.length) { r.disparosIgnorados += g.itens.length; continue; }
+        const email = montarEmailRegua(g.posicao, dadosMensagem(g.devedorId, itens));
+        if (!primeiroEmail && intervalo > 0) await pausa(intervalo);
+        primeiroEmail = false;
+        const envio = await enviarEmailMicrosoft365({
+          destinatario: destinatarios[0], destinatariosExtras: destinatarios.slice(1), nomeDestinatario: dm.nome,
+          assunto: email.assunto, corpoHtml: email.html, devedorId: g.devedorId, condominioId: itens[0].cobranca.condominioId,
+        });
+        const status = envio.sucesso ? "enviado" : "erro";
+        if (envio.sucesso) r.emailsEnviados++; else { r.emailsComErro++; r.erros.push(`E-mail para devedor ${g.devedorId} (${g.posicao.titulo}): ${envio.erro ?? "erro desconhecido"}`); }
+        const nota = envio.sucesso
+          ? `[AUTOMÁTICO - Régua: ${regua.nome}] E-mail "${email.assunto}" enviado para ${destinatarios.join(", ")}.`
+          : `[AUTOMÁTICO - Régua: ${regua.nome}] ERRO ao enviar e-mail "${email.assunto}": ${envio.erro ?? "erro desconhecido"}`;
+        for (const item of itens) {
+          const tId = envio.sucesso ? await tentativa(item, "email", nota) : null;
+          await registrar(item.posicao, item, status, envio.sucesso ? email.texto : `[ERRO] ${envio.erro ?? ""}\n\n${email.texto}`, tId);
+          r.disparosRealizados++;
+        }
+        continue;
+      }
+
+      if (simular) { previa(g, "enviar"); r.disparosRealizados += g.itens.length; continue; }
+      for (const item of g.itens) {
+        const mensagem = g.posicao.template ? renderizarTexto(g.posicao.template, dadosMensagem(g.devedorId, [item])) : null;
+        let status: "pendente" | "enviado" | "erro" = "pendente";
+        let erroEnvio: string | null = null;
+        if (g.posicao.tipoAcao === "whatsapp") {
+          const telefone = devedoresMap.get(g.devedorId)!.phone;
+          if (!telefone) { status = "erro"; erroEnvio = "Devedor sem telefone cadastrado"; }
+          else if (!instanciaWhatsApp) { status = "erro"; erroEnvio = "Nenhuma instância WhatsApp ativa configurada"; }
+          else {
+            try {
+              const { enfileirarMensagemWhatsApp } = await import("./job-whatsapp-fila");
+              const { formatPhone } = await import("./zapi-service");
+              await enfileirarMensagemWhatsApp({ instanciaId: instanciaWhatsApp.id, telefone: formatPhone(telefone), mensagem: mensagem ?? g.posicao.titulo,
+                reguaId: regua.id, posicaoId: g.posicao.id, cobrancaId: item.cobranca.id, devedorId: g.devedorId });
+              status = "enviado"; // enfileirado: o job da fila envia com cadência
+            } catch (e: any) { status = "erro"; erroEnvio = e?.message ?? "Erro ao enfileirar mensagem WhatsApp"; }
+          }
+        }
+        let tId: number | null = null;
+        if (g.posicao.tipoAcao === "whatsapp" || g.posicao.tipoAcao === "ligacao") {
+          const texto = mensagem ?? g.posicao.titulo;
+          tId = await tentativa(item, g.posicao.tipoAcao === "ligacao" ? "telefone" : "whatsapp",
+            erroEnvio ? `[AUTOMÁTICO - Régua: ${regua.nome}] ERRO: ${erroEnvio} | ${texto}` : `[AUTOMÁTICO - Régua: ${regua.nome}] ${texto}`);
+        }
+        await registrar(g.posicao, item, status, mensagem, tId);
+        r.disparosRealizados++;
+      }
+    } catch (err) {
+      r.erros.push(`Erro ao disparar etapa ${g.posicao.id} para devedor ${g.devedorId}: ${String(err)}`);
+    }
+  }
+
+  if (!simular) await db.update(reguasCobranca).set({ ultimaExecucao: new Date() }).where(eq(reguasCobranca.id, reguaId));
+  return r;
+}
+
+/** Envia um e-mail de teste de uma etapa para um endereço informado, com dados de exemplo. */
+export async function enviarTesteEmailEtapa(posicaoId: number, emailDestino: string, enviadoPorId?: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  const [posicao] = await db.select().from(reguaPosicoes).where(eq(reguaPosicoes.id, posicaoId)).limit(1);
+  if (!posicao) throw new Error("Etapa não encontrada");
+  const hoje = new Date();
+  const venc = (diasAtras: number) => new Date(hoje.getTime() - diasAtras * 86_400_000);
+  const dias = Math.max(posicao.diasInadimplencia, 0);
+  const email = montarEmailRegua(posicao, {
+    nome: "Fulano de Tal (EXEMPLO)", cpfCnpj: "000.000.000-00", unidade: "101", bloco: "A", condominio: "Condomínio Exemplo",
+    debitos: [
+      { valor: 85_000, vencimento: venc(dias + 30), referencia: "Taxa condominial (exemplo)", diasAtraso: dias + 30 },
+      { valor: 85_000, vencimento: venc(dias), referencia: "Taxa condominial (exemplo)", diasAtraso: dias },
+    ],
+  });
+  const { enviarEmailMicrosoft365 } = await import("./email-service");
+  return enviarEmailMicrosoft365({
+    destinatario: emailDestino, assunto: `[TESTE] ${email.assunto}`, devedorId: 0, enviadoPorId,
+    corpoHtml: `<p style="font-family:Arial;color:#b45309"><strong>E-mail de teste da régua de cobrança — dados fictícios.</strong></p>${email.html}`,
+  });
 }
 
 // ===== HISTÓRICO DE DISPAROS =====

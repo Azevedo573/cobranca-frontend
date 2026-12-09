@@ -27,6 +27,8 @@ export interface EnviarEmailParams {
   enviadoPorId?: number;
   modeloId?: number;
   anexos?: AnexoEmail[]; // lista de anexos (opcional)
+  /** Destinatários adicionais (ex.: segundo e-mail do devedor). */
+  destinatariosExtras?: string[];
 }
 
 export interface ResultadoEnvio {
@@ -50,7 +52,13 @@ export async function getEmailConfig() {
 
 // ─── Obter token de acesso via MSAL ──────────────────────────────────────────
 
+// Cache do token por credencial: a régua envia muitos e-mails seguidos e o token vale ~1h.
+const tokenCache = new Map<string, { token: string; expiraEm: number }>();
+
 async function getAccessToken(tenantId: string, clientId: string, clientSecret: string): Promise<string> {
+  const chave = `${tenantId}|${clientId}|${clientSecret.slice(-6)}`;
+  const emCache = tokenCache.get(chave);
+  if (emCache && emCache.expiraEm - 120_000 > Date.now()) return emCache.token;
   const msalApp = new ConfidentialClientApplication({
     auth: {
       clientId,
@@ -67,6 +75,7 @@ async function getAccessToken(tenantId: string, clientId: string, clientSecret: 
     throw new Error("Não foi possível obter o token de acesso do Microsoft 365. Verifique as credenciais.");
   }
 
+  tokenCache.set(chave, { token: result.accessToken, expiraEm: result.expiresOn?.getTime() ?? Date.now() + 50 * 60_000 });
   return result.accessToken;
 }
 
@@ -151,6 +160,9 @@ export async function enviarEmailMicrosoft365(params: EnviarEmailParams): Promis
               name: params.nomeDestinatario ?? params.destinatario,
             },
           },
+          ...(params.destinatariosExtras ?? [])
+            .filter(e => e && e.toLowerCase() !== params.destinatario.toLowerCase())
+            .map(address => ({ emailAddress: { address, name: params.nomeDestinatario ?? address } })),
         ],
         from: {
           emailAddress: {
@@ -163,8 +175,8 @@ export async function enviarEmailMicrosoft365(params: EnviarEmailParams): Promis
       saveToSentItems: true,
     };
 
-    // Enviar via Graph API
-    const response = await fetch(
+    // Enviar via Graph API (uma nova tentativa se o Microsoft 365 limitar a taxa: 429/503 com Retry-After)
+    const enviar = () => fetch(
       `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(config.emailRemetente)}/sendMail`,
       {
         method: "POST",
@@ -175,6 +187,12 @@ export async function enviarEmailMicrosoft365(params: EnviarEmailParams): Promis
         body: JSON.stringify(emailPayload),
       }
     );
+    let response = await enviar();
+    if (response.status === 429 || response.status === 503) {
+      const espera = Math.min(Math.max(Number(response.headers.get("retry-after")) || 30, 1), 120);
+      await new Promise(r => setTimeout(r, espera * 1000));
+      response = await enviar();
+    }
 
     if (!response.ok) {
       const errorBody = await response.text();

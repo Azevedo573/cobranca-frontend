@@ -10,12 +10,39 @@
 
 import { getDb } from "./db";
 import { reguasCobranca } from "../drizzle/schema";
-import { eq } from "drizzle-orm";
-import { executarRegua } from "./db-reguas";
+import { asc, desc, eq } from "drizzle-orm";
+import { executarRegua, maxEmailsPorExecucao } from "./db-reguas";
 import { finalizarExecucaoOperacional, iniciarExecucaoOperacional } from "./operacional";
 
 let jobInterval: ReturnType<typeof setInterval> | null = null;
 let isRunning = false;
+const emExecucao = new Set<number>();
+
+/**
+ * Execução manual (botão "Enviar agora"): roda em segundo plano para não prender a requisição HTTP
+ * enquanto os e-mails são enviados com cadência. Retorna false se a régua já estiver rodando neste processo.
+ */
+export function executarReguaEmSegundoPlano(reguaId: number, condominioId: number | null): boolean {
+  if (emExecucao.has(reguaId)) return false;
+  emExecucao.add(reguaId);
+  void (async () => {
+    const execucao = await iniciarExecucaoOperacional({ chave: `regua-cobranca.manual.${reguaId}`, nome: `Execução manual da régua ${reguaId}`, origem: "manual" })
+      .catch(() => null);
+    try {
+      const resultado = await executarRegua(reguaId, { condominioId });
+      console.log(`[ReguaJob] Execução manual da régua ${reguaId}: ${JSON.stringify({ ...resultado, previa: undefined })}`);
+      if (execucao) await finalizarExecucaoOperacional({ ...execucao, status: resultado.erros.length ? "alerta" : "sucesso",
+        registrosCriados: resultado.disparosRealizados, registrosIgnorados: resultado.disparosIgnorados, erros: resultado.erros.length,
+        resultado, mensagemErro: resultado.erros.length ? resultado.erros.map(normalizarErroRegua).join(" | ").slice(0, 4000) : undefined });
+    } catch (err) {
+      console.error(`[ReguaJob] Falha na execução manual da régua ${reguaId}:`, err);
+      if (execucao) await finalizarExecucaoOperacional({ ...execucao, status: "falha", erros: 1, mensagemErro: normalizarErroRegua(err) }).catch(() => {});
+    } finally {
+      emExecucao.delete(reguaId);
+    }
+  })();
+  return true;
+}
 
 export function normalizarErroRegua(erro: unknown): string {
   const texto = erro instanceof Error ? erro.message : String(erro);
@@ -39,7 +66,10 @@ export async function executarTodasReguas(): Promise<{
 
   isRunning = true;
   const erros: string[] = [];
-  const detalhesReguas: Array<{ reguaId: number; nome: string; disparos: number; ignorados: number; erros: string[] }> = [];
+  const detalhesReguas: Array<{ reguaId: number; nome: string; disparos: number; ignorados: number; emailsEnviados?: number; emailsComErro?: number;
+    semEmail?: number; adiados?: number; erros: string[] }> = [];
+  // Limite de e-mails por execução, compartilhado entre réguas (o restante sai na próxima hora)
+  const orcamentoEmails = { restante: maxEmailsPorExecucao() };
   let totalDisparos = 0;
   let totalIgnorados = 0;
   let totalReguas = 0;
@@ -61,14 +91,17 @@ export async function executarTodasReguas(): Promise<{
     const reguas = await db
       .select()
       .from(reguasCobranca)
-      .where(eq(reguasCobranca.ativa, 1));
+      .where(eq(reguasCobranca.ativa, 1))
+      .orderBy(desc(reguasCobranca.prioridade), asc(reguasCobranca.id));
 
     totalReguas = reguas.length;
     console.log(`[ReguaJob] Iniciando execução de ${totalReguas} régua(s) ativa(s)...`);
 
     for (const regua of reguas) {
       try {
-        const resultado = await executarRegua(regua.id, regua.condominioId);
+        if (emExecucao.has(regua.id)) { console.log(`[ReguaJob] Régua ${regua.id} já em execução manual, pulando.`); continue; }
+        emExecucao.add(regua.id);
+        const resultado = await executarRegua(regua.id, { orcamentoEmails }).finally(() => emExecucao.delete(regua.id));
         totalDisparos += resultado.disparosRealizados;
         totalIgnorados += resultado.disparosIgnorados;
         const errosRegua = resultado.erros.map(normalizarErroRegua);
@@ -77,6 +110,10 @@ export async function executarTodasReguas(): Promise<{
           nome: regua.nome,
           disparos: resultado.disparosRealizados,
           ignorados: resultado.disparosIgnorados,
+          emailsEnviados: resultado.emailsEnviados,
+          emailsComErro: resultado.emailsComErro,
+          semEmail: resultado.semEmail,
+          adiados: resultado.adiados,
           erros: errosRegua,
         });
         if (resultado.erros.length > 0) {

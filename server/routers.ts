@@ -3326,11 +3326,34 @@ export const appRouter = router({
         return { success: true };
       }),
 
+    // Execução manual: roda em segundo plano (o envio de e-mails é cadenciado e pode levar minutos).
+    // O resultado aparece no histórico de disparos da régua.
     executar: adminProcedure
+      .input(z.object({ reguaId: z.number(), condominioId: z.number().optional().nullable() }))
+      .mutation(async ({ input, ctx }) => {
+        const { executarReguaEmSegundoPlano } = await import("./job-regua");
+        const iniciado = executarReguaEmSegundoPlano(input.reguaId, input.condominioId ?? null);
+        if (!iniciado) throw new TRPCError({ code: "CONFLICT", message: "Esta régua já está em execução. Aguarde e acompanhe pelo histórico." });
+        await logAudit(ctx, { action: "bulk_action", entity: "regua", entityId: String(input.reguaId), afterData: { execucaoManual: true }, severity: "warning" });
+        return { iniciado: true };
+      }),
+
+    // Prévia: calcula quem receberia cada etapa agora, sem enviar nem gravar nada.
+    simular: adminProcedure
       .input(z.object({ reguaId: z.number(), condominioId: z.number().optional().nullable() }))
       .mutation(async ({ input }) => {
         const { executarRegua } = await import("./db-reguas");
-        return executarRegua(input.reguaId, input.condominioId);
+        return executarRegua(input.reguaId, { simular: true, condominioId: input.condominioId ?? null });
+      }),
+
+    // Envia a etapa (e-mail) com dados fictícios para um endereço de teste.
+    enviarTesteEmail: adminProcedure
+      .input(z.object({ posicaoId: z.number().int().positive(), email: z.string().trim().email().max(320) }))
+      .mutation(async ({ input, ctx }) => {
+        const { enviarTesteEmailEtapa } = await import("./db-reguas");
+        const resultado = await enviarTesteEmailEtapa(input.posicaoId, input.email, ctx.user.id);
+        if (!resultado.sucesso) throw new TRPCError({ code: "BAD_REQUEST", message: resultado.erro ?? "Falha ao enviar e-mail de teste" });
+        return { ok: true };
       }),
 
     getDisparos: protectedProcedure
