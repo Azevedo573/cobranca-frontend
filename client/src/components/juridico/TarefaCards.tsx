@@ -77,6 +77,12 @@ export function TarefaCard({
           <CalendarDays className="h-3.5 w-3.5 shrink-0" />
           Prazo interno: {formatarPrazo(t.prazo)}
         </p>
+        {t.prazoFatalEm && (
+          <p className="flex items-center gap-1.5 font-medium text-red-700">
+            <CalendarDays className="h-3.5 w-3.5 shrink-0" />
+            Prazo fatal: {formatarPrazo(t.prazoFatalEm)}
+          </p>
+        )}
         <p className="flex items-center gap-1.5">
           <UserRound className="h-3.5 w-3.5 shrink-0" />
           {t.responsavelNome || "Sem responsável"}

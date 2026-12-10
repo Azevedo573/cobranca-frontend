@@ -24,6 +24,9 @@ export interface TarefaTrabalho {
   status: EstadoTarefa;
   prioridade: Prioridade;
   prazo?: string | Date | null;
+  /** Prazo fatal do prazo jurídico ao qual esta tarefa de preparo está ligada. */
+  prazoId?: number | null;
+  prazoFatalEm?: string | Date | null;
   responsavelId?: number | null;
   responsavelNome?: string | null;
   demandaNumero?: string | null;

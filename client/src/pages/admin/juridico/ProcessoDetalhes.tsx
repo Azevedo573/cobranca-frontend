@@ -25,7 +25,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { ProcessoTarefas } from "@/components/juridico/ProcessoTarefas";
 import {
+  ListTodo,
   Scale,
   ArrowLeft,
   RefreshCw,
@@ -809,7 +811,8 @@ function ModalPrazo({ processoId, open, onClose, onSuccess }: {
   processoId: number; open: boolean; onClose: () => void; onSuccess: () => void;
 }) {
 
-  const [form, setForm] = useState({ titulo: "", tipo: "processual" as const, dataLimite: "", responsavelNome: "", observacoes: "" });
+  const vazio = { titulo: "", tipo: "processual" as const, dataLimite: "", responsavelNome: "", observacoes: "", gerarTarefa: true, antecedenciaDias: "2" };
+  const [form, setForm] = useState(vazio);
   const createPrazo = trpc.prazos.create.useMutation();
 
   const handleSalvar = async () => {
@@ -817,19 +820,27 @@ function ModalPrazo({ processoId, open, onClose, onSuccess }: {
       toast.error("Título e data limite são obrigatórios");
       return;
     }
+    const antecedencia = Number(form.antecedenciaDias);
+    if (form.gerarTarefa && (!Number.isInteger(antecedencia) || antecedencia < 0 || antecedencia > 90)) {
+      toast.error("Informe de 0 a 90 dias de antecedência para a tarefa");
+      return;
+    }
     try {
-      await createPrazo.mutateAsync({
+      const prazo = await createPrazo.mutateAsync({
         titulo: form.titulo,
         tipo: form.tipo,
         processoId,
         dataLimite: new Date(form.dataLimite),
         responsavelNome: form.responsavelNome || undefined,
         observacoes: form.observacoes || undefined,
+        tarefaPreparo: form.gerarTarefa ? { antecedenciaDias: antecedencia } : undefined,
       });
-      toast.success("Prazo criado!");
+      const preparo = prazo && "tarefaPreparo" in prazo ? prazo.tarefaPreparo : null;
+      if (preparo?.erro) toast.warning("Prazo criado, mas a tarefa de preparo não", { description: preparo.erro });
+      else toast.success(preparo?.id ? "Prazo e tarefa de preparo criados!" : "Prazo criado!");
       onSuccess();
       onClose();
-      setForm({ titulo: "", tipo: "processual", dataLimite: "", responsavelNome: "", observacoes: "" });
+      setForm(vazio);
     } catch (err: any) {
       toast.error("Erro", { description: err.message });
     }
@@ -879,6 +890,24 @@ function ModalPrazo({ processoId, open, onClose, onSuccess }: {
             <Label>Observações</Label>
             <Textarea value={form.observacoes} onChange={(e) => setForm(p => ({ ...p, observacoes: e.target.value }))}
               rows={2} className="resize-none" />
+          </div>
+          <div className="rounded-md border p-3 space-y-2">
+            <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+              <input type="checkbox" className="h-4 w-4" checked={form.gerarTarefa}
+                onChange={(e) => setForm(p => ({ ...p, gerarTarefa: e.target.checked }))} />
+              Criar tarefa de preparo
+            </label>
+            {form.gerarTarefa && (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <span>Data interna</span>
+                <Input type="number" min={0} max={90} className="h-8 w-16" value={form.antecedenciaDias}
+                  onChange={(e) => setForm(p => ({ ...p, antecedenciaDias: e.target.value }))} />
+                <span>dias antes do prazo fatal</span>
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Se o prazo mudar de data ou for cancelado, a tarefa acompanha.
+            </p>
           </div>
         </div>
         <DialogFooter>
@@ -1021,6 +1050,14 @@ export default function ProcessoDetalhes() {
   const removeParte = trpc.processos.removeParte.useMutation();
   const concluirPrazo = trpc.prazos.concluir.useMutation();
   const deletePrazo = trpc.prazos.delete.useMutation();
+  const gerarTarefaPreparo = trpc.prazos.criarTarefaPreparo.useMutation({
+    onSuccess: () => {
+      refetchPrazos();
+      refetch();
+      toast.success("Tarefa de preparo criada (2 dias antes do prazo fatal).");
+    },
+    onError: (err) => toast.error("Não foi possível criar a tarefa", { description: err.message }),
+  });
   const updateFin = trpc.processos.updateFinanceiro.useMutation();
 
   const criarPrazoMutation = trpc.prazos.create.useMutation({
@@ -1289,6 +1326,10 @@ export default function ProcessoDetalhes() {
                 );
               })()}
           </TabsTrigger>
+          <TabsTrigger value="tarefas">
+            <ListTodo className="w-4 h-4 mr-1.5" />
+            Tarefas
+          </TabsTrigger>
           <TabsTrigger value="financeiro">
             <DollarSign className="w-4 h-4 mr-1.5" />
             Financeiro ({processo.financeiro?.length ?? 0})
@@ -1434,6 +1475,12 @@ export default function ProcessoDetalhes() {
                                 Concluído
                               </Badge>
                             )}
+                            {prazo.tarefasPreparo > 0 && (
+                              <Badge variant="outline" className="text-xs">
+                                <ListTodo className="w-3 h-3 mr-1" />
+                                Tarefa de preparo
+                              </Badge>
+                            )}
                           </div>
                           <div className="flex items-center gap-4 text-xs text-muted-foreground">
                             <span className="flex items-center gap-1">
@@ -1449,6 +1496,18 @@ export default function ProcessoDetalhes() {
                           </div>
                         </div>
                         <div className="flex items-center gap-1">
+                          {(prazo.status === "pendente" || prazo.status === "atrasado") && prazo.tarefasPreparo === 0 && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={gerarTarefaPreparo.isPending}
+                              onClick={() => gerarTarefaPreparo.mutate({ id: prazo.id, antecedenciaDias: 2 })}
+                              className="h-7 px-2 text-xs"
+                            >
+                              <ListTodo className="w-3.5 h-3.5 mr-1" />
+                              Gerar tarefa
+                            </Button>
+                          )}
                           {prazo.status === "pendente" && (
                             <Button
                               variant="ghost"
@@ -1482,6 +1541,11 @@ export default function ProcessoDetalhes() {
               })}
             </div>
           )}
+        </TabsContent>
+
+        {/* ─── Tarefas ────────────────────────────────────────────────────────── */}
+        <TabsContent value="tarefas">
+          <ProcessoTarefas processoId={processoId} demandaId={processo.demandaId} onAtivado={() => refetch()} />
         </TabsContent>
 
         {/* ─── Financeiro ─────────────────────────────────────────────────────── */}
@@ -1607,7 +1671,7 @@ export default function ProcessoDetalhes() {
       <ModalEditarProcesso processoId={processoId} processo={processo} open={modalEditar} onClose={() => setModalEditar(false)} onSuccess={refetch} />
       <ModalMovimentacao processoId={processoId} open={modalMov} onClose={() => setModalMov(false)} onSuccess={refetch} />
       <ModalParte processoId={processoId} open={modalParte} onClose={() => setModalParte(false)} onSuccess={refetch} />
-      <ModalPrazo processoId={processoId} open={modalPrazo} onClose={() => setModalPrazo(false)} onSuccess={refetchPrazos} />
+      <ModalPrazo processoId={processoId} open={modalPrazo} onClose={() => setModalPrazo(false)} onSuccess={() => { refetchPrazos(); refetch(); }} />
       <ModalFinanceiro processoId={processoId} open={modalFin} onClose={() => setModalFin(false)} onSuccess={refetch} />
     </div>
   );

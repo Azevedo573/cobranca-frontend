@@ -1968,6 +1968,10 @@ export const tarefasDemanda = mysqlTable("tarefasDemanda", {
   prioridade: mysqlEnum("prioridadeTarefa", ["baixa", "media", "alta"]).default("media").notNull(),
   prazo: timestamp("prazo"),
   exigeRevisao: int("exigeRevisao").default(0).notNull(),
+  // Tarefa de preparo de um prazo jurídico: acompanha o prazo fatal quando ele muda ou é cancelado.
+  prazoId: int("prazoId"),
+  prazoFatalEm: timestamp("prazoFatalEm"),
+  antecedenciaDias: int("antecedenciaDias"),
   bloqueada: int("bloqueada").default(0).notNull(),
   motivoBloqueio: text("motivoBloqueio"),
   entrega: text("entrega"),
@@ -1984,6 +1988,7 @@ export const tarefasDemanda = mysqlTable("tarefasDemanda", {
 }, (table) => [
   index("tarefasDemanda_responsavel_status_idx").on(table.responsavelId, table.status),
   index("tarefasDemanda_demanda_idx").on(table.demandaId),
+  index("tarefasDemanda_prazo_idx").on(table.prazoId),
 ]);
 export type TarefaDemanda = typeof tarefasDemanda.$inferSelect;
 export type InsertTarefaDemanda = typeof tarefasDemanda.$inferInsert;

@@ -60,6 +60,7 @@ function AlteracoesEvento({
     descricao: "Descrição",
     prioridade: "Prioridade",
     prazo: "Prazo interno",
+    prazoFatalEm: "Prazo fatal",
     exigeRevisao: "Exige revisão",
     bloqueada: "Bloqueada",
     motivoBloqueio: "Motivo do impedimento",
@@ -305,6 +306,14 @@ export function TarefaPainel({
                     {formatarPrazo(t.prazo)}
                   </dd>
                 </div>
+                {t.prazoFatalEm && (
+                  <div>
+                    <dt className="text-xs text-slate-500">Prazo fatal vinculado</dt>
+                    <dd className="mt-1 font-medium text-red-700">
+                      {formatarPrazo(t.prazoFatalEm)}
+                    </dd>
+                  </div>
+                )}
               </dl>
               {t.descricao && (
                 <p className="whitespace-pre-wrap break-words text-sm text-slate-700">
