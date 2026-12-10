@@ -1,7 +1,7 @@
 /**
- * Componente de seleção de condomínio para o administrador.
- * Exibido apenas quando o usuário tem role "admin".
- * Outros roles não veem este componente.
+ * Componente de seleção de condomínio (admin ou usuário com vários condomínios).
+ * Quem decide se aparece é a tela (ex.: podeSelecionarCondominio).
+ * O servidor sempre valida o vínculo com o condomínio escolhido.
  */
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";

@@ -16,11 +16,17 @@ export type TipoLogin = "admin" | "condominio" | "colaborador";
 export const MENSAGEM_LOGIN_INVALIDO = "Usuário ou senha inválidos";
 
 /** Regra pura de escolha do tipo de login, compartilhada com os testes. */
-export function escolherTipoLogin(user: { role: string; condominioId: number | null }): TipoLogin {
+export function escolherTipoLogin(user: {
+  role: string;
+  condominioId: number | null;
+  isPrimaryAdmin?: number | null;
+}): TipoLogin {
   if (user.role === "admin") return "admin";
-  // Síndico vinculado a um condomínio entra com o acesso do condomínio,
-  // que valida condomínio ativo e vínculo a cada requisição.
-  if (user.role === "sindico" && user.condominioId != null) return "condominio";
+  // Login do próprio condomínio (conta "admin principal", uma por condomínio):
+  // sessão presa àquele condomínio, validando condomínio ativo e vínculo.
+  if (user.role === "sindico" && user.isPrimaryAdmin === 1 && user.condominioId != null) return "condominio";
+  // Síndico profissional e demais perfis: sessão individual que enxerga
+  // todos os condomínios vinculados ao usuário (tabela userCondominios).
   return "colaborador";
 }
 
@@ -52,10 +58,17 @@ export async function authenticateUnificado(
     const db = await getDb();
     if (!db) return { success: false, message: "Banco de dados indisponível", motivo: "Banco de dados indisponível" };
 
-    let encontrado: { email: string | null; role: string; condominioId: number | null } | undefined;
+    let encontrado:
+      | { email: string | null; role: string; condominioId: number | null; isPrimaryAdmin: number }
+      | undefined;
     for (const email of emailsCandidatos(identificador)) {
       const [row] = await db
-        .select({ email: users.email, role: users.role, condominioId: users.condominioId })
+        .select({
+          email: users.email,
+          role: users.role,
+          condominioId: users.condominioId,
+          isPrimaryAdmin: users.isPrimaryAdmin,
+        })
         .from(users)
         .where(and(eq(users.email, email), eq(users.isDeleted, 0)))
         .limit(1);

@@ -1,3 +1,5 @@
+import { useAdminCondominio } from "@/hooks/useAdminCondominio";
+import { AdminCondominioSelector } from "@/components/AdminCondominioSelector";
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -154,11 +156,13 @@ function DevedorCard({ devedor, onMover }: { devedor: Devedor; onMover: (id: num
 
 export default function SindicoPipeline() {
   const { user } = useAuth();
-  const condId = user?.condominioId ?? undefined;
+  // Síndico profissional pode ter vários condomínios; o servidor valida o vínculo.
+  const { condominioId, condominios, podeSelecionarCondominio, setSelectedCondominioId } = useAdminCondominio();
+  const condId = condominioId ?? undefined;
 
   const { data: devedores, isLoading, refetch } = trpc.portal.pipeline.useQuery(
     { condominioId: condId },
-    { enabled: !!user }
+    { enabled: !!user && !!condId }
   );
 
   const moverMutation = trpc.portal.atualizarPipelineStatus.useMutation({
@@ -201,6 +205,14 @@ export default function SindicoPipeline() {
       </header>
 
       <main className="container mx-auto px-4 py-6">
+        {podeSelecionarCondominio && (
+          <AdminCondominioSelector
+            className="mb-4"
+            condominios={condominios}
+            selectedId={condominioId}
+            onSelect={setSelectedCondominioId}
+          />
+        )}
         {/* Resumo rápido */}
         <div className="flex flex-wrap gap-3 mb-6">
           {COLUNAS.map(col => {

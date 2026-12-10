@@ -7,12 +7,17 @@ describe("login único — escolha do perfil", () => {
     expect(escolherTipoLogin({ role: "admin", condominioId: 3 })).toBe("admin");
   });
 
-  it("síndico vinculado a condomínio entra com o acesso do condomínio", () => {
-    expect(escolherTipoLogin({ role: "sindico", condominioId: 7 })).toBe("condominio");
+  it("login do condomínio (admin principal) entra preso ao próprio condomínio", () => {
+    expect(escolherTipoLogin({ role: "sindico", condominioId: 7, isPrimaryAdmin: 1 })).toBe("condominio");
   });
 
-  it("síndico sem condomínio e demais perfis entram como colaborador", () => {
-    expect(escolherTipoLogin({ role: "sindico", condominioId: null })).toBe("colaborador");
+  it("síndico profissional entra com a carteira de condomínios dele", () => {
+    expect(escolherTipoLogin({ role: "sindico", condominioId: 7, isPrimaryAdmin: 0 })).toBe("colaborador");
+    expect(escolherTipoLogin({ role: "sindico", condominioId: 7 })).toBe("colaborador");
+    expect(escolherTipoLogin({ role: "sindico", condominioId: null, isPrimaryAdmin: 1 })).toBe("colaborador");
+  });
+
+  it("demais perfis entram como colaborador", () => {
     for (const role of ["cobrador", "colaborador", "advogado"]) {
       expect(escolherTipoLogin({ role, condominioId: null })).toBe("colaborador");
       expect(escolherTipoLogin({ role, condominioId: 4 })).toBe("colaborador");
