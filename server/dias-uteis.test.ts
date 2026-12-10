@@ -57,3 +57,13 @@ describe("dataInternaUtil", () => {
     expect(dataInternaUtil("2027-03-15", 0)).toBe("2027-03-15");
   });
 });
+
+import { somarUteis } from "../shared/dias-uteis";
+describe("somarUteis (datas dos fluxos)", () => {
+  it("mantém o início quando é útil e avança só dias úteis", () => {
+    expect(somarUteis("2026-03-06", 0)).toBe("2026-03-06");
+    expect(somarUteis("2026-03-06", 1)).toBe("2026-03-09");
+    expect(somarUteis("2026-03-07", 0)).toBe("2026-03-09");
+    expect(somarUteis("2026-04-20", 2)).toBe("2026-04-24");
+  });
+});

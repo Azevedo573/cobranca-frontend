@@ -24,6 +24,7 @@ import { mniRouter } from "./routers/mni";
 import { juridicoCondominiosRouter } from "./routers/juridico-condominios";
 import { tarefasDemandaRouter } from "./routers/tarefas-demanda";
 import { juridicoEquipesRouter } from "./routers/juridico-equipes";
+import { juridicoFluxosRouter } from "./routers/juridico-fluxos";
 import { getJuridicoScope, assertDemandaAccess, assertResponsavelElegivel, demandaScopeCondition } from "./juridico-access";
 import { doerjMonitoramentosRouter } from "./routers/doerj-monitoramentos";
 import { pjePublicacoesRouter } from "./routers/pje-publicacoes";
@@ -127,6 +128,7 @@ export const appRouter = router({
   mni: mniRouter,
   juridicoCondominios: juridicoCondominiosRouter,
   juridicoEquipes: juridicoEquipesRouter,
+  juridicoFluxos: juridicoFluxosRouter,
   operacional: operacionalRouter,
   indices: indicesRouter,
   auth: router({

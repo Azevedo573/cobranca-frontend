@@ -119,6 +119,13 @@ export class CalendarioForense {
     return atual;
   }
 
+  /** Avança `dias` dias úteis a partir de `dia`; com 0, devolve o próprio dia se útil, senão o próximo útil. */
+  avancarUteis(dia: Dia, dias: number): Dia {
+    let atual = this.proximoUtil(dia, true);
+    for (let i = 0; i < dias; i++) atual = this.proximoUtil(atual);
+    return atual;
+  }
+
   /** Volta `dias` dias úteis a partir de `dia` (o próprio dia não conta). */
   voltarUteis(dia: Dia, dias: number): Dia {
     let atual = dia;
@@ -171,4 +178,9 @@ export function dataInternaUtil(vencimento: Dia, antecedencia: number, suspensoe
   const cal = new CalendarioForense(suspensoes);
   if (antecedencia <= 0) return vencimento;
   return cal.voltarUteis(vencimento, antecedencia);
+}
+
+/** Data de cada tarefa de um fluxo: início + N dias úteis. */
+export function somarUteis(dia: Dia, dias: number, suspensoes: Suspensao[] = []): Dia {
+  return new CalendarioForense(suspensoes).avancarUteis(dia, Math.max(0, dias));
 }

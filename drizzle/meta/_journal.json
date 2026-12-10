@@ -743,6 +743,13 @@
       "when": 1796927790558,
       "tag": "0106_modern_sentinels",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "5",
+      "when": 1796927991376,
+      "tag": "0107_rich_red_wolf",
+      "breakpoints": true
     }
   ]
 }

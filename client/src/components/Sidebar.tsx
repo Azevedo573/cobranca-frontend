@@ -53,6 +53,7 @@ import {
   AlertTriangle,
   Activity,
   ListTodo,
+  Workflow,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { useSidebarContext } from "./Layout";
@@ -151,6 +152,7 @@ const menuGroups: MenuGroup[] = [
           { label: "Central de Demandas", href: "/admin/juridico", icon: FileText, roles: ["admin", "colaborador", "advogado"], rbacModulo: "juridico_demandas" },
           { label: "Kanban de Demandas", href: "/admin/juridico/kanban", icon: Kanban, roles: ["admin", "colaborador", "advogado"], rbacModulo: "juridico_demandas" },
           { label: "Central de Trabalho", href: "/minhas-tarefas", icon: ListTodo, roles: ["admin", "colaborador", "advogado", "sindico", "cobrador"], rbacModulo: "juridico_demandas" },
+          { label: "Fluxos de Tarefas", href: "/admin/juridico/fluxos-tarefas", icon: Workflow, roles: ["admin", "colaborador", "advogado"], rbacModulo: "juridico_demandas" },
           { label: "Assembleias", href: "/admin/juridico/assembleias", icon: Calendar, roles: ["admin", "colaborador", "advogado"], rbacModulo: "juridico_assembleias" },
         ],
       },

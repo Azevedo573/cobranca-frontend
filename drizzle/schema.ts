@@ -2021,6 +2021,30 @@ export const tarefaComentarios = mysqlTable("tarefaComentarios", {
 export type TarefaComentario = typeof tarefaComentarios.$inferSelect;
 export type InsertTarefaComentario = typeof tarefaComentarios.$inferInsert;
 
+// Fluxos de tarefas: sequência padrão de tarefas aplicada de uma vez a uma demanda ou processo
+export const fluxosTarefas = mysqlTable("fluxosTarefas", {
+  id: int("id").autoincrement().primaryKey(),
+  nome: varchar("nome", { length: 160 }).notNull(),
+  descricao: text("descricao"),
+  ativo: int("ativo").default(1).notNull(),
+  criadoPorId: int("criadoPorId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type FluxoTarefas = typeof fluxosTarefas.$inferSelect;
+
+export const fluxoTarefaEtapas = mysqlTable("fluxoTarefaEtapas", {
+  id: int("id").autoincrement().primaryKey(),
+  fluxoId: int("fluxoId").notNull(),
+  ordem: int("ordem").default(0).notNull(),
+  titulo: varchar("titulo", { length: 255 }).notNull(),
+  descricao: text("descricao"),
+  diasUteis: int("diasUteis").default(0).notNull(), // dias úteis após a data de início do fluxo
+  prioridade: mysqlEnum("prioridadeEtapaFluxo", ["baixa", "media", "alta"]).default("media").notNull(),
+  exigeRevisao: int("exigeRevisao").default(0).notNull(),
+}, (table) => [index("fluxoTarefaEtapas_fluxo_idx").on(table.fluxoId, table.ordem)]);
+export type FluxoTarefaEtapa = typeof fluxoTarefaEtapas.$inferSelect;
+
 export const juridicoEquipes = mysqlTable("juridicoEquipes", {
   id: int("id").autoincrement().primaryKey(),
   nome: varchar("nome", { length: 120 }).notNull(),

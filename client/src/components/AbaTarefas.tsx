@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
-import { Plus, ListTodo, Kanban } from "lucide-react";
+import { Plus, ListTodo, Kanban, Workflow } from "lucide-react";
+import { AplicarFluxoDialog } from "./juridico/AplicarFluxoDialog";
 import { TarefaColecao } from "./juridico/TarefaCards";
 import { TarefaPainel } from "./juridico/TarefaPainel";
 import { TarefaFormDialog } from "./juridico/TarefaFormDialog";
@@ -19,6 +20,7 @@ export function AbaTarefas({
   operadores?: unknown[];
 }) {
   const [criando, setCriando] = useState(false);
+  const [aplicandoFluxo, setAplicandoFluxo] = useState(false);
   const [tarefaId, setTarefaId] = useState<number | null>(null);
   const [visao, setVisao] = useState<"lista" | "kanban">("lista");
   const [historico, setHistorico] = useState(false);
@@ -63,6 +65,10 @@ export function AbaTarefas({
           ? (canceladasEquipe.data?.tarefas ?? [])
           : (canceladasMinhas.data ?? [])) as TarefaTrabalho[]);
   const visiveis = [...tarefas, ...canceladas];
+  // Quem não gerencia mas responde pela demanda pode criar tarefas para si (mesma regra do servidor).
+  const podeCriar =
+    (gerencia && !!scope.data?.canCreate) ||
+    (!gerencia && !contexto.isError && !!contexto.data?.acessoCompleto);
   const pendentes = tarefas.filter(aberta).length;
   const revisao = tarefas.filter(t => t.status === "em_revisao").length;
   return (
@@ -97,7 +103,13 @@ export function AbaTarefas({
             <Kanban className="mr-1 h-4 w-4" />
             Kanban
           </Button>
-          {gerencia && scope.data?.canCreate && (
+          {podeCriar && (
+            <Button size="sm" variant="outline" onClick={() => setAplicandoFluxo(true)}>
+              <Workflow className="mr-1 h-4 w-4" />
+              Aplicar fluxo
+            </Button>
+          )}
+          {podeCriar && (
             <Button size="sm" onClick={() => setCriando(true)}>
               <Plus className="mr-1 h-4 w-4" />
               Nova tarefa
@@ -195,6 +207,14 @@ export function AbaTarefas({
           key={tarefaId}
           tarefaId={tarefaId}
           onClose={() => setTarefaId(null)}
+        />
+      )}
+      {aplicandoFluxo && (
+        <AplicarFluxoDialog
+          open
+          demandaId={demandaId}
+          onClose={() => setAplicandoFluxo(false)}
+          onAplicado={() => consulta.refetch()}
         />
       )}
       {criando && (
