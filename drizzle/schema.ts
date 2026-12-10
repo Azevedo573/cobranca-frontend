@@ -2009,6 +2009,19 @@ export const tarefasDemanda = mysqlTable("tarefasDemanda", {
 export type TarefaDemanda = typeof tarefasDemanda.$inferSelect;
 export type InsertTarefaDemanda = typeof tarefasDemanda.$inferInsert;
 
+// Link secreto de assinatura da agenda jurídica (Outlook / Microsoft 365, Google Agenda).
+// Guarda só o hash SHA-256 do token; o link completo é mostrado uma vez ao usuário.
+export const agendaAssinaturas = mysqlTable("agendaAssinaturas", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  tokenHash: varchar("tokenHash", { length: 64 }).notNull(),
+  ultimoAcessoEm: timestamp("ultimoAcessoEm"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("agendaAssinaturas_user_unique").on(table.userId),
+  uniqueIndex("agendaAssinaturas_token_unique").on(table.tokenHash),
+]);
+
 // Checklist (subitens) de cada tarefa
 export const tarefaChecklist = mysqlTable("tarefaChecklist", {
   id: int("id").autoincrement().primaryKey(),

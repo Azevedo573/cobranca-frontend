@@ -4,8 +4,9 @@ import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { CalendarDays, ChevronLeft, ChevronRight, Gavel, ListTodo, Timer, Users } from "lucide-react";
+import { CalendarPlus, CalendarDays, ChevronLeft, ChevronRight, Gavel, ListTodo, Timer, Users } from "lucide-react";
 import { TarefaPainel } from "@/components/juridico/TarefaPainel";
+import { AssinarAgendaDialog } from "@/components/juridico/AssinarAgendaDialog";
 import { POLLING_TRABALHO, aberta, type TarefaTrabalho } from "@/components/juridico/trabalho";
 import { paraDia, somarDias } from "@shared/dias-uteis";
 
@@ -41,6 +42,7 @@ export default function AgendaJuridica() {
   const [tipos, setTipos] = useState<Record<Tipo, boolean>>({ tarefa: true, prazo: true, audiencia: true });
   const [equipe, setEquipe] = useState(false);
   const [tarefaId, setTarefaId] = useState<number | null>(null);
+  const [outlook, setOutlook] = useState(false);
 
   const permissoes = trpc.juridicoEquipes.minhas.useQuery(undefined, POLLING_TRABALHO);
   const canManage = !!permissoes.data?.canManage;
@@ -144,6 +146,9 @@ export default function AgendaJuridica() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" className="h-8" onClick={() => setOutlook(true)}>
+            <CalendarPlus className="mr-1 h-4 w-4 text-sky-600" /> Ver no Outlook
+          </Button>
           {canManage && (
             <div className="flex rounded-lg bg-slate-100 p-1">
               {[["Minha agenda", false], ["Equipe", true]].map(([label, valor]) => (
@@ -249,6 +254,7 @@ export default function AgendaJuridica() {
         </div>
       )}
 
+      {outlook && <AssinarAgendaDialog open onClose={() => setOutlook(false)} />}
       {tarefaId != null && <TarefaPainel key={tarefaId} tarefaId={tarefaId} onClose={() => setTarefaId(null)} />}
     </div>
   );
