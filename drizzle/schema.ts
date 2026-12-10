@@ -1781,6 +1781,10 @@ export const prazosJuridicos = mysqlTable("prazosJuridicos", {
   responsavelId: int("responsavelId"),
   responsavelNome: varchar("responsavelNome", { length: 255 }),
   dataLimite: timestamp("dataLimite").notNull(),
+  // Memória do cálculo (quando o prazo foi contado a partir da publicação)
+  dataPublicacao: varchar("dataPublicacao", { length: 10 }),
+  diasPrazo: int("diasPrazo"),
+  contagemPrazo: mysqlEnum("contagemPrazo", ["uteis", "corridos"]),
   alertas: text("alertas"),
   status: mysqlEnum("statusPrazo", ["pendente", "concluido", "cancelado", "atrasado"]).default("pendente").notNull(),
   concluidoEm: timestamp("concluidoEm"),
@@ -1790,6 +1794,17 @@ export const prazosJuridicos = mysqlTable("prazosJuridicos", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
 export type PrazoJuridico = typeof prazosJuridicos.$inferSelect;
+
+// Dias sem contagem de prazo cadastrados pelo escritório (suspensões do tribunal, pontos facultativos)
+export const suspensoesPrazo = mysqlTable("suspensoesPrazo", {
+  id: int("id").autoincrement().primaryKey(),
+  inicio: varchar("inicio", { length: 10 }).notNull(), // YYYY-MM-DD
+  fim: varchar("fim", { length: 10 }).notNull(),
+  descricao: varchar("descricao", { length: 255 }).notNull(),
+  criadoPorId: int("criadoPorId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("suspensoesPrazo_periodo_idx").on(table.inicio, table.fim)]);
+export type SuspensaoPrazo = typeof suspensoesPrazo.$inferSelect;
 export type InsertPrazoJuridico = typeof prazosJuridicos.$inferInsert;
 
 // ─── MNI TJRJ — Credenciais ───────────────────────────────────────────────────
@@ -1968,6 +1983,11 @@ export const tarefasDemanda = mysqlTable("tarefasDemanda", {
   prioridade: mysqlEnum("prioridadeTarefa", ["baixa", "media", "alta"]).default("media").notNull(),
   prazo: timestamp("prazo"),
   exigeRevisao: int("exigeRevisao").default(0).notNull(),
+  // Tarefa de preparo de um prazo jurídico: acompanha o prazo fatal quando ele muda ou é cancelado.
+  prazoId: int("prazoId"),
+  prazoFatalEm: timestamp("prazoFatalEm"),
+  antecedenciaDias: int("antecedenciaDias"),
+  etiquetas: varchar("etiquetas", { length: 500 }), // separadas por vírgula, minúsculas
   bloqueada: int("bloqueada").default(0).notNull(),
   motivoBloqueio: text("motivoBloqueio"),
   entrega: text("entrega"),
@@ -1984,9 +2004,34 @@ export const tarefasDemanda = mysqlTable("tarefasDemanda", {
 }, (table) => [
   index("tarefasDemanda_responsavel_status_idx").on(table.responsavelId, table.status),
   index("tarefasDemanda_demanda_idx").on(table.demandaId),
+  index("tarefasDemanda_prazo_idx").on(table.prazoId),
 ]);
 export type TarefaDemanda = typeof tarefasDemanda.$inferSelect;
 export type InsertTarefaDemanda = typeof tarefasDemanda.$inferInsert;
+
+// Link secreto de assinatura da agenda jurídica (Outlook / Microsoft 365, Google Agenda).
+// Guarda só o hash SHA-256 do token; o link completo é mostrado uma vez ao usuário.
+export const agendaAssinaturas = mysqlTable("agendaAssinaturas", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  tokenHash: varchar("tokenHash", { length: 64 }).notNull(),
+  ultimoAcessoEm: timestamp("ultimoAcessoEm"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("agendaAssinaturas_user_unique").on(table.userId),
+  uniqueIndex("agendaAssinaturas_token_unique").on(table.tokenHash),
+]);
+
+// Checklist (subitens) de cada tarefa
+export const tarefaChecklist = mysqlTable("tarefaChecklist", {
+  id: int("id").autoincrement().primaryKey(),
+  tarefaId: int("tarefaId").notNull(),
+  texto: varchar("texto", { length: 500 }).notNull(),
+  feito: int("feito").default(0).notNull(),
+  ordem: int("ordem").default(0).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("tarefaChecklist_tarefa_idx").on(table.tarefaId, table.ordem)]);
+export type TarefaChecklistItem = typeof tarefaChecklist.$inferSelect;
 
 // Comentários/Observações de cada tarefa interna
 export const tarefaComentarios = mysqlTable("tarefaComentarios", {
@@ -2000,6 +2045,30 @@ export const tarefaComentarios = mysqlTable("tarefaComentarios", {
 });
 export type TarefaComentario = typeof tarefaComentarios.$inferSelect;
 export type InsertTarefaComentario = typeof tarefaComentarios.$inferInsert;
+
+// Fluxos de tarefas: sequência padrão de tarefas aplicada de uma vez a uma demanda ou processo
+export const fluxosTarefas = mysqlTable("fluxosTarefas", {
+  id: int("id").autoincrement().primaryKey(),
+  nome: varchar("nome", { length: 160 }).notNull(),
+  descricao: text("descricao"),
+  ativo: int("ativo").default(1).notNull(),
+  criadoPorId: int("criadoPorId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type FluxoTarefas = typeof fluxosTarefas.$inferSelect;
+
+export const fluxoTarefaEtapas = mysqlTable("fluxoTarefaEtapas", {
+  id: int("id").autoincrement().primaryKey(),
+  fluxoId: int("fluxoId").notNull(),
+  ordem: int("ordem").default(0).notNull(),
+  titulo: varchar("titulo", { length: 255 }).notNull(),
+  descricao: text("descricao"),
+  diasUteis: int("diasUteis").default(0).notNull(), // dias úteis após a data de início do fluxo
+  prioridade: mysqlEnum("prioridadeEtapaFluxo", ["baixa", "media", "alta"]).default("media").notNull(),
+  exigeRevisao: int("exigeRevisao").default(0).notNull(),
+}, (table) => [index("fluxoTarefaEtapas_fluxo_idx").on(table.fluxoId, table.ordem)]);
+export type FluxoTarefaEtapa = typeof fluxoTarefaEtapas.$inferSelect;
 
 export const juridicoEquipes = mysqlTable("juridicoEquipes", {
   id: int("id").autoincrement().primaryKey(),

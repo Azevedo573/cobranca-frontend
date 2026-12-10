@@ -43,6 +43,31 @@ import {
   TRIBUNAIS_ALIASES,
 } from "../datajud";
 import { encontrarProcessoPorCNJ } from "../processos-cnj";
+import { criarTarefaPreparo, garantirDemandaDoProcesso, sincronizarTarefasDoPrazo } from "../juridico-processo-tarefas";
+
+const diaInput = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida (use AAAA-MM-DD).");
+const calculoInput = {
+  dataPublicacao: diaInput.optional(),
+  diasPrazo: z.number().int().min(1).max(365).optional(),
+  contagemPrazo: z.enum(["uteis", "corridos"]).optional(),
+  disponibilizacao: z.boolean().optional(),
+};
+const papelJuridico = (role: string) => ["admin", "advogado", "colaborador"].includes(role);
+
+/** Se o prazo veio com publicação + dias, o servidor recalcula a data fatal (fonte da verdade). */
+async function dataLimiteCalculada(input: { dataPublicacao?: string; diasPrazo?: number; contagemPrazo?: "uteis" | "corridos"; disponibilizacao?: boolean }) {
+  if (!input.dataPublicacao || !input.diasPrazo) return null;
+  const { calcularPrazo, diaParaDate } = await import("../../shared/dias-uteis");
+  const { listarSuspensoes } = await import("../db-prazos");
+  const calculo = calcularPrazo({ data: input.dataPublicacao, dias: input.diasPrazo, contagem: input.contagemPrazo ?? "uteis",
+    disponibilizacao: input.disponibilizacao, suspensoes: await listarSuspensoes() });
+  return diaParaDate(calculo.vencimento);
+}
+
+const tarefaPreparoInput = z.object({
+  antecedenciaDias: z.number().int().min(0).max(90).default(2),
+  titulo: z.string().trim().max(255).optional(),
+});
 
 async function resolverProcessoAcessivel(ctx: any, processoId: number) {
   const processo = await getProcessoById(processoId);
@@ -145,6 +170,14 @@ export const processosRouter = router({
         getResumoFinanceiro(input.id),
       ]);
       return { ...processo, partes, movimentacoes, financeiro, resumoFinanceiro };
+    }),
+
+  // Ativa as tarefas do processo: devolve (ou cria) a demanda de acompanhamento onde elas ficam
+  ativarTarefas: protectedProcedure
+    .input(z.object({ id: z.number().int().positive() }))
+    .mutation(async ({ input, ctx }) => {
+      await resolverProcessoAcessivel(ctx, input.id);
+      return garantirDemandaDoProcesso(ctx.user, input.id);
     }),
 
   // Resumo de processos (para dashboard)
@@ -704,9 +737,12 @@ export const prazosRouter = router({
       const filtro = carteira ? { condominioIds: input?.condominioId ? [input.condominioId] : carteira.ids }
         : { condominioId: await resolveCondominioEfetivo(ctx.user, input?.condominioId) };
       const prazos = await getPrazos({ ...(input ?? {}), ...filtro });
+      const { contarTarefasPreparo } = await import("../juridico-processo-tarefas");
+      const preparo = await contarTarefasPreparo(prazos.map(p => p.id));
       return prazos.map((p) => ({
         ...p,
         urgencia: p.status === "pendente" ? calcularUrgencia(p.dataLimite) : null,
+        tarefasPreparo: preparo.get(p.id) ?? 0,
       }));
     }),
 
@@ -723,6 +759,33 @@ export const prazosRouter = router({
       return getResumoPrazos(condominioId);
     }),
 
+  // Calcula o prazo fatal a partir da publicação (dias úteis, feriados, recesso e suspensões)
+  calcular: protectedProcedure
+    .input(z.object({ data: diaInput, dias: z.number().int().min(1).max(365),
+      contagem: z.enum(["uteis", "corridos"]).default("uteis"), disponibilizacao: z.boolean().default(false) }))
+    .query(async ({ input }) => {
+      const { calcularPrazo } = await import("../../shared/dias-uteis");
+      const { listarSuspensoes } = await import("../db-prazos");
+      return calcularPrazo({ ...input, suspensoes: await listarSuspensoes() });
+    }),
+
+  suspensoes: router({
+    listar: protectedProcedure.query(async () => (await import("../db-prazos")).listarSuspensoes()),
+    criar: protectedProcedure
+      .input(z.object({ inicio: diaInput, fim: diaInput, descricao: z.string().trim().min(1).max(255) }))
+      .mutation(async ({ input, ctx }) => {
+        if (!papelJuridico(ctx.user.role)) throw new TRPCError({ code: "FORBIDDEN", message: "Somente a equipe jurídica cadastra suspensões." });
+        if (input.fim < input.inicio) throw new TRPCError({ code: "BAD_REQUEST", message: "O fim não pode ser antes do início." });
+        return (await import("../db-prazos")).criarSuspensao({ ...input, criadoPorId: ctx.user.id });
+      }),
+    remover: protectedProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .mutation(async ({ input, ctx }) => {
+        if (!papelJuridico(ctx.user.role)) throw new TRPCError({ code: "FORBIDDEN", message: "Somente a equipe jurídica remove suspensões." });
+        return (await import("../db-prazos")).removerSuspensao(input.id);
+      }),
+  }),
+
   // Criar prazo
   create: protectedProcedure
     .input(z.object({
@@ -734,15 +797,77 @@ export const prazosRouter = router({
       condominioNome: z.string().optional(),
       responsavelId: z.number().int().positive().optional(),
       responsavelNome: z.string().optional(),
-      dataLimite: z.date(),
+      dataLimite: z.date().optional(),
+      ...calculoInput,
       alertas: z.string().optional(), // JSON: "[30,15,7,1]"
       observacoes: z.string().optional(),
+      // Gera junto uma tarefa de preparo com data interna antes do prazo fatal
+      tarefaPreparo: tarefaPreparoInput.optional(),
+      // Outras tarefas ligadas ao mesmo prazo (ex.: sugeridas a partir da publicação)
+      tarefasAdicionais: z.array(tarefaPreparoInput.extend({ titulo: z.string().trim().min(1).max(255) })).max(10).optional(),
     }))
     .mutation(async ({ input, ctx }) => {
-      const condominioId = await (await import("../tenant-guard")).resolveCondominioEfetivo(ctx.user, input.condominioId);
+      const { tarefaPreparo, tarefasAdicionais = [], disponibilizacao: _disp, ...resto } = input;
+      const calculada = await dataLimiteCalculada(input);
+      const dataLimite = calculada ?? resto.dataLimite;
+      if (!dataLimite) throw new TRPCError({ code: "BAD_REQUEST", message: "Informe a data limite ou a publicação e os dias do prazo." });
+      const dados = { ...resto, dataLimite, contagemPrazo: calculada ? resto.contagemPrazo ?? "uteis" : undefined,
+        dataPublicacao: calculada ? resto.dataPublicacao : undefined, diasPrazo: calculada ? resto.diasPrazo : undefined };
+      // Prazo de um processo herda o condomínio do processo quando a tela não informa.
+      const processo = dados.processoId ? await resolverProcessoAcessivel(ctx, dados.processoId) : null;
+      const condominioId = await (await import("../tenant-guard")).resolveCondominioEfetivo(ctx.user, dados.condominioId ?? processo?.condominioId ?? undefined);
       if (!condominioId) throw new TRPCError({ code: "BAD_REQUEST", message: "Informe o condomínio do prazo." });
-      if (input.processoId) await resolverProcessoAcessivel(ctx, input.processoId);
-      return createPrazo({ ...input, condominioId, criadoPorId: ctx.user.id });
+      if (processo && !dados.condominioNome && processo.condominioNome) dados.condominioNome = processo.condominioNome;
+      const pedidas = [...(tarefaPreparo ? [tarefaPreparo] : []), ...tarefasAdicionais];
+      if (pedidas.length && !dados.processoId && !dados.demandaId) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Vincule o prazo a um processo ou demanda para gerar a tarefa." });
+      }
+      // Ativa as tarefas do processo antes de gravar o prazo: sem permissão, nada é criado pela metade.
+      if (pedidas.length && dados.processoId && !dados.demandaId) await garantirDemandaDoProcesso(ctx.user, dados.processoId);
+      const prazo = await createPrazo({ ...dados, condominioId, criadoPorId: ctx.user.id });
+      if (!prazo || !pedidas.length) return prazo;
+      const ids: number[] = [];
+      let erro: string | null = null;
+      for (const pedida of pedidas) {
+        try {
+          ids.push((await criarTarefaPreparo(ctx.user, prazo, pedida)).id);
+        } catch (error) {
+          erro = error instanceof TRPCError ? error.message : "Não foi possível criar a tarefa de preparo.";
+          break;
+        }
+      }
+      return { ...prazo, tarefaPreparo: { id: (ids[0] ?? null) as number | null, ids, erro } };
+    }),
+
+  // Lê a publicação e sugere prazo, ato e tarefas (regras + IA quando configurada). Não grava nada.
+  sugerirDaPublicacao: protectedProcedure
+    .input(z.object({ publicacaoId: z.number().int().positive() }))
+    .mutation(async ({ input, ctx }) => {
+      if (!papelJuridico(ctx.user.role)) throw new TRPCError({ code: "FORBIDDEN", message: "Acesso exclusivo da equipe jurídica." });
+      const { getDb } = await import("../db");
+      const { pjePublicacoes } = await import("../../drizzle/schema");
+      const { eq } = await import("drizzle-orm");
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Banco de dados indisponível." });
+      const [pub] = await db.select({ texto: pjePublicacoes.texto, tipo: pjePublicacoes.tipoComunicacao,
+        dataDisponibilizacao: pjePublicacoes.dataDisponibilizacao }).from(pjePublicacoes).where(eq(pjePublicacoes.id, input.publicacaoId)).limit(1);
+      if (!pub) throw new TRPCError({ code: "NOT_FOUND", message: "Publicação não encontrada." });
+      const { sugerirPrazo } = await import("../juridico-sugestao-prazo");
+      const sugestao = await sugerirPrazo(pub.texto ?? "", pub.tipo);
+      const disponibilizacao = pub.dataDisponibilizacao ? String(pub.dataDisponibilizacao).slice(0, 10) : null;
+      return { ...sugestao, dataDisponibilizacao: disponibilizacao };
+    }),
+
+  // Gera a tarefa de preparo de um prazo já existente
+  criarTarefaPreparo: protectedProcedure
+    .input(z.object({ id: z.number().int().positive() }).merge(tarefaPreparoInput))
+    .mutation(async ({ input, ctx }) => {
+      const prazo = await resolverPrazoAcessivel(ctx, input.id);
+      if (prazo.status === "cancelado" || prazo.status === "concluido") {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "O prazo já foi encerrado." });
+      }
+      if (prazo.processoId) await resolverProcessoAcessivel(ctx, prazo.processoId);
+      return criarTarefaPreparo(ctx.user, prazo, input);
     }),
 
   // Atualizar prazo
@@ -757,16 +882,20 @@ export const prazosRouter = router({
       responsavelId: z.number().int().positive().optional(),
       responsavelNome: z.string().optional(),
       dataLimite: z.date().optional(),
+      ...calculoInput,
       alertas: z.string().optional(),
       observacoes: z.string().optional(),
     }))
     .mutation(async ({ input, ctx }) => {
-      const { id, ...data } = input;
+      const { id, disponibilizacao: _disp, ...data } = input;
+      const calculada = await dataLimiteCalculada(input);
+      if (calculada) { data.dataLimite = calculada; data.contagemPrazo = data.contagemPrazo ?? "uteis"; }
       await resolverPrazoAcessivel(ctx, id);
       if (data.condominioId) await (await import("../tenant-guard")).assertCondominioAccess(ctx.user, data.condominioId);
       if (data.processoId) await resolverProcessoAcessivel(ctx, data.processoId);
       const prazo = await updatePrazo(id, data);
       if (!prazo) throw new TRPCError({ code: "NOT_FOUND", message: "Prazo não encontrado" });
+      if (data.dataLimite) await sincronizarTarefasDoPrazo(ctx.user, id, { tipo: "data", dataLimite: prazo.dataLimite });
       return prazo;
     }),
 
@@ -787,6 +916,7 @@ export const prazosRouter = router({
       await resolverPrazoAcessivel(ctx, input.id);
       const prazo = await updatePrazo(input.id, { status: "cancelado" });
       if (!prazo) throw new TRPCError({ code: "NOT_FOUND", message: "Prazo não encontrado" });
+      await sincronizarTarefasDoPrazo(ctx.user, input.id, { tipo: "cancelado" });
       return prazo;
     }),
 
@@ -795,6 +925,7 @@ export const prazosRouter = router({
     .input(z.object({ id: z.number().int().positive() }))
     .mutation(async ({ input, ctx }) => {
       await resolverPrazoAcessivel(ctx, input.id);
+      await sincronizarTarefasDoPrazo(ctx.user, input.id, { tipo: "excluido" });
       await deletePrazo(input.id);
       return { success: true };
     }),

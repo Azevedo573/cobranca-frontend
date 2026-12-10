@@ -86,7 +86,7 @@ export function EquipeConfigDialog({ onClose }: { onClose: () => void }) {
           </DialogDescription>
         </DialogHeader>
         {!admin ? (
-          <p role="alert" className="text-sm text-rose-700">
+          <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
             Configuração exclusiva do administrador.
           </p>
         ) : (
@@ -98,7 +98,7 @@ export function EquipeConfigDialog({ onClose }: { onClose: () => void }) {
             {erro && (
               <p
                 role="alert"
-                className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
+                className="mt-3 rounded-lg bg-rose-50 dark:bg-rose-500/15 p-3 text-sm text-rose-700 dark:text-rose-300"
               >
                 {erro.message}
               </p>
@@ -119,7 +119,7 @@ export function EquipeConfigDialog({ onClose }: { onClose: () => void }) {
                     </option>
                   ))}
               </CampoSelect>
-              <label className="block space-y-1 text-xs font-medium text-slate-600">
+              <label className="block space-y-1 text-xs font-medium text-muted-foreground">
                 Nome da equipe *
                 <Input
                   maxLength={120}
@@ -129,7 +129,7 @@ export function EquipeConfigDialog({ onClose }: { onClose: () => void }) {
                   placeholder="Ex.: Contencioso condominial"
                 />
               </label>
-              <label className="block space-y-1 text-xs font-medium text-slate-600">
+              <label className="block space-y-1 text-xs font-medium text-muted-foreground">
                 Buscar profissional elegível
                 <Input
                   value={busca}
@@ -137,9 +137,9 @@ export function EquipeConfigDialog({ onClose }: { onClose: () => void }) {
                   placeholder="Nome ou e-mail"
                 />
               </label>
-              <div className="max-h-64 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2">
+              <div className="max-h-64 space-y-1 overflow-y-auto rounded-lg border border-border p-2">
                 {usuarios.isLoading && (
-                  <p className="p-2 text-xs text-slate-500">
+                  <p className="p-2 text-xs text-muted-foreground">
                     Carregando membros elegíveis…
                   </p>
                 )}
@@ -155,7 +155,7 @@ export function EquipeConfigDialog({ onClose }: { onClose: () => void }) {
                       return (
                         <div
                           key={p.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-md p-2 hover:bg-slate-50"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-md p-2 hover:bg-muted/60"
                         >
                           <label className="flex items-start gap-2 text-sm">
                             <input
@@ -171,9 +171,9 @@ export function EquipeConfigDialog({ onClose }: { onClose: () => void }) {
                               }
                               className="mt-1 accent-indigo-600"
                             />
-                            <span className="text-slate-800">
+                            <span className="text-foreground">
                               {p.name || p.email}
-                              <span className="block text-xs text-slate-500">
+                              <span className="block text-xs text-muted-foreground">
                                 {p.email} ·{" "}
                                 {p.role === "colaborador"
                                   ? "Colaborador jurídico"
@@ -181,7 +181,7 @@ export function EquipeConfigDialog({ onClose }: { onClose: () => void }) {
                               </span>
                             </span>
                           </label>
-                          <label className="flex items-center gap-2 text-xs text-slate-600">
+                          <label className="flex items-center gap-2 text-xs text-muted-foreground">
                             <input
                               type="checkbox"
                               checked={membro?.gestor ?? false}
@@ -206,7 +206,7 @@ export function EquipeConfigDialog({ onClose }: { onClose: () => void }) {
               {membros.some(
                 m => !(usuarios.data ?? []).some(p => p.id === m.userId)
               ) && (
-                <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-800">
+                <p className="rounded-md bg-amber-50 dark:bg-amber-500/15 p-2 text-xs text-amber-800 dark:text-amber-300">
                   Há membros atualmente inelegíveis. Remova-os explicitamente
                   antes de salvar:{" "}
                   {membros
@@ -230,7 +230,7 @@ export function EquipeConfigDialog({ onClose }: { onClose: () => void }) {
                     ))}
                 </p>
               )}
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-foreground">
                 Configure primeiro o perfil jurídico de gestão: módulo Gestão de
                 equipe jurídica, ação visualizar, e as ações de
                 criar/editar/aprovar necessárias. Membros precisam do perfil
@@ -265,7 +265,7 @@ export function EquipeConfigDialog({ onClose }: { onClose: () => void }) {
               </div>
             </TabsContent>
             <TabsContent value="vinculo" className="space-y-4">
-              <p className="rounded-md bg-amber-50 p-3 text-xs text-amber-800">
+              <p className="rounded-md bg-amber-50 dark:bg-amber-500/15 p-3 text-xs text-amber-800 dark:text-amber-300">
                 Vincular a demanda define sua equipe de trabalho. Não altera
                 carteiras, perfis globais ou responsáveis existentes. Confira o
                 contexto antes de confirmar.
@@ -284,7 +284,7 @@ export function EquipeConfigDialog({ onClose }: { onClose: () => void }) {
                 ))}
               </CampoSelect>
               {selecionada && (
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-muted-foreground">
                   Equipe atual:{" "}
                   {equipes.data?.find(
                     e =>

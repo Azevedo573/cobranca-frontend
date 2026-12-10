@@ -108,7 +108,7 @@ export async function responsavelServidor(actor: TenantActor, demanda: Awaited<R
 export async function criarTarefa(actor: User, input: {
   demandaId: number; titulo: string; descricao?: string; responsavelId?: number;
   prioridade: "baixa" | "media" | "alta"; prazo?: string; exigeRevisao: number;
-}) {
+}, vinculoPrazo?: { prazoId: number; prazoFatalEm: Date; antecedenciaDias: number }) {
   const access = await assertDemandaAccess(actor, input.demandaId, "criar");
   const gerencia = access.gerencia && access.scope.canManage;
   if (gerencia && !access.scope.canCreate) throw new TRPCError({ code: "FORBIDDEN", message: "Sem permissão gerencial para criar tarefas." });
@@ -132,6 +132,8 @@ export async function criarTarefa(actor: User, input: {
     const values = { demandaId: input.demandaId, titulo: input.titulo, descricao: input.descricao ?? null,
       ...responsavel, prioridade: input.prioridade, prazo: input.prazo ? new Date(input.prazo) : null,
       exigeRevisao: input.exigeRevisao, status: "pendente" as const, versao: 1,
+      prazoId: vinculoPrazo?.prazoId ?? null, prazoFatalEm: vinculoPrazo?.prazoFatalEm ?? null,
+      antecedenciaDias: vinculoPrazo?.antecedenciaDias ?? null,
       criadoPorId: fresh.scope.actor.id, criadoPorNome: identidade ? nomeUsuario(identidade) : "Usuário" };
     const [result] = await tx.insert(tarefasDemanda).values(values);
     const id = result.insertId;

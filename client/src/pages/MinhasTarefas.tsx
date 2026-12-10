@@ -174,14 +174,14 @@ export default function MinhasTarefas() {
   const erro = permissoes.error || query.error;
   const carregando = permissoes.isLoading || query.isLoading;
   return (
-    <div className="min-h-full bg-slate-50/60 p-4 md:p-6 space-y-5">
+    <div className="min-h-full bg-muted/40 p-4 md:p-6 space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900 md:text-2xl">
+          <h1 className="flex items-center gap-2 text-xl font-bold text-foreground md:text-2xl">
             <ListTodo className="h-6 w-6 text-indigo-600" />
             Central de Trabalho Jurídico
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-muted-foreground">
             Uma tarefa, um histórico. Seu trabalho diário no contexto das
             demandas.
           </p>
@@ -212,12 +212,12 @@ export default function MinhasTarefas() {
       {!juridico ? (
         <div
           role="status"
-          className="rounded-xl border border-slate-200 bg-white p-6"
+          className="rounded-xl border border-border bg-card p-6"
         >
-          <h2 className="font-semibold text-slate-800">
+          <h2 className="font-semibold text-foreground">
             Central disponível aos perfis jurídicos autorizados
           </h2>
-          <p className="mt-2 text-sm text-slate-600">
+          <p className="mt-2 text-sm text-muted-foreground">
             Este perfil não tem uma carteira de tarefas jurídicas. Solicite ao
             administrador um perfil e os vínculos necessários, se sua função
             exigir esse acesso.
@@ -241,7 +241,7 @@ export default function MinhasTarefas() {
             </Tabs>
             <div className="flex items-center gap-2">
               <div
-                className="flex rounded-lg border border-slate-200 bg-white p-0.5"
+                className="flex rounded-lg border border-border bg-card p-0.5"
                 aria-label="Visualização"
               >
                 {(["lista", "kanban"] as const).map(v => (
@@ -281,7 +281,7 @@ export default function MinhasTarefas() {
             permissoes.data &&
             permissoes.data.equipes.length === 0 &&
             user?.role !== "admin" && (
-              <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              <div className="flex gap-2 rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 p-3 text-xs text-amber-900 dark:text-amber-300">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <p>
                   Você ainda não está vinculado a uma equipe jurídica. Suas
@@ -313,10 +313,10 @@ export default function MinhasTarefas() {
               ].map(([label, valor]) => (
                 <div
                   key={label}
-                  className="rounded-xl border border-slate-200 bg-white p-3"
+                  className="rounded-xl border border-border bg-card p-3"
                 >
-                  <p className="text-xs text-slate-500">{label}</p>
-                  <p className="mt-1 text-2xl font-semibold text-slate-800">
+                  <p className="text-xs text-muted-foreground">{label}</p>
+                  <p className="mt-1 text-2xl font-semibold text-foreground">
                     {valor}
                   </p>
                 </div>
@@ -325,7 +325,7 @@ export default function MinhasTarefas() {
           )}
           <section
             aria-label="Filtros de tarefas"
-            className="rounded-xl border border-slate-200 bg-white p-3 space-y-3"
+            className="rounded-xl border border-border bg-card p-3 space-y-3"
           >
             <div className="flex flex-wrap gap-1.5">
               {Object.entries(PERIODO_LABEL).map(([v, l]) => (
@@ -342,7 +342,7 @@ export default function MinhasTarefas() {
                   {l}
                 </Button>
               ))}
-              <p className="self-center text-[11px] text-slate-500 ml-auto">
+              <p className="self-center text-[11px] text-muted-foreground ml-auto">
                 Prazos internos · 7 dias inclui hoje
               </p>
             </div>
@@ -445,7 +445,7 @@ export default function MinhasTarefas() {
                     )}
                 </CampoSelect>
               )}
-              <label className="block space-y-1 text-xs font-medium text-slate-600">
+              <label className="block space-y-1 text-xs font-medium text-muted-foreground">
                 Buscar tarefa
                 <Input
                   value={busca}
@@ -453,13 +453,13 @@ export default function MinhasTarefas() {
                     setBusca(e.target.value);
                     setOffset(0);
                   }}
-                  placeholder="Título ou contexto"
+                  placeholder="Título, contexto ou etiqueta"
                   className="h-9"
                 />
               </label>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-foreground">
                 {filtradas.length} tarefa(s) visível(is).{" "}
                 {equipe
                   ? "Contadores, busca e atalhos de prazo consideram somente esta página filtrada, não a equipe inteira."
@@ -473,7 +473,7 @@ export default function MinhasTarefas() {
           {erro ? (
             <div
               role="alert"
-              className="rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800"
+              className="rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/15 p-5 text-sm text-rose-800 dark:text-rose-300"
             >
               <p>{erro.message}</p>
               <p className="mt-1 text-xs">
@@ -494,7 +494,7 @@ export default function MinhasTarefas() {
             </div>
           ) : carregando ? (
             <div
-              className="rounded-xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500"
+              className="rounded-xl border border-border bg-card p-12 text-center text-sm text-muted-foreground"
               role="status"
             >
               Carregando tarefas autorizadas…
@@ -502,12 +502,12 @@ export default function MinhasTarefas() {
           ) : (
             <>
               {!filtradas.length && (
-                <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
-                  <ListTodo className="mx-auto mb-2 h-8 w-8 text-slate-300" />
-                  <h2 className="text-sm font-semibold text-slate-800">
+                <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center">
+                  <ListTodo className="mx-auto mb-2 h-8 w-8 text-muted-foreground/50" />
+                  <h2 className="text-sm font-semibold text-foreground">
                     Nenhuma tarefa neste recorte
                   </h2>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     Altere os filtros ou aguarde uma atribuição. Nenhum cartão
                     anterior foi mantido.
                   </p>
@@ -524,7 +524,7 @@ export default function MinhasTarefas() {
           )}
           {equipe && !erro && (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-foreground">
                 Página {Math.floor(offset / limite) + 1} ·{" "}
                 {daEquipe.data?.total ?? 0} registros no filtro do servidor
                 (antes dos atalhos de prazo, busca e sem responsável).
@@ -552,7 +552,7 @@ export default function MinhasTarefas() {
               </div>
             </div>
           )}
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-muted-foreground">
             Atualização automática a cada 30 segundos em primeiro plano.
             Quantidade de tarefas não mede esforço ou qualidade. Para mudar o
             estado, abra o cartão e use os comandos acessíveis por teclado.

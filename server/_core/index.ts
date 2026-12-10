@@ -60,6 +60,9 @@ async function startServer() {
   app.post("/api/scheduled/alertas-inadimplencia", alertasInadimplenciaHandler);
   // Job de alertas automáticos de prazos jurídicos (Heartbeat cron — diário 08:00 UTC)
   app.post("/api/scheduled/alertas-prazos", alertasPrazosHandler);
+  // Agenda jurídica para assinar no Outlook / Microsoft 365 (link pessoal e secreto)
+  const { agendaIcsHandler } = await import("../agenda-ics");
+  app.get("/api/agenda/:token", agendaIcsHandler);
   // Job de monitoramento do DOERJ — recebe publicações do AGENT cron
   app.get("/api/scheduled/doerj/termos", doerjTermosHandler);
   app.post("/api/scheduled/doerj", doerjHandler);

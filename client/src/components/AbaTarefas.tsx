@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
-import { Plus, ListTodo, Kanban } from "lucide-react";
+import { Plus, ListTodo, Kanban, Workflow } from "lucide-react";
+import { AplicarFluxoDialog } from "./juridico/AplicarFluxoDialog";
 import { TarefaColecao } from "./juridico/TarefaCards";
 import { TarefaPainel } from "./juridico/TarefaPainel";
 import { TarefaFormDialog } from "./juridico/TarefaFormDialog";
@@ -19,6 +20,7 @@ export function AbaTarefas({
   operadores?: unknown[];
 }) {
   const [criando, setCriando] = useState(false);
+  const [aplicandoFluxo, setAplicandoFluxo] = useState(false);
   const [tarefaId, setTarefaId] = useState<number | null>(null);
   const [visao, setVisao] = useState<"lista" | "kanban">("lista");
   const [historico, setHistorico] = useState(false);
@@ -63,17 +65,21 @@ export function AbaTarefas({
           ? (canceladasEquipe.data?.tarefas ?? [])
           : (canceladasMinhas.data ?? [])) as TarefaTrabalho[]);
   const visiveis = [...tarefas, ...canceladas];
+  // Quem não gerencia mas responde pela demanda pode criar tarefas para si (mesma regra do servidor).
+  const podeCriar =
+    (gerencia && !!scope.data?.canCreate) ||
+    (!gerencia && !contexto.isError && !!contexto.data?.acessoCompleto);
   const pendentes = tarefas.filter(aberta).length;
   const revisao = tarefas.filter(t => t.status === "em_revisao").length;
   return (
     <div className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-sm font-semibold text-slate-800">
+          <p className="text-sm font-semibold text-foreground">
             {visiveis.length} tarefa(s) visível(is) · {pendentes} aberta(s) ·{" "}
             {revisao} em revisão
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-muted-foreground">
             Concluir uma atividade não encerra esta demanda nem seu prazo
             jurídico.
           </p>
@@ -97,7 +103,13 @@ export function AbaTarefas({
             <Kanban className="mr-1 h-4 w-4" />
             Kanban
           </Button>
-          {gerencia && scope.data?.canCreate && (
+          {podeCriar && (
+            <Button size="sm" variant="outline" onClick={() => setAplicandoFluxo(true)}>
+              <Workflow className="mr-1 h-4 w-4" />
+              Aplicar fluxo
+            </Button>
+          )}
+          {podeCriar && (
             <Button size="sm" onClick={() => setCriando(true)}>
               <Plus className="mr-1 h-4 w-4" />
               Nova tarefa
@@ -105,7 +117,7 @@ export function AbaTarefas({
           )}
         </div>
       </header>
-      <label className="flex items-center gap-2 text-xs text-slate-600">
+      <label className="flex items-center gap-2 text-xs text-muted-foreground">
         <input
           type="checkbox"
           checked={historico}
@@ -118,13 +130,13 @@ export function AbaTarefas({
         Incluir canceladas (histórico preservado)
       </label>
       {consulta.isLoading ? (
-        <p role="status" className="py-6 text-center text-sm text-slate-500">
+        <p role="status" className="py-6 text-center text-sm text-muted-foreground">
           Carregando tarefas…
         </p>
       ) : consulta.isError ? (
         <div
           role="alert"
-          className="rounded-lg bg-rose-50 p-4 text-sm text-rose-800"
+          className="rounded-lg bg-rose-50 dark:bg-rose-500/15 p-4 text-sm text-rose-800 dark:text-rose-300"
         >
           {consulta.error.message}
           <Button
@@ -139,7 +151,7 @@ export function AbaTarefas({
       ) : (
         <>
           {!visiveis.length && (
-            <p className="rounded-lg border border-dashed p-6 text-center text-sm text-slate-500">
+            <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
               Nenhuma tarefa autorizada neste recorte.
             </p>
           )}
@@ -151,18 +163,18 @@ export function AbaTarefas({
         </>
       )}
       {historico && cancelQuery.isLoading && (
-        <p role="status" className="text-xs text-slate-500">
+        <p role="status" className="text-xs text-muted-foreground">
           Carregando canceladas autorizadas…
         </p>
       )}
       {historico && cancelQuery.isError && (
-        <p role="alert" className="text-sm text-rose-700">
+        <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
           {cancelQuery.error.message}
         </p>
       )}
       {historico && gerencia && !cancelQuery.isError && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted-foreground">
             {canceladasEquipe.data?.total ?? 0} cancelada(s) no contexto
             autorizado · página {Math.floor(offset / limit) + 1}. Resumo
             considera a página visível.
@@ -195,6 +207,14 @@ export function AbaTarefas({
           key={tarefaId}
           tarefaId={tarefaId}
           onClose={() => setTarefaId(null)}
+        />
+      )}
+      {aplicandoFluxo && (
+        <AplicarFluxoDialog
+          open
+          demandaId={demandaId}
+          onClose={() => setAplicandoFluxo(false)}
+          onAplicado={() => consulta.refetch()}
         />
       )}
       {criando && (
