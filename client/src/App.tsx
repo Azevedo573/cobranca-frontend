@@ -7,9 +7,6 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import Layout from "./components/Layout";
 import { useAuth } from "./_core/hooks/useAuth";
 import Login from "./pages/Login";
-import LoginCondominio from "./pages/LoginCondominio";
-import LoginColaborador from "./pages/LoginColaborador";
-import LoginAdmin from "./pages/LoginAdmin";
 import AdminDashboard from "./pages/AdminDashboard";
 import SindicoDashboard from "./pages/SindicoDashboard";
 import CobradorDashboard from "./pages/CobradorDashboard";
@@ -115,7 +112,7 @@ function ProtectedRoute({ component: Component, allowedRoles }: { component: Rea
   }
 
   if (!user) {
-    return <Redirect to="/login-admin" />;
+    return <Redirect to="/login" />;
   }
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {
@@ -142,22 +139,23 @@ function Router() {
   return (
     <Switch>
       <Route path="/login" component={Login} />
-      <Route path="/login-condominio" component={LoginCondominio} />
-      <Route path="/login-colaborador" component={LoginColaborador} />
-      <Route path="/login-admin" component={LoginAdmin} />
+      {/* Endereços antigos: todos levam à tela única de login */}
+      <Route path="/login-condominio">{() => <Redirect to="/login" />}</Route>
+      <Route path="/login-colaborador">{() => <Redirect to="/login" />}</Route>
+      <Route path="/login-admin">{() => <Redirect to="/login" />}</Route>
       <Route path="/esqueci-senha" component={ForgotPassword} />
       <Route path="/reset-password" component={ResetPassword} />
       
       {/* Rota raiz redireciona baseado no role */}
       <Route path="/">
         {() => {
-          if (!user) return <Redirect to="/login-admin" />;
+          if (!user) return <Redirect to="/login" />;
           if (user.role === "admin") return <Redirect to="/admin/dashboard" />;
           if (user.role === "sindico") return <Redirect to="/sindico/dashboard" />;
           if (user.role === "cobrador") return <Redirect to="/cobrador/dashboard" />;
           if (user.role === "colaborador") return <Redirect to="/colaborador/dashboard" />;
           if (user.role === "advogado") return <Redirect to="/advogado/dashboard" />;
-          return <Redirect to="/login-admin" />;
+          return <Redirect to="/login" />;
         }}
       </Route>
 

@@ -133,6 +133,40 @@ export const appRouter = router({
         success: true,
       } as const;
     }),
+    // Login único (admin, síndico e colaboradores): o perfil é detectado pelo usuário.
+    login: publicProcedure
+      .input(z.object({
+        identificador: z.string(),
+        password: z.string(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const ip = getRequestIp(ctx.req.headers as Record<string, string | string[] | undefined>, ctx.req.socket?.remoteAddress);
+        const rate = await canAttemptLogin("unificado", ip, input.identificador);
+        if (!rate.allowed) {
+          await auditLoginFailed(ctx, input.identificador, "Rate limit de login acionado");
+          throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Muitas tentativas. Aguarde alguns minutos antes de tentar novamente." });
+        }
+        const { authenticateUnificado } = await import("./auth-unificado");
+        const result = await authenticateUnificado(input.identificador, input.password);
+        await recordLoginAttempt("unificado", ip, input.identificador, result.success);
+
+        if (result.success && result.token) {
+          const cookieOptions = getSessionCookieOptions(ctx.req);
+          ctx.res.cookie(COOKIE_NAME, result.token, {
+            ...cookieOptions,
+            maxAge: 7 * 24 * 60 * 60 * 1000,
+          });
+          await auditLoginSuccess(ctx, {
+            condominioId: result.condominioId ?? undefined,
+            condominioNome: result.condominioNome,
+          });
+        } else {
+          await auditLoginFailed(ctx, input.identificador, result.motivo || "Credenciais inválidas");
+        }
+
+        // Nunca devolve o token nem o motivo real ao navegador.
+        return { success: result.success, message: result.message };
+      }),
     loginCustom: publicProcedure
       .input(z.object({
         username: z.string(),

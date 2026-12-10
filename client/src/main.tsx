@@ -18,6 +18,9 @@ const redirectToLoginIfUnauthorized = (error: unknown) => {
 
   if (!isUnauthorized) return;
 
+  // Evita recarregar em loop quando já estamos na tela de login.
+  if (window.location.pathname === getLoginUrl()) return;
+
   window.location.href = getLoginUrl();
 };
 

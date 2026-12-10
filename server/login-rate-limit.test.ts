@@ -11,10 +11,10 @@ describe("rate limit de login", () => {
     expect(getRequestIp({ "x-forwarded-for": "203.0.113.9, 10.0.0.1" }, "127.0.0.1")).toBe("203.0.113.9");
   });
 
-  it("protege os três endpoints de login antes da autenticação", () => {
+  it("protege os quatro endpoints de login (único + três legados) antes da autenticação", () => {
     const source = readFileSync(resolve(process.cwd(), "server/routers.ts"), "utf8");
-    expect(source.match(/canAttemptLogin\(/g)?.length).toBe(3);
-    expect(source.match(/recordLoginAttempt\(/g)?.length).toBe(3);
-    expect(source.match(/TOO_MANY_REQUESTS/g)?.length).toBe(3);
+    expect(source.match(/canAttemptLogin\(/g)?.length).toBe(4);
+    expect(source.match(/recordLoginAttempt\(/g)?.length).toBe(4);
+    expect(source.match(/TOO_MANY_REQUESTS/g)?.length).toBe(4);
   });
 });

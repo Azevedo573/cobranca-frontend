@@ -35,7 +35,7 @@ export default function ForgotPassword() {
 
         {/* Back link */}
         <button
-          onClick={() => navigate("/login-condominio")}
+          onClick={() => navigate("/login")}
           className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -88,7 +88,7 @@ export default function ForgotPassword() {
                 </p>
 
                 <Button
-                  onClick={() => navigate("/login-condominio")}
+                  onClick={() => navigate("/login")}
                   className="w-full bg-accent hover:bg-accent/90 text-accent-foreground"
                 >
                   Voltar ao login
@@ -138,7 +138,7 @@ export default function ForgotPassword() {
                   Lembrou sua senha?{" "}
                   <button
                     type="button"
-                    onClick={() => navigate("/login-condominio")}
+                    onClick={() => navigate("/login")}
                     className="text-primary underline hover:no-underline"
                   >
                     Fazer login
