@@ -60,8 +60,14 @@ export function registerBtgOAuthRoutes(app: Express): void {
       res.redirect(302, getConfigurationRedirect("conectado"));
     } catch (error) {
       if (error instanceof BtgOAuthError && error.code !== "STATE_INVALID") {
-        console.warn("[BTG OAuth] Falha controlada no callback:", error.code);
-      } else if (!(error instanceof BtgOAuthError)) {
+        console.warn(
+          "[BTG OAuth] Falha controlada no callback:",
+          error.code,
+          ...(error.detalhe ? [`(${error.detalhe})`] : []),
+        );
+      } else if (error instanceof BtgOAuthError) {
+        console.warn("[BTG OAuth] Callback recusado: STATE_INVALID (link vencido, reutilizado ou de outro ambiente)");
+      } else {
         console.error("[BTG OAuth] Falha inesperada no callback");
       }
       sendCallbackError(res, 400);
