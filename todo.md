@@ -3230,3 +3230,14 @@ Referências: docs/specs/SPEC-documentos-dados-condominio-2026-11-17.md e tasks/
 - [x] Coluna "Perfil de permissões" editável direto na lista de usuários + filtro por perfil
 - [x] Formulário de usuário (novo/editar) com seleção do perfil de permissões (`users.create`/`users.update` aceitam `profileId`)
 - [x] `/admin/usuarios-perfis` redireciona para a nova tela; menu "Perfis e Permissões" unificado em Configurações → Usuários e Perfis
+
+## Régua de cobrança enviando e-mails (Microsoft 365)
+- [x] Motor reescrito (`server/regua-motor.ts` + `executarRegua`): uma etapa por cobrança (a mais avançada; anteriores ficam "superadas"), um e-mail por devedor listando os débitos
+- [x] Abrangência (condomínios selecionados), categoria (ajuizada = judicial), faixa de dias e bloqueio por contato recente passam a valer
+- [x] Falha de envio é tentada de novo (máx. 3); sem e-mail não grava nada (envia quando o e-mail for cadastrado)
+- [x] Limite por execução (`EMAIL_REGUA_MAX_POR_EXECUCAO`, padrão 300) e intervalo entre e-mails (`EMAIL_REGUA_INTERVALO_MS`, padrão 2500)
+- [x] Token do Microsoft 365 em cache; nova tentativa em 429/503; envio para e-mail e e-mail 2
+- [x] Tela: prévia obrigatória antes de "Enviar agora" (execução em segundo plano) e "Enviar e-mail de teste" por etapa
+- [x] Teste de integração opcional com banco real: `REGUA_TEST_DATABASE_URL=... vitest run server/regua-integracao.test.ts`
+- [ ] Valor exibido é o original da cobrança (sem correção/juros) — avaliar usar o valor atualizado
+- [ ] Várias réguas sobre a mesma cobrança ainda podem enviar mensagens separadas (prioridade entre réguas não é aplicada)

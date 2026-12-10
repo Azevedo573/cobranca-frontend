@@ -13,10 +13,11 @@ import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ReguaExecucaoDialog, TesteEmailEtapaDialog } from "@/components/regua/ReguaExecucaoDialog";
 import {
   Plus, Trash2, Edit, Play, ChevronDown, ChevronUp,
   MessageCircle, Mail, Phone, FileText, Bell,
-  Clock, AlertTriangle, Settings, Shield, History, Target, ListFilter
+  Clock, AlertTriangle, Settings, Shield, History, Target, ListFilter, Send
 } from "lucide-react";
 
 // ─── Constantes ────────────────────────────────────────────────────────────────
@@ -265,15 +266,7 @@ export default function ReguaCobranca() {
     onError: (e) => toast.error(`Erro ao remover etapa: ${e.message}`),
   });
 
-  const executarReguaMutation = trpc.regua.executar.useMutation({
-    onSuccess: (data) => {
-      setExecutandoRegua(null);
-      utils.regua.list.invalidate();
-      toast.success(`Régua executada! ${data.disparosRealizados} disparo(s). ${data.disparosIgnorados} ignorado(s).`);
-      if (data.erros.length > 0) toast.error(`Atenção: ${data.erros.slice(0, 2).join("; ")}`);
-    },
-    onError: (e) => { setExecutandoRegua(null); toast.error(`Erro ao executar: ${e.message}`); },
-  });
+  const [testeEmailPosicao, setTesteEmailPosicao] = useState<{ id: number; titulo: string } | null>(null);
 
   const handleOpenEdit = (r: Regua) => {
     setFormRegua(reguaToForm(r));
@@ -598,9 +591,8 @@ export default function ReguaCobranca() {
                         <Edit className="w-4 h-4" />
                       </Button>
                       <Button variant="ghost" size="sm"
-                        onClick={() => { setExecutandoRegua(regua.id); executarReguaMutation.mutate({ reguaId: regua.id }); }}
-                        disabled={executandoRegua === regua.id}
-                        title="Executar agora">
+                        onClick={() => setExecutandoRegua(regua.id)}
+                        title="Prévia e execução">
                         <Play className="w-4 h-4 text-green-600" />
                       </Button>
                       <Button variant="ghost" size="sm" onClick={() => { if (confirm("Excluir esta régua?")) deleteRegua.mutate({ id: regua.id }); }} title="Excluir">
@@ -707,6 +699,12 @@ export default function ReguaCobranca() {
                                   <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => setShowEditPosicao(pos)}>
                                     <Edit className="w-3 h-3" />
                                   </Button>
+                                  {pos.tipoAcao === "email" && (
+                                    <Button variant="ghost" size="sm" className="h-6 w-6 p-0" title="Enviar e-mail de teste"
+                                      onClick={() => setTesteEmailPosicao({ id: pos.id, titulo: pos.titulo })}>
+                                      <Send className="w-3 h-3 text-blue-600" />
+                                    </Button>
+                                  )}
                                   <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => { if (confirm("Remover esta etapa?")) deletePosicao.mutate({ id: pos.id }); }}>
                                     <Trash2 className="w-3 h-3 text-red-500" />
                                   </Button>
@@ -808,7 +806,7 @@ export default function ReguaCobranca() {
             <div>
               <Label>Modelo de Mensagem</Label>
               <Textarea value={formPosicao.template} onChange={e => setFormPosicao(p => ({ ...p, template: e.target.value }))} rows={6} placeholder="Use {{nome}}, {{valor}}, {{vencimento}}, {{dias_atraso}}, {{unidade}}, {{bloco}}, {{condominio}}" />
-              <p className="text-xs text-muted-foreground mt-1">Variáveis: {"{{nome}}"}, {"{{valor}}"}, {"{{vencimento}}"}, {"{{dias_atraso}}"}, {"{{unidade}}"}, {"{{bloco}}"}, {"{{condominio}}"}</p>
+              <p className="text-xs text-muted-foreground mt-1">Variáveis: {"{{nome}}"}, {"{{valor}}"} (total), {"{{vencimento}}"} (mais antigo), {"{{dias_atraso}}"}, {"{{quantidade_debitos}}"}, {"{{lista_debitos}}"}, {"{{unidade}}"}, {"{{bloco}}"}, {"{{condominio}}"}, {"{{cpf_cnpj}}"}. O título da etapa é o assunto do e-mail; sem {"{{lista_debitos}}"}, a tabela de débitos é incluída ao final.</p>
             </div>
             <div className="flex items-center gap-2">
               <Switch checked={formPosicao.ativa} onCheckedChange={v => setFormPosicao(p => ({ ...p, ativa: v }))} />
@@ -965,6 +963,14 @@ export default function ReguaCobranca() {
       </Dialog>
 
       {/* ─── Modal Histórico ─── */}
+      {executandoRegua != null && (
+        <ReguaExecucaoDialog
+          regua={{ id: executandoRegua, nome: (reguas as any[] | undefined)?.find(r => r.id === executandoRegua)?.nome ?? `#${executandoRegua}` }}
+          onClose={() => setExecutandoRegua(null)}
+        />
+      )}
+      {testeEmailPosicao && <TesteEmailEtapaDialog posicao={testeEmailPosicao} onClose={() => setTesteEmailPosicao(null)} />}
+
       <Dialog open={!!showHistorico} onOpenChange={() => setShowHistorico(null)}>
         <DialogContent className="!max-w-4xl w-[95vw] max-h-[85vh] overflow-y-auto">
           <DialogHeader>
