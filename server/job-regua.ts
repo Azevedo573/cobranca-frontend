@@ -30,6 +30,12 @@ export function executarReguaEmSegundoPlano(reguaId: number, condominioId: numbe
       .catch(() => null);
     try {
       const resultado = await executarRegua(reguaId, { condominioId });
+      if (resultado.emExecucao) {
+        const msg = `Régua ${reguaId} já estava em execução em outro processo (ex.: execução agendada); nada foi enviado por esta execução manual.`;
+        console.log(`[ReguaJob] ${msg}`);
+        if (execucao) await finalizarExecucaoOperacional({ ...execucao, status: "alerta", erros: 0, resultado, mensagemErro: msg });
+        return;
+      }
       console.log(`[ReguaJob] Execução manual da régua ${reguaId}: ${JSON.stringify({ ...resultado, previa: undefined })}`);
       if (execucao) await finalizarExecucaoOperacional({ ...execucao, status: resultado.erros.length ? "alerta" : "sucesso",
         registrosCriados: resultado.disparosRealizados, registrosIgnorados: resultado.disparosIgnorados, erros: resultado.erros.length,
@@ -102,6 +108,7 @@ export async function executarTodasReguas(): Promise<{
         if (emExecucao.has(regua.id)) { console.log(`[ReguaJob] Régua ${regua.id} já em execução manual, pulando.`); continue; }
         emExecucao.add(regua.id);
         const resultado = await executarRegua(regua.id, { orcamentoEmails }).finally(() => emExecucao.delete(regua.id));
+        if (resultado.emExecucao) { console.log(`[ReguaJob] Régua ${regua.id} já em execução em outro processo, pulando.`); continue; }
         totalDisparos += resultado.disparosRealizados;
         totalIgnorados += resultado.disparosIgnorados;
         const errosRegua = resultado.erros.map(normalizarErroRegua);

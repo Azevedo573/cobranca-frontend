@@ -8,9 +8,11 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 const url = process.env.REGUA_TEST_DATABASE_URL;
 const enviados: Array<{ destinatario: string; extras?: string[]; assunto: string; html: string }> = [];
 let falharEnvio = false;
+let atrasoEnvioMs = 0;
 vi.mock("./email-service", () => ({
   getEmailConfig: async () => ({ id: 1, ativo: 1 }),
   enviarEmailMicrosoft365: async (p: any) => {
+    if (atrasoEnvioMs) await new Promise(r => setTimeout(r, atrasoEnvioMs));
     enviados.push({ destinatario: p.destinatario, extras: p.destinatariosExtras, assunto: p.assunto, html: p.corpoHtml });
     return falharEnvio ? { sucesso: false, erro: "Graph API retornou 500" } : { sucesso: true, emailEnviadoId: enviados.length };
   },
@@ -102,4 +104,45 @@ describe.skipIf(!url)("executarRegua (integração com banco)", () => {
     await executarRegua(reguaId, { intervaloEmailMs: 0 });
     expect(enviados.at(-1)?.destinatario).toBe("carla@ex.com");
   });
+  it("débito ainda não vencido não entra na notificação de atraso", async () => {
+    const [c] = await db.insert(schema.condominios).values({ name: "Vencimentos" });
+    const cond = Number(c.insertId);
+    const dv = Number((await db.insert(schema.devedores).values({ name: "Duda", email: "duda@ex.com", condominioId: cond, unitNumber: "1" }))[0].insertId);
+    await db.insert(schema.cobrancas).values({ devedorId: dv, condominioId: cond, amount: 10000, dueDate: dia(40), status: "pendente", monthReference: "vencida" });
+    await db.insert(schema.cobrancas).values({ devedorId: dv, condominioId: cond, amount: 7000, dueDate: dia(-2), status: "pendente", monthReference: "a-vencer" });
+    const rid = Number((await db.insert(schema.reguasCobranca).values({ nome: "Régua vencimentos", condominioId: cond }))[0].insertId);
+    await db.insert(schema.reguaPosicoes).values({ reguaId: rid, diasInadimplencia: -3, tipoAcao: "email", titulo: "Vence em breve", template: "{{lista_debitos}}" });
+    await db.insert(schema.reguaPosicoes).values({ reguaId: rid, diasInadimplencia: 30, tipoAcao: "email", titulo: "Notificação 30 dias", template: "{{lista_debitos}}" });
+    const antes = enviados.length;
+    await executarRegua(rid, { intervaloEmailMs: 0 });
+    const novos = enviados.slice(antes).filter(e => e.destinatario === "duda@ex.com");
+    expect(novos).toHaveLength(2);
+    const atraso = novos.find(e => e.assunto === "Notificação 30 dias")!;
+    const aviso = novos.find(e => e.assunto === "Vence em breve")!;
+    expect(atraso.html).toContain("vencida");
+    expect(atraso.html).not.toContain("a-vencer");
+    expect(aviso.html).toContain("a-vencer");
+    expect(aviso.html).not.toContain("vencida");
+  });
+
+  it("duas execuções simultâneas (manual x agendada) não repetem e-mail", async () => {
+    const [c] = await db.insert(schema.condominios).values({ name: "Concorrência" });
+    const cond = Number(c.insertId);
+    const rid = Number((await db.insert(schema.reguasCobranca).values({ nome: "Régua concorrência", condominioId: cond }))[0].insertId);
+    await db.insert(schema.reguaPosicoes).values({ reguaId: rid, diasInadimplencia: 5, tipoAcao: "email", titulo: "Lembrete concorrência", template: "{{lista_debitos}}" });
+    for (let i = 0; i < 3; i++) {
+      const dv = Number((await db.insert(schema.devedores).values({ name: `C${i}`, email: `c${i}@ex.com`, condominioId: cond, unitNumber: String(i) }))[0].insertId);
+      await db.insert(schema.cobrancas).values({ devedorId: dv, condominioId: cond, amount: 1000, dueDate: dia(10), status: "pendente" });
+    }
+    const antes = enviados.length;
+    atrasoEnvioMs = 150;
+    try {
+      const [a, b] = await Promise.all([executarRegua(rid, { intervaloEmailMs: 0 }), executarRegua(rid, { intervaloEmailMs: 0 })]);
+      expect([a.emExecucao, b.emExecucao].filter(Boolean)).toHaveLength(1);
+    } finally { atrasoEnvioMs = 0; }
+    expect(enviados.slice(antes).map(e => e.destinatario).sort()).toEqual(["c0@ex.com", "c1@ex.com", "c2@ex.com"]);
+    await executarRegua(rid, { intervaloEmailMs: 0 }); // a trava foi liberada e nada é reenviado
+    expect(enviados.length - antes).toBe(3);
+  });
+
 });

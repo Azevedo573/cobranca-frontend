@@ -63,6 +63,17 @@ export function planejarCobranca(
   return { disparar, superadas };
 }
 
+/**
+ * Chave de agrupamento do envio. No e-mail, um devedor recebe uma mensagem por "situação":
+ * débitos já vencidos (dias de atraso > 0) e débitos a vencer ou vencendo hoje saem em mensagens
+ * separadas, para que um débito ainda não vencido nunca apareça numa notificação de atraso.
+ * Nos demais canais o envio continua por etapa.
+ */
+export function chaveGrupoEnvio(devedorId: number, posicao: Pick<PosicaoMotor, "id" | "tipoAcao">, diasAtraso: number): string {
+  if (posicao.tipoAcao !== "email") return `${devedorId}|${posicao.id}`;
+  return `${devedorId}|email|${diasAtraso > 0 ? "vencido" : "a_vencer"}`;
+}
+
 // ─── Configuração da régua ───────────────────────────────────────────────────
 
 function lerJson<T>(texto: string | null | undefined, padrao: T): T {

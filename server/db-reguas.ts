@@ -2,7 +2,7 @@ import { getDb } from "./db";
 import { reguasCobranca, reguaPosicoes, reguaDisparos, cobrancas, devedores, tentativasCobranca, condominios } from "../drizzle/schema";
 import { eq, and, desc, inArray, isNotNull, gte } from "drizzle-orm";
 import {
-  condominiosDaRegua, dentroDaFaixa, destinatariosDoDevedor, diasBloqueioContato, diasDeAtraso, estadoDisparos,
+  chaveGrupoEnvio, condominiosDaRegua, dentroDaFaixa, destinatariosDoDevedor, diasBloqueioContato, diasDeAtraso, estadoDisparos,
   faixaDiasDaRegua, montarEmailRegua, planejarCobranca, renderizarTexto, statusAlvoDaRegua, STATUS_CONCLUIDOS,
   type DadosMensagem, type PosicaoMotor,
 } from "./regua-motor";
@@ -225,6 +225,8 @@ export type ResultadoExecucaoRegua = {
   disparosRealizados: number; disparosIgnorados: number; erros: string[];
   emailsEnviados: number; emailsComErro: number; semEmail: number; bloqueadosContato: number; adiados: number;
   previa?: PreviaDisparo[];
+  /** true quando outra execução (outro processo) já estava rodando esta régua: nada foi feito. */
+  emExecucao?: boolean;
 };
 
 const LIMITE_PREVIA = 500;
@@ -232,9 +234,39 @@ export const intervaloEmailPadrao = () => Math.max(0, Number(process.env.EMAIL_R
 export const maxEmailsPorExecucao = () => Math.max(1, Number(process.env.EMAIL_REGUA_MAX_POR_EXECUCAO ?? 300) || 300);
 const pausa = (ms: number) => new Promise(r => setTimeout(r, ms));
 
+/**
+ * Trava por régua no próprio MySQL (GET_LOCK), válida entre processos: o botão manual roda no
+ * processo web (PM2) e a execução agendada roda no timer do systemd. Sem ela, as duas podem ler o
+ * mesmo estado e enviar o mesmo e-mail. A trava pertence à conexão: se o processo cair, o MySQL a libera.
+ * Retorna null, sem executar fn, quando outra execução já detém a trava.
+ */
+async function comTravaRegua<T>(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, reguaId: number, fn: () => Promise<T>): Promise<T | null> {
+  const cliente: any = (db as any).$client;
+  const pool = typeof cliente?.promise === "function" ? cliente.promise() : cliente;
+  const conn = await pool.getConnection();
+  const nome = `regua-cobranca:${reguaId}`;
+  try {
+    const [linhas] = await conn.query("SELECT GET_LOCK(?, 0) AS ok", [nome]);
+    if (Number((linhas as Array<{ ok: unknown }>)[0]?.ok) !== 1) return null;
+    try { return await fn(); }
+    finally { await conn.query("SELECT RELEASE_LOCK(?)", [nome]).catch(() => {}); }
+  } finally {
+    conn.release();
+  }
+}
+
 export async function executarRegua(reguaId: number, condominioIdOuOpcoes?: number | null | OpcoesExecucao, opcoesExtra: OpcoesExecucao = {}): Promise<ResultadoExecucaoRegua> {
   const opcoes: OpcoesExecucao = typeof condominioIdOuOpcoes === "object" && condominioIdOuOpcoes !== null
     ? condominioIdOuOpcoes : { ...opcoesExtra, condominioId: condominioIdOuOpcoes ?? opcoesExtra.condominioId };
+  if (opcoes.simular) return executarReguaSemTrava(reguaId, opcoes);
+  const db = await getDb();
+  if (!db) return executarReguaSemTrava(reguaId, opcoes);
+  const resultado = await comTravaRegua(db, reguaId, () => executarReguaSemTrava(reguaId, opcoes));
+  return resultado ?? { disparosRealizados: 0, disparosIgnorados: 0, erros: [], emailsEnviados: 0, emailsComErro: 0, semEmail: 0,
+    bloqueadosContato: 0, adiados: 0, emExecucao: true };
+}
+
+async function executarReguaSemTrava(reguaId: number, opcoes: OpcoesExecucao): Promise<ResultadoExecucaoRegua> {
   const simular = !!opcoes.simular;
   const orcamento = opcoes.orcamentoEmails ?? { restante: maxEmailsPorExecucao() };
   const intervalo = opcoes.intervaloEmailMs ?? intervaloEmailPadrao();
@@ -300,7 +332,7 @@ export async function executarRegua(reguaId: number, condominioIdOuOpcoes?: numb
     if (bloqueados.has(cobranca.devedorId)) { devedoresAdiadosContato.add(cobranca.devedorId); continue; } // tenta de novo quando o intervalo passar
     const item: Item = { cobranca, dias, posicao: plano.disparar };
     plano.superadas.forEach(posicao => superadas.push({ posicao, item: { ...item, posicao } }));
-    const k = plano.disparar.tipoAcao === "email" ? `${cobranca.devedorId}|email` : `${cobranca.devedorId}|${plano.disparar.id}`;
+    const k = chaveGrupoEnvio(cobranca.devedorId, plano.disparar, dias);
     const g = grupos.get(k) ?? { posicao: plano.disparar, devedorId: cobranca.devedorId, itens: [] };
     if (plano.disparar.diasInadimplencia > g.posicao.diasInadimplencia) g.posicao = plano.disparar;
     g.itens.push(item);

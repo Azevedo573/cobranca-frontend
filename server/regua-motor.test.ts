@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  condominiosDaRegua, dentroDaFaixa, destinatariosDoDevedor, diasBloqueioContato, diasDeAtraso, estadoDisparos,
+  chaveGrupoEnvio, condominiosDaRegua, dentroDaFaixa, destinatariosDoDevedor, diasBloqueioContato, diasDeAtraso, estadoDisparos,
   faixaDiasDaRegua, montarEmailRegua, planejarCobranca, renderizarTexto, statusAlvoDaRegua, type PosicaoMotor,
 } from "./regua-motor";
 
@@ -86,5 +86,16 @@ describe("montarEmailRegua", () => {
     expect(e.html.indexOf("<table")).toBeLessThan(e.html.indexOf("Fim"));
     expect((e.html.match(/<table/g) ?? []).length).toBe(1);
     expect(renderizarTexto("{{lista_debitos}}", dados)).toContain("• 01/2026");
+  });
+});
+
+describe("chaveGrupoEnvio", () => {
+  it("no e-mail, débitos vencidos e a vencer do mesmo devedor saem em mensagens separadas", () => {
+    expect(chaveGrupoEnvio(7, pos(4, 30), 40)).toBe(chaveGrupoEnvio(7, pos(2, 5), 6));
+    expect(chaveGrupoEnvio(7, pos(1, -3), -2)).not.toBe(chaveGrupoEnvio(7, pos(4, 30), 40));
+    expect(chaveGrupoEnvio(7, pos(1, -3), 0)).toBe(chaveGrupoEnvio(7, pos(1, -3), -2)); // vence hoje: ainda não está em atraso
+  });
+  it("outros canais continuam agrupados por etapa", () => {
+    expect(chaveGrupoEnvio(7, pos(2, 5, "whatsapp"), 6)).not.toBe(chaveGrupoEnvio(7, pos(4, 30, "whatsapp"), 40));
   });
 });
