@@ -1,7 +1,9 @@
 import { getDb } from "./db";
+import type { Suspensao } from "../shared/dias-uteis";
 import { eq, and, desc, asc, lte, inArray } from "drizzle-orm";
 import {
   prazosJuridicos,
+  suspensoesPrazo,
   PrazoJuridico,
   InsertPrazoJuridico,
 } from "../drizzle/schema";
@@ -161,4 +163,28 @@ export async function atualizarStatusPrazosAtrasados(): Promise<void> {
         lte(prazosJuridicos.dataLimite, agora),
       )
     );
+}
+
+// ─── Calendário forense: suspensões cadastradas ──────────────────────────────
+
+
+export async function listarSuspensoes(): Promise<(Suspensao & { id: number })[]> {
+  const db = await getDb();
+  if (!db) return [];
+  const rows = await db.select().from(suspensoesPrazo).orderBy(desc(suspensoesPrazo.inicio));
+  return rows.map(r => ({ id: r.id, inicio: r.inicio, fim: r.fim, descricao: r.descricao }));
+}
+
+export async function criarSuspensao(data: { inicio: string; fim: string; descricao: string; criadoPorId: number }) {
+  const db = await getDb();
+  if (!db) throw new Error("DB unavailable");
+  const [result] = await db.insert(suspensoesPrazo).values(data);
+  return { id: (result as any).insertId as number };
+}
+
+export async function removerSuspensao(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("DB unavailable");
+  await db.delete(suspensoesPrazo).where(eq(suspensoesPrazo.id, id));
+  return { ok: true as const };
 }

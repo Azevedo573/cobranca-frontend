@@ -45,6 +45,25 @@ import {
 import { encontrarProcessoPorCNJ } from "../processos-cnj";
 import { criarTarefaPreparo, garantirDemandaDoProcesso, sincronizarTarefasDoPrazo } from "../juridico-processo-tarefas";
 
+const diaInput = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida (use AAAA-MM-DD).");
+const calculoInput = {
+  dataPublicacao: diaInput.optional(),
+  diasPrazo: z.number().int().min(1).max(365).optional(),
+  contagemPrazo: z.enum(["uteis", "corridos"]).optional(),
+  disponibilizacao: z.boolean().optional(),
+};
+const papelJuridico = (role: string) => ["admin", "advogado", "colaborador"].includes(role);
+
+/** Se o prazo veio com publicação + dias, o servidor recalcula a data fatal (fonte da verdade). */
+async function dataLimiteCalculada(input: { dataPublicacao?: string; diasPrazo?: number; contagemPrazo?: "uteis" | "corridos"; disponibilizacao?: boolean }) {
+  if (!input.dataPublicacao || !input.diasPrazo) return null;
+  const { calcularPrazo, diaParaDate } = await import("../../shared/dias-uteis");
+  const { listarSuspensoes } = await import("../db-prazos");
+  const calculo = calcularPrazo({ data: input.dataPublicacao, dias: input.diasPrazo, contagem: input.contagemPrazo ?? "uteis",
+    disponibilizacao: input.disponibilizacao, suspensoes: await listarSuspensoes() });
+  return diaParaDate(calculo.vencimento);
+}
+
 const tarefaPreparoInput = z.object({
   antecedenciaDias: z.number().int().min(0).max(90).default(2),
   titulo: z.string().trim().max(255).optional(),
@@ -740,6 +759,33 @@ export const prazosRouter = router({
       return getResumoPrazos(condominioId);
     }),
 
+  // Calcula o prazo fatal a partir da publicação (dias úteis, feriados, recesso e suspensões)
+  calcular: protectedProcedure
+    .input(z.object({ data: diaInput, dias: z.number().int().min(1).max(365),
+      contagem: z.enum(["uteis", "corridos"]).default("uteis"), disponibilizacao: z.boolean().default(false) }))
+    .query(async ({ input }) => {
+      const { calcularPrazo } = await import("../../shared/dias-uteis");
+      const { listarSuspensoes } = await import("../db-prazos");
+      return calcularPrazo({ ...input, suspensoes: await listarSuspensoes() });
+    }),
+
+  suspensoes: router({
+    listar: protectedProcedure.query(async () => (await import("../db-prazos")).listarSuspensoes()),
+    criar: protectedProcedure
+      .input(z.object({ inicio: diaInput, fim: diaInput, descricao: z.string().trim().min(1).max(255) }))
+      .mutation(async ({ input, ctx }) => {
+        if (!papelJuridico(ctx.user.role)) throw new TRPCError({ code: "FORBIDDEN", message: "Somente a equipe jurídica cadastra suspensões." });
+        if (input.fim < input.inicio) throw new TRPCError({ code: "BAD_REQUEST", message: "O fim não pode ser antes do início." });
+        return (await import("../db-prazos")).criarSuspensao({ ...input, criadoPorId: ctx.user.id });
+      }),
+    remover: protectedProcedure
+      .input(z.object({ id: z.number().int().positive() }))
+      .mutation(async ({ input, ctx }) => {
+        if (!papelJuridico(ctx.user.role)) throw new TRPCError({ code: "FORBIDDEN", message: "Somente a equipe jurídica remove suspensões." });
+        return (await import("../db-prazos")).removerSuspensao(input.id);
+      }),
+  }),
+
   // Criar prazo
   create: protectedProcedure
     .input(z.object({
@@ -751,14 +797,20 @@ export const prazosRouter = router({
       condominioNome: z.string().optional(),
       responsavelId: z.number().int().positive().optional(),
       responsavelNome: z.string().optional(),
-      dataLimite: z.date(),
+      dataLimite: z.date().optional(),
+      ...calculoInput,
       alertas: z.string().optional(), // JSON: "[30,15,7,1]"
       observacoes: z.string().optional(),
       // Gera junto uma tarefa de preparo com data interna antes do prazo fatal
       tarefaPreparo: tarefaPreparoInput.optional(),
     }))
     .mutation(async ({ input, ctx }) => {
-      const { tarefaPreparo, ...dados } = input;
+      const { tarefaPreparo, disponibilizacao: _disp, ...resto } = input;
+      const calculada = await dataLimiteCalculada(input);
+      const dataLimite = calculada ?? resto.dataLimite;
+      if (!dataLimite) throw new TRPCError({ code: "BAD_REQUEST", message: "Informe a data limite ou a publicação e os dias do prazo." });
+      const dados = { ...resto, dataLimite, contagemPrazo: calculada ? resto.contagemPrazo ?? "uteis" : undefined,
+        dataPublicacao: calculada ? resto.dataPublicacao : undefined, diasPrazo: calculada ? resto.diasPrazo : undefined };
       const condominioId = await (await import("../tenant-guard")).resolveCondominioEfetivo(ctx.user, dados.condominioId);
       if (!condominioId) throw new TRPCError({ code: "BAD_REQUEST", message: "Informe o condomínio do prazo." });
       if (dados.processoId) await resolverProcessoAcessivel(ctx, dados.processoId);
@@ -802,11 +854,14 @@ export const prazosRouter = router({
       responsavelId: z.number().int().positive().optional(),
       responsavelNome: z.string().optional(),
       dataLimite: z.date().optional(),
+      ...calculoInput,
       alertas: z.string().optional(),
       observacoes: z.string().optional(),
     }))
     .mutation(async ({ input, ctx }) => {
-      const { id, ...data } = input;
+      const { id, disponibilizacao: _disp, ...data } = input;
+      const calculada = await dataLimiteCalculada(input);
+      if (calculada) { data.dataLimite = calculada; data.contagemPrazo = data.contagemPrazo ?? "uteis"; }
       await resolverPrazoAcessivel(ctx, id);
       if (data.condominioId) await (await import("../tenant-guard")).assertCondominioAccess(ctx.user, data.condominioId);
       if (data.processoId) await resolverProcessoAcessivel(ctx, data.processoId);

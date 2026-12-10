@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("./db", () => ({ getDb: async () => null }));
+vi.mock("./db-prazos", () => ({ listarSuspensoes: async () => [] }));
 vi.mock("./juridico-access", () => ({
   casoDentroDaCarteira: () => true,
   getJuridicoScope: async (actor: any) => ({ actor, admin: true, condominioIds: [] }),
@@ -41,8 +42,9 @@ beforeEach(() => {
 });
 
 describe("dataTarefaPreparo", () => {
-  it("subtrai a antecedência em dias corridos do prazo fatal", () => {
-    expect(dataTarefaPreparo(fatal, 2).toISOString()).toBe("2027-03-13T00:00:00.000Z");
+  it("volta a antecedência em dias úteis a partir do prazo fatal", () => {
+    // 15/03/2027 é segunda-feira: dois dias úteis antes é quinta, 11/03.
+    expect(dataTarefaPreparo(fatal, 2).toISOString()).toBe("2027-03-11T00:00:00.000Z");
     expect(dataTarefaPreparo(fatal, 0).toISOString()).toBe(fatal.toISOString());
   });
   it("não aceita antecedência negativa", () => {
@@ -63,7 +65,7 @@ describe("sincronizarTarefasDoPrazo", () => {
     const novo = new Date("2027-03-22T00:00:00.000Z");
     const result = await sincronizarTarefasDoPrazo({ id: 20 }, 5, { tipo: "data", dataLimite: novo });
     expect(result.alteradas).toBe(1);
-    expect(state.updates[0].set.prazo.toISOString()).toBe("2027-03-20T00:00:00.000Z");
+    expect(state.updates[0].set.prazo.toISOString()).toBe("2027-03-18T00:00:00.000Z");
     expect(state.updates[0].set.prazoFatalEm).toBe(novo);
     expect(state.updates[0].set.versao).toBe(4);
     expect(state.eventos[0]).toMatchObject({ tarefaId: 1, tipo: "prazo_sincronizado" });
@@ -93,7 +95,7 @@ describe("criarTarefaPreparo", () => {
       { antecedenciaDias: 3 });
     expect(result).toEqual({ id: 99 });
     expect(state.criadas[0].input).toMatchObject({ demandaId: 8, titulo: "Preparar: Contestação", prioridade: "alta",
-      prazo: "2027-03-12T00:00:00.000Z", exigeRevisao: 0 });
+      prazo: "2027-03-10T00:00:00.000Z", exigeRevisao: 0 });
     expect(state.criadas[0].input.responsavelId).toBeUndefined();
     expect(state.criadas[0].vinculo).toEqual({ prazoId: 5, prazoFatalEm: fatal, antecedenciaDias: 3 });
   });

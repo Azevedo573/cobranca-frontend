@@ -10,14 +10,19 @@ import { TRPCError } from "@trpc/server";
 import { and, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
 import { demandas, processosJudiciais, tarefasDemanda, timelineDemanda, type User } from "../drizzle/schema";
 import { casoDentroDaCarteira, getJuridicoScope } from "./juridico-access";
+import { dataInternaUtil, diaParaDate, paraDia, type Suspensao } from "../shared/dias-uteis";
 import { criarTarefa, nomeUsuario, notificar, registrarEvento, tarefasDb } from "./juridico-tarefas";
 
-const DIA_MS = 24 * 60 * 60 * 1000;
 const STATUS_FECHADOS = ["concluida", "cancelada"] as const;
 
-/** Data interna da tarefa de preparo: `antecedenciaDias` dias corridos antes do prazo fatal. */
-export function dataTarefaPreparo(dataLimite: Date, antecedenciaDias: number): Date {
-  return new Date(dataLimite.getTime() - Math.max(0, antecedenciaDias) * DIA_MS);
+/** Data interna da tarefa de preparo: `antecedenciaDias` dias úteis antes do prazo fatal. */
+export function dataTarefaPreparo(dataLimite: Date, antecedenciaDias: number, suspensoes: Suspensao[] = []): Date {
+  return diaParaDate(dataInternaUtil(paraDia(dataLimite), Math.max(0, antecedenciaDias), suspensoes));
+}
+
+async function suspensoesAtuais(): Promise<Suspensao[]> {
+  const { listarSuspensoes } = await import("./db-prazos");
+  return listarSuspensoes();
 }
 
 export function assuntoAcompanhamento(numeroCNJ: string): string {
@@ -87,7 +92,7 @@ export async function criarTarefaPreparo(actor: User, prazo: PrazoParaTarefa,
   opcoes: { antecedenciaDias: number; titulo?: string; descricao?: string }) {
   const demandaId = prazo.demandaId ?? (prazo.processoId ? (await garantirDemandaDoProcesso(actor, prazo.processoId)).demandaId : null);
   if (!demandaId) throw new TRPCError({ code: "BAD_REQUEST", message: "Vincule o prazo a um processo ou demanda para gerar a tarefa." });
-  const data = dataTarefaPreparo(prazo.dataLimite, opcoes.antecedenciaDias);
+  const data = dataTarefaPreparo(prazo.dataLimite, opcoes.antecedenciaDias, await suspensoesAtuais());
   return criarTarefa(actor, {
     demandaId,
     titulo: (opcoes.titulo?.trim() || `Preparar: ${prazo.titulo}`).slice(0, 255),
@@ -105,6 +110,7 @@ export async function criarTarefaPreparo(actor: User, prazo: PrazoParaTarefa,
 export async function sincronizarTarefasDoPrazo(actor: Pick<User, "id">, prazoId: number,
   mudanca: { tipo: "data"; dataLimite: Date } | { tipo: "cancelado" | "excluido" }) {
   const db = await tarefasDb();
+  const suspensoes = mudanca.tipo === "data" ? await suspensoesAtuais() : [];
   return db.transaction(async tx => {
     const abertas = await tx.select().from(tarefasDemanda)
       .where(and(eq(tarefasDemanda.prazoId, prazoId), notInArray(tarefasDemanda.status, [...STATUS_FECHADOS]))).for("update");
@@ -115,7 +121,7 @@ export async function sincronizarTarefasDoPrazo(actor: Pick<User, "id">, prazoId
       let tipoEvento: string;
       if (mudanca.tipo === "data") {
         if (tarefa.prazoFatalEm && tarefa.prazoFatalEm.getTime() === mudanca.dataLimite.getTime()) continue;
-        const novoPrazo = dataTarefaPreparo(mudanca.dataLimite, tarefa.antecedenciaDias ?? 0);
+        const novoPrazo = dataTarefaPreparo(mudanca.dataLimite, tarefa.antecedenciaDias ?? 0, suspensoes);
         patch = { prazo: novoPrazo, prazoFatalEm: mudanca.dataLimite };
         tipoEvento = "prazo_sincronizado";
         descricao = `O prazo fatal mudou para ${mudanca.dataLimite.toLocaleDateString("pt-BR", { timeZone: "UTC" })}; a data da tarefa foi ajustada.`;

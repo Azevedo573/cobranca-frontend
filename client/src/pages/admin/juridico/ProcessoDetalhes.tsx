@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { ProcessoTarefas } from "@/components/juridico/ProcessoTarefas";
+import { CalculadoraPrazo, CALCULO_VAZIO, calculoParaEnvio } from "@/components/juridico/CalculadoraPrazo";
 import {
   ListTodo,
   Scale,
@@ -813,11 +814,13 @@ function ModalPrazo({ processoId, open, onClose, onSuccess }: {
 
   const vazio = { titulo: "", tipo: "processual" as const, dataLimite: "", responsavelNome: "", observacoes: "", gerarTarefa: true, antecedenciaDias: "2" };
   const [form, setForm] = useState(vazio);
+  const [calculo, setCalculo] = useState(CALCULO_VAZIO);
   const createPrazo = trpc.prazos.create.useMutation();
 
   const handleSalvar = async () => {
-    if (!form.titulo.trim() || !form.dataLimite) {
-      toast.error("Título e data limite são obrigatórios");
+    const envio = calculoParaEnvio(calculo);
+    if (!form.titulo.trim() || (!envio && !form.dataLimite)) {
+      toast.error(calculo.ativo ? "Informe título, data da publicação e dias do prazo" : "Título e data limite são obrigatórios");
       return;
     }
     const antecedencia = Number(form.antecedenciaDias);
@@ -830,7 +833,8 @@ function ModalPrazo({ processoId, open, onClose, onSuccess }: {
         titulo: form.titulo,
         tipo: form.tipo,
         processoId,
-        dataLimite: new Date(form.dataLimite),
+        dataLimite: envio ? undefined : new Date(form.dataLimite),
+        ...(envio ?? {}),
         responsavelNome: form.responsavelNome || undefined,
         observacoes: form.observacoes || undefined,
         tarefaPreparo: form.gerarTarefa ? { antecedenciaDias: antecedencia } : undefined,
@@ -841,6 +845,7 @@ function ModalPrazo({ processoId, open, onClose, onSuccess }: {
       onSuccess();
       onClose();
       setForm(vazio);
+      setCalculo(CALCULO_VAZIO);
     } catch (err: any) {
       toast.error("Erro", { description: err.message });
     }
@@ -876,11 +881,14 @@ function ModalPrazo({ processoId, open, onClose, onSuccess }: {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5">
-              <Label>Data Limite *</Label>
-              <Input type="date" value={form.dataLimite} onChange={(e) => setForm(p => ({ ...p, dataLimite: e.target.value }))} />
-            </div>
+            {!calculo.ativo && (
+              <div className="space-y-1.5">
+                <Label>Data Limite *</Label>
+                <Input type="date" value={form.dataLimite} onChange={(e) => setForm(p => ({ ...p, dataLimite: e.target.value }))} />
+              </div>
+            )}
           </div>
+          <CalculadoraPrazo value={calculo} onChange={setCalculo} />
           <div className="space-y-1.5">
             <Label>Responsável</Label>
             <Input value={form.responsavelNome} onChange={(e) => setForm(p => ({ ...p, responsavelNome: e.target.value }))}
@@ -902,7 +910,7 @@ function ModalPrazo({ processoId, open, onClose, onSuccess }: {
                 <span>Data interna</span>
                 <Input type="number" min={0} max={90} className="h-8 w-16" value={form.antecedenciaDias}
                   onChange={(e) => setForm(p => ({ ...p, antecedenciaDias: e.target.value }))} />
-                <span>dias antes do prazo fatal</span>
+                <span>dias úteis antes do prazo fatal</span>
               </div>
             )}
             <p className="text-xs text-muted-foreground">
@@ -1054,7 +1062,7 @@ export default function ProcessoDetalhes() {
     onSuccess: () => {
       refetchPrazos();
       refetch();
-      toast.success("Tarefa de preparo criada (2 dias antes do prazo fatal).");
+      toast.success("Tarefa de preparo criada (2 dias úteis antes do prazo fatal).");
     },
     onError: (err) => toast.error("Não foi possível criar a tarefa", { description: err.message }),
   });

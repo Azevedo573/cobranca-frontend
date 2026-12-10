@@ -1781,6 +1781,10 @@ export const prazosJuridicos = mysqlTable("prazosJuridicos", {
   responsavelId: int("responsavelId"),
   responsavelNome: varchar("responsavelNome", { length: 255 }),
   dataLimite: timestamp("dataLimite").notNull(),
+  // Memória do cálculo (quando o prazo foi contado a partir da publicação)
+  dataPublicacao: varchar("dataPublicacao", { length: 10 }),
+  diasPrazo: int("diasPrazo"),
+  contagemPrazo: mysqlEnum("contagemPrazo", ["uteis", "corridos"]),
   alertas: text("alertas"),
   status: mysqlEnum("statusPrazo", ["pendente", "concluido", "cancelado", "atrasado"]).default("pendente").notNull(),
   concluidoEm: timestamp("concluidoEm"),
@@ -1790,6 +1794,17 @@ export const prazosJuridicos = mysqlTable("prazosJuridicos", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
 export type PrazoJuridico = typeof prazosJuridicos.$inferSelect;
+
+// Dias sem contagem de prazo cadastrados pelo escritório (suspensões do tribunal, pontos facultativos)
+export const suspensoesPrazo = mysqlTable("suspensoesPrazo", {
+  id: int("id").autoincrement().primaryKey(),
+  inicio: varchar("inicio", { length: 10 }).notNull(), // YYYY-MM-DD
+  fim: varchar("fim", { length: 10 }).notNull(),
+  descricao: varchar("descricao", { length: 255 }).notNull(),
+  criadoPorId: int("criadoPorId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("suspensoesPrazo_periodo_idx").on(table.inicio, table.fim)]);
+export type SuspensaoPrazo = typeof suspensoesPrazo.$inferSelect;
 export type InsertPrazoJuridico = typeof prazosJuridicos.$inferInsert;
 
 // ─── MNI TJRJ — Credenciais ───────────────────────────────────────────────────

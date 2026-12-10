@@ -23,6 +23,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { CalculadoraPrazo, CALCULO_VAZIO, calculoParaEnvio } from "@/components/juridico/CalculadoraPrazo";
+import { SuspensoesPrazoDialog } from "@/components/juridico/SuspensoesPrazoDialog";
 import {
   Timer,
   Plus,
@@ -130,18 +132,21 @@ function ModalCriarPrazo({ open, onClose, onSuccess }: {
     observacoes: "",
   });
 
+  const [calculo, setCalculo] = useState(CALCULO_VAZIO);
   const createPrazo = trpc.prazos.create.useMutation();
 
   const handleSalvar = async () => {
-    if (!form.titulo.trim() || !form.dataLimite) {
-      toast.error("Título e data limite são obrigatórios");
+    const envio = calculoParaEnvio(calculo);
+    if (!form.titulo.trim() || (!envio && !form.dataLimite)) {
+      toast.error(calculo.ativo ? "Informe título, data da publicação e dias do prazo" : "Título e data limite são obrigatórios");
       return;
     }
     try {
       await createPrazo.mutateAsync({
         titulo: form.titulo,
         tipo: form.tipo,
-        dataLimite: new Date(form.dataLimite),
+        dataLimite: envio ? undefined : new Date(form.dataLimite),
+        ...(envio ?? {}),
         condominioNome: form.condominioNome || undefined,
         responsavelId: form.responsavelId ? Number(form.responsavelId) : undefined,
         responsavelNome: form.responsavelNome || undefined,
@@ -151,6 +156,7 @@ function ModalCriarPrazo({ open, onClose, onSuccess }: {
       onSuccess();
       onClose();
       setForm({ titulo: "", tipo: "processual", dataLimite: "", condominioNome: "", responsavelId: "", responsavelNome: "", observacoes: "" });
+      setCalculo(CALCULO_VAZIO);
     } catch (err: any) {
       toast.error("Erro ao criar prazo", { description: err.message });
     }
@@ -186,15 +192,18 @@ function ModalCriarPrazo({ open, onClose, onSuccess }: {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5">
-              <Label>Data Limite *</Label>
-              <Input
-                type="date"
-                value={form.dataLimite}
-                onChange={(e) => setForm(p => ({ ...p, dataLimite: e.target.value }))}
-              />
-            </div>
+            {!calculo.ativo && (
+              <div className="space-y-1.5">
+                <Label>Data Limite *</Label>
+                <Input
+                  type="date"
+                  value={form.dataLimite}
+                  onChange={(e) => setForm(p => ({ ...p, dataLimite: e.target.value }))}
+                />
+              </div>
+            )}
           </div>
+          <CalculadoraPrazo value={calculo} onChange={setCalculo} />
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label>Condomínio</Label>
@@ -480,6 +489,7 @@ export default function PrazosJuridicos() {
   const podeCriar = can("juridico_prazos", "criar");
   const podeExcluir = can("juridico_prazos", "excluir");
   const [modalAberto, setModalAberto] = useState(false);
+  const [suspensoesAberto, setSuspensoesAberto] = useState(false);
   const [filtroUrgencia, setFiltroUrgencia] = useState<FiltroUrgencia>("todos");
   const [filtroStatus, setFiltroStatus] = useState<"pendente" | "concluido" | "todos">("pendente");
   const [viewMode, setViewMode] = useState<ViewMode>("lista");
@@ -569,6 +579,9 @@ export default function PrazosJuridicos() {
               <CalendarDays className="w-3.5 h-3.5" />Calendário
             </button>
           </div>
+          <Button variant="outline" size="sm" onClick={() => setSuspensoesAberto(true)}>
+            Feriados e suspensões
+          </Button>
           <Button variant="ghost" size="sm" onClick={() => refetch()}>
             <RefreshCw className="w-4 h-4" />
           </Button>
@@ -822,6 +835,7 @@ export default function PrazosJuridicos() {
         </div>
       )}
 
+      <SuspensoesPrazoDialog open={suspensoesAberto} onClose={() => setSuspensoesAberto(false)} />
       <ModalCriarPrazo
         open={modalAberto}
         onClose={() => setModalAberto(false)}

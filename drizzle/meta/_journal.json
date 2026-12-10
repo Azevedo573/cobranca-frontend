@@ -736,6 +736,13 @@
       "when": 1796927303753,
       "tag": "0105_tidy_harrier",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "5",
+      "when": 1796927790558,
+      "tag": "0106_modern_sentinels",
+      "breakpoints": true
     }
   ]
 }
