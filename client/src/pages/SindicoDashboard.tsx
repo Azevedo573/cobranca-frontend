@@ -1,3 +1,5 @@
+import { useAdminCondominio } from "@/hooks/useAdminCondominio";
+import { AdminCondominioSelector } from "@/components/AdminCondominioSelector";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -104,19 +106,21 @@ const meses = ["Dez", "Jan", "Fev", "Mar", "Abr", "Mai"];
 
 export default function SindicoDashboard() {
   const { user, logout } = useAuth();
-  const condId = user?.condominioId ?? undefined;
+  // Síndico profissional pode ter vários condomínios; o servidor valida o vínculo.
+  const { condominioId, condominios, podeSelecionarCondominio, setSelectedCondominioId } = useAdminCondominio();
+  const condId = condominioId ?? undefined;
 
   const { data: kpis, isLoading: loadingKpis, refetch: refetchKpis } = trpc.portal.kpis.useQuery(
     { condominioId: condId },
-    { enabled: !!user }
+    { enabled: !!user && !!condId }
   );
   const { data: score, isLoading: loadingScore } = trpc.portal.score.useQuery(
     { condominioId: condId },
-    { enabled: !!user }
+    { enabled: !!user && !!condId }
   );
   const { data: alertas, isLoading: loadingAlertas } = trpc.portal.alertas.useQuery(
     { condominioId: condId },
-    { enabled: !!user }
+    { enabled: !!user && !!condId }
   );
 
   // Gráfico de tendência (dados simulados + valor real do mês atual)
@@ -166,6 +170,14 @@ export default function SindicoDashboard() {
       </header>
 
       <main className="container mx-auto px-4 py-6 space-y-6">
+        {podeSelecionarCondominio && (
+          <AdminCondominioSelector
+            className="mb-4"
+            condominios={condominios}
+            selectedId={condominioId}
+            onSelect={setSelectedCondominioId}
+          />
+        )}
         {/* Título da seção */}
         <div className="flex items-center justify-between">
           <div>

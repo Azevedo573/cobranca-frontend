@@ -1,3 +1,5 @@
+import { useAdminCondominio } from "@/hooks/useAdminCondominio";
+import { AdminCondominioSelector } from "@/components/AdminCondominioSelector";
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -26,7 +28,9 @@ const STATUS_CONFIG = {
 
 export default function SindicoAcordos() {
   const { user } = useAuth();
-  const condId = user?.condominioId ?? undefined;
+  // Síndico profissional pode ter vários condomínios; o servidor valida o vínculo.
+  const { condominioId, condominios, podeSelecionarCondominio, setSelectedCondominioId } = useAdminCondominio();
+  const condId = condominioId ?? undefined;
 
   const { data: acordos, isLoading, refetch } = trpc.acordos.list.useQuery(
     { condominioId: condId ?? 0 },
@@ -106,6 +110,14 @@ export default function SindicoAcordos() {
       </header>
 
       <main className="container mx-auto px-4 py-6 space-y-6">
+        {podeSelecionarCondominio && (
+          <AdminCondominioSelector
+            className="mb-4"
+            condominios={condominios}
+            selectedId={condominioId}
+            onSelect={setSelectedCondominioId}
+          />
+        )}
         {/* KPIs */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[

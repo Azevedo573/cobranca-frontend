@@ -113,7 +113,7 @@ export default function ResetPassword() {
             </Button>
             <Button
               variant="outline"
-              onClick={() => navigate("/login-condominio")}
+              onClick={() => navigate("/login")}
               className="w-full"
             >
               Voltar ao login
@@ -144,7 +144,7 @@ export default function ResetPassword() {
           </CardHeader>
           <CardContent>
             <Button
-              onClick={() => navigate("/login-condominio")}
+              onClick={() => navigate("/login")}
               className="w-full h-12 bg-accent hover:bg-accent/90 text-accent-foreground text-base font-semibold"
             >
               Ir para o login

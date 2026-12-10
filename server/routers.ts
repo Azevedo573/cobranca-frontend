@@ -99,6 +99,17 @@ export async function validarAtribuicaoDemanda(actor: Parameters<typeof getJurid
   return {};
 }
 
+/**
+ * Condomínio usado pelas telas do portal do síndico.
+ * Admin escolhe livremente; demais perfis só acessam condomínios da própria
+ * carteira (síndico profissional pode ter vários), validados no servidor.
+ */
+async function condominioDoPortal(user: import("./tenant-guard").TenantActor, solicitado?: number): Promise<number> {
+  if (user.role === "admin") return solicitado ?? user.condominioId ?? 0;
+  const { resolveCondominioEfetivo } = await import("./tenant-guard");
+  return (await resolveCondominioEfetivo(user, solicitado)) ?? 0;
+}
+
 export const appRouter = router({
 
   system: systemRouter,
@@ -133,6 +144,40 @@ export const appRouter = router({
         success: true,
       } as const;
     }),
+    // Login único (admin, síndico e colaboradores): o perfil é detectado pelo usuário.
+    login: publicProcedure
+      .input(z.object({
+        identificador: z.string(),
+        password: z.string(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const ip = getRequestIp(ctx.req.headers as Record<string, string | string[] | undefined>, ctx.req.socket?.remoteAddress);
+        const rate = await canAttemptLogin("unificado", ip, input.identificador);
+        if (!rate.allowed) {
+          await auditLoginFailed(ctx, input.identificador, "Rate limit de login acionado");
+          throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Muitas tentativas. Aguarde alguns minutos antes de tentar novamente." });
+        }
+        const { authenticateUnificado } = await import("./auth-unificado");
+        const result = await authenticateUnificado(input.identificador, input.password);
+        await recordLoginAttempt("unificado", ip, input.identificador, result.success);
+
+        if (result.success && result.token) {
+          const cookieOptions = getSessionCookieOptions(ctx.req);
+          ctx.res.cookie(COOKIE_NAME, result.token, {
+            ...cookieOptions,
+            maxAge: 7 * 24 * 60 * 60 * 1000,
+          });
+          await auditLoginSuccess(ctx, {
+            condominioId: result.condominioId ?? undefined,
+            condominioNome: result.condominioNome,
+          });
+        } else {
+          await auditLoginFailed(ctx, input.identificador, result.motivo || "Credenciais inválidas");
+        }
+
+        // Nunca devolve o token nem o motivo real ao navegador.
+        return { success: result.success, message: result.message };
+      }),
     loginCustom: publicProcedure
       .input(z.object({
         username: z.string(),
@@ -4604,9 +4649,7 @@ export const appRouter = router({
         const { devedores: dev, cobrancas: cob, acordos: ac, parcelasAcordo: pa, tentativasCobranca: tc } = await import("../drizzle/schema");
         const { eq, and, gte, lt, sql, count, sum } = await import("drizzle-orm");
 
-        const condId = ctx.user.role === "admin"
-          ? (input.condominioId ?? ctx.user.condominioId ?? 0)
-          : (ctx.user.condominioId ?? 0);
+        const condId = await condominioDoPortal(ctx.user, input.condominioId);
 
         const agora = new Date();
         const inicioMes = new Date(agora.getFullYear(), agora.getMonth(), 1);
@@ -4698,9 +4741,7 @@ export const appRouter = router({
         const { devedores: dev, cobrancas: cob, acordos: ac, parcelasAcordo: pa, tentativasCobranca: tc } = await import("../drizzle/schema");
         const { eq, and, gte, lt, sql, count } = await import("drizzle-orm");
 
-        const condId = ctx.user.role === "admin"
-          ? (input.condominioId ?? ctx.user.condominioId ?? 0)
-          : (ctx.user.condominioId ?? 0);
+        const condId = await condominioDoPortal(ctx.user, input.condominioId);
 
         const agora = new Date();
         const inicioMes = new Date(agora.getFullYear(), agora.getMonth(), 1);
@@ -4766,9 +4807,7 @@ export const appRouter = router({
         const { devedores: dev, cobrancas: cob, acordos: ac, parcelasAcordo: pa, tentativasCobranca: tc } = await import("../drizzle/schema");
         const { eq, and, gte, lt, sql, count, inArray } = await import("drizzle-orm");
 
-        const condId = ctx.user.role === "admin"
-          ? (input.condominioId ?? ctx.user.condominioId ?? 0)
-          : (ctx.user.condominioId ?? 0);
+        const condId = await condominioDoPortal(ctx.user, input.condominioId);
 
         const agora = new Date();
         const trintaDiasAtras = new Date(agora.getTime() - 30 * 24 * 60 * 60 * 1000);
@@ -4841,9 +4880,7 @@ export const appRouter = router({
         const { devedores: dev, cobrancas: cob, tentativasCobranca: tc, acordos: ac } = await import("../drizzle/schema");
         const { eq, and, sql, count, max, desc } = await import("drizzle-orm");
 
-        const condId = ctx.user.role === "admin"
-          ? (input.condominioId ?? ctx.user.condominioId ?? 0)
-          : (ctx.user.condominioId ?? 0);
+        const condId = await condominioDoPortal(ctx.user, input.condominioId);
 
         const devedoresList = await db.select({
           id: dev.id,
@@ -4923,6 +4960,10 @@ export const appRouter = router({
         if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "DB indisponível" });
         const { devedores: dev, cobrancas: cob } = await import("../drizzle/schema");
         const { eq } = await import("drizzle-orm");
+
+        // Só altera devedores de condomínios que o usuário pode acessar.
+        const { assertDevedorAcessivel } = await import("./tenant-guard");
+        await assertDevedorAcessivel(ctx.user, input.devedorId);
 
         // Mapear status do pipeline para status do devedor
         const statusDevedor: "pago" | "ativo" | "acordo" = input.novoStatus === "quitado" ? "pago" : "ativo";
