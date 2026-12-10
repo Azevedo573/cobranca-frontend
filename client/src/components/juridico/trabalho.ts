@@ -54,11 +54,11 @@ export const STATUS_LABEL: Record<EstadoTarefa, string> = {
   cancelada: "Cancelada",
 };
 export const STATUS_COR: Record<EstadoTarefa, string> = {
-  pendente: "bg-slate-100 text-slate-700 border-slate-200",
-  em_andamento: "bg-indigo-50 text-indigo-700 border-indigo-200",
-  em_revisao: "bg-amber-50 text-amber-800 border-amber-200",
-  concluida: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  cancelada: "bg-slate-100 text-slate-600 border-slate-300",
+  pendente: "bg-muted text-foreground border-border",
+  em_andamento: "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-500/30",
+  em_revisao: "bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/30",
+  concluida: "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30",
+  cancelada: "bg-muted text-muted-foreground border-border",
 };
 export const PRIORIDADE_LABEL: Record<Prioridade, string> = {
   baixa: "Baixa",

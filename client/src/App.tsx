@@ -88,6 +88,7 @@ import ProcessoDetalhes from "./pages/admin/juridico/ProcessoDetalhes";
 import PrazosJuridicos from "./pages/admin/juridico/PrazosJuridicos";
 import FluxosTarefas from "./pages/admin/juridico/FluxosTarefas";
 import AgendaJuridica from "./pages/admin/juridico/AgendaJuridica";
+import MeuDia from "./pages/juridico/MeuDia";
 import BuscaAdvogado from "./pages/admin/juridico/BuscaAdvogado";
 import CentralIntimacoes from "./pages/admin/juridico/CentralIntimacoes";
 import ConfiguracoesMNI from "./pages/admin/juridico/ConfiguracoesMNI";
@@ -157,7 +158,7 @@ function Router() {
           if (user.role === "sindico") return <Redirect to="/sindico/selecionar-condominio" />;
           if (user.role === "cobrador") return <Redirect to="/cobrador/dashboard" />;
           if (user.role === "colaborador") return <Redirect to="/colaborador/dashboard" />;
-          if (user.role === "advogado") return <Redirect to="/advogado/dashboard" />;
+          if (user.role === "advogado") return <Redirect to="/juridico/hoje" />;
           return <Redirect to="/login" />;
         }}
       </Route>
@@ -393,6 +394,9 @@ function Router() {
       </Route>
       <Route path="/admin/juridico/processos/:id">
         {() => <PermissionRoute component={ProcessoDetalhes} allowedRoles={["admin", "advogado", "colaborador"]} requiredModulo="juridico_processos" />}
+      </Route>
+      <Route path="/juridico/hoje">
+        {() => <ProtectedRoute component={MeuDia} allowedRoles={["admin", "advogado", "colaborador"]} />}
       </Route>
       <Route path="/admin/juridico/agenda">
         {() => <PermissionRoute component={AgendaJuridica} allowedRoles={["admin", "advogado", "colaborador"]} requiredModulo="juridico_demandas" />}

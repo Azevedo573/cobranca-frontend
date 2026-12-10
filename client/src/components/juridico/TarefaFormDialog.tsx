@@ -140,7 +140,7 @@ export function TarefaFormDialog({
         >
           {!demandaId && !tarefa && (
             <div className="space-y-2">
-              <label className="block space-y-1 text-xs font-medium text-slate-600">
+              <label className="block space-y-1 text-xs font-medium text-muted-foreground">
                 Buscar demanda acessível
                 <Input
                   value={busca}
@@ -172,26 +172,26 @@ export function TarefaFormDialog({
                   ))}
               </CampoSelect>
               {demandas.isLoading && (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-foreground">
                   Carregando demandas autorizadas…
                 </p>
               )}
               {demandas.isError && (
-                <p role="alert" className="text-xs text-rose-700">
+                <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">
                   {demandas.error.message}
                 </p>
               )}
               {!demandas.isLoading &&
                 !demandas.isError &&
                 lista.length === 0 && (
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-muted-foreground">
                     Nenhuma demanda acessível. Solicite um vínculo ao
                     administrador; não é necessário criar um caso fictício.
                   </p>
                 )}
               {selecionada &&
                 !(selecionada as { equipeId?: number | null }).equipeId && (
-                  <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-800">
+                  <p className="rounded-md bg-amber-50 dark:bg-amber-500/15 p-2 text-xs text-amber-800 dark:text-amber-300">
                     Demanda sem equipe explícita. A delegação a outra pessoa
                     depende de configuração e vínculo pelo administrador.
                   </p>
@@ -199,11 +199,11 @@ export function TarefaFormDialog({
             </div>
           )}
           {(demandaId || tarefa) && (
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-muted-foreground">
               Contexto: demanda #{tarefa?.demandaId ?? demandaId}
             </p>
           )}
-          <label className="block space-y-1 text-xs font-medium text-slate-600">
+          <label className="block space-y-1 text-xs font-medium text-muted-foreground">
             Título *
             <Input
               required
@@ -213,7 +213,7 @@ export function TarefaFormDialog({
               placeholder="Ex.: Preparar minuta da manifestação"
             />
           </label>
-          <label className="block space-y-1 text-xs font-medium text-slate-600">
+          <label className="block space-y-1 text-xs font-medium text-muted-foreground">
             Descrição
             <Textarea
               rows={3}
@@ -251,13 +251,13 @@ export function TarefaFormDialog({
                   )}
               </CampoSelect>
               {elegiveis.isError && (
-                <p className="text-xs text-rose-700" role="alert">
+                <p className="text-xs text-rose-700 dark:text-rose-300" role="alert">
                   {elegiveis.error.message}
                 </p>
               )}
             </>
           ) : (
-            <p className="rounded-md bg-slate-50 p-2 text-xs text-slate-600">
+            <p className="rounded-md bg-muted/50 p-2 text-xs text-muted-foreground">
               Responsável: você. Redistribuição de tarefas é uma ação gerencial.
             </p>
           )}
@@ -273,7 +273,7 @@ export function TarefaFormDialog({
                 </option>
               ))}
             </CampoSelect>
-            <label className="block space-y-1 text-xs font-medium text-slate-600">
+            <label className="block space-y-1 text-xs font-medium text-muted-foreground">
               Prazo interno
               <Input
                 type="date"
@@ -283,12 +283,12 @@ export function TarefaFormDialog({
             </label>
           </div>
           {!prazo && (
-            <p className="text-xs text-amber-800">
+            <p className="text-xs text-amber-800 dark:text-amber-300">
               Sem prazo: esta tarefa não aparecerá nos atalhos de vencimento.
             </p>
           )}
           {canManage && (
-            <label className="flex items-start gap-2 text-sm text-slate-700">
+            <label className="flex items-start gap-2 text-sm text-foreground">
               <input
                 type="checkbox"
                 checked={exigeRevisao}
@@ -301,7 +301,7 @@ export function TarefaFormDialog({
               />
               <span>
                 Exigir revisão da entrega
-                <span className="block text-xs text-slate-500">
+                <span className="block text-xs text-muted-foreground">
                   Opcional por tarefa; não é aplicada automaticamente pelo
                   perfil.
                 </span>

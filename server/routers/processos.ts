@@ -813,9 +813,11 @@ export const prazosRouter = router({
       if (!dataLimite) throw new TRPCError({ code: "BAD_REQUEST", message: "Informe a data limite ou a publicação e os dias do prazo." });
       const dados = { ...resto, dataLimite, contagemPrazo: calculada ? resto.contagemPrazo ?? "uteis" : undefined,
         dataPublicacao: calculada ? resto.dataPublicacao : undefined, diasPrazo: calculada ? resto.diasPrazo : undefined };
-      const condominioId = await (await import("../tenant-guard")).resolveCondominioEfetivo(ctx.user, dados.condominioId);
+      // Prazo de um processo herda o condomínio do processo quando a tela não informa.
+      const processo = dados.processoId ? await resolverProcessoAcessivel(ctx, dados.processoId) : null;
+      const condominioId = await (await import("../tenant-guard")).resolveCondominioEfetivo(ctx.user, dados.condominioId ?? processo?.condominioId ?? undefined);
       if (!condominioId) throw new TRPCError({ code: "BAD_REQUEST", message: "Informe o condomínio do prazo." });
-      if (dados.processoId) await resolverProcessoAcessivel(ctx, dados.processoId);
+      if (processo && !dados.condominioNome && processo.condominioNome) dados.condominioNome = processo.condominioNome;
       const pedidas = [...(tarefaPreparo ? [tarefaPreparo] : []), ...tarefasAdicionais];
       if (pedidas.length && !dados.processoId && !dados.demandaId) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Vincule o prazo a um processo ou demanda para gerar a tarefa." });

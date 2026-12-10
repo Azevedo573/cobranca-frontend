@@ -33,7 +33,7 @@ export function AssinarAgendaDialog({ open, onClose }: { open: boolean; onClose:
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-4 text-sm">
-          <p className="text-slate-600">
+          <p className="text-muted-foreground">
             Suas tarefas, prazos fatais e audiências aparecem como um calendário extra no Outlook, no
             computador e no celular. O Outlook atualiza sozinho de tempos em tempos (pode levar algumas horas).
           </p>
@@ -43,7 +43,7 @@ export function AssinarAgendaDialog({ open, onClose }: { open: boolean; onClose:
                 <Input readOnly value={url} className="font-mono text-xs" onFocus={e => e.target.select()} />
                 <Button variant="outline" onClick={copiar}><Copy className="h-4 w-4" /></Button>
               </div>
-              <p className="text-xs text-amber-700">Guarde este link só para você: quem tiver o link vê sua agenda. Ele não aparece de novo.</p>
+              <p className="text-xs text-amber-700 dark:text-amber-300">Guarde este link só para você: quem tiver o link vê sua agenda. Ele não aparece de novo.</p>
             </div>
           ) : (
             <Button onClick={() => gerar.mutate()} disabled={gerar.isPending}>
@@ -51,13 +51,13 @@ export function AssinarAgendaDialog({ open, onClose }: { open: boolean; onClose:
               {status.data?.ativo ? "Gerar novo link (o anterior para de funcionar)" : "Gerar meu link"}
             </Button>
           )}
-          <ol className="list-decimal space-y-1 pl-5 text-slate-600">
+          <ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
             <li>No Outlook na web, abra <b>Calendário</b> e clique em <b>Adicionar calendário</b>.</li>
             <li>Escolha <b>Assinar da Web</b>, cole o link e dê o nome “Agenda jurídica”.</li>
             <li>Clique em <b>Importar</b>. O calendário aparece também no app do celular.</li>
           </ol>
           {status.data?.ativo && (
-            <div className="flex items-center justify-between rounded-md border p-2 text-xs text-slate-500">
+            <div className="flex items-center justify-between rounded-md border p-2 text-xs text-muted-foreground">
               <span>
                 Link ativo
                 {status.data.ultimoAcessoEm
