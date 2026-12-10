@@ -87,6 +87,7 @@ import ProcessosJudiciais from "./pages/admin/juridico/ProcessosJudiciais";
 import ProcessoDetalhes from "./pages/admin/juridico/ProcessoDetalhes";
 import PrazosJuridicos from "./pages/admin/juridico/PrazosJuridicos";
 import FluxosTarefas from "./pages/admin/juridico/FluxosTarefas";
+import AgendaJuridica from "./pages/admin/juridico/AgendaJuridica";
 import BuscaAdvogado from "./pages/admin/juridico/BuscaAdvogado";
 import CentralIntimacoes from "./pages/admin/juridico/CentralIntimacoes";
 import ConfiguracoesMNI from "./pages/admin/juridico/ConfiguracoesMNI";
@@ -392,6 +393,9 @@ function Router() {
       </Route>
       <Route path="/admin/juridico/processos/:id">
         {() => <PermissionRoute component={ProcessoDetalhes} allowedRoles={["admin", "advogado", "colaborador"]} requiredModulo="juridico_processos" />}
+      </Route>
+      <Route path="/admin/juridico/agenda">
+        {() => <PermissionRoute component={AgendaJuridica} allowedRoles={["admin", "advogado", "colaborador"]} requiredModulo="juridico_demandas" />}
       </Route>
       <Route path="/admin/juridico/fluxos-tarefas">
         {() => <PermissionRoute component={FluxosTarefas} allowedRoles={["admin", "advogado", "colaborador"]} requiredModulo="juridico_demandas" />}

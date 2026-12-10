@@ -27,8 +27,13 @@ export function filtrosTarefa(input: TarefaFiltros, agora = new Date()): SQL[] {
   return conditions;
 }
 
+/** Progresso do checklist de cada tarefa (para os cartões). */
+const checklistColumns = {
+  checklistTotal: sql<number>`(SELECT COUNT(*) FROM tarefaChecklist c WHERE c.tarefaId = ${tarefasDemanda.id})`,
+  checklistFeitos: sql<number>`(SELECT COUNT(*) FROM tarefaChecklist c WHERE c.tarefaId = ${tarefasDemanda.id} AND c.feito = 1)`,
+};
 const centralColumns = {
-  ...getTableColumns(tarefasDemanda), demandaNumero: demandas.numero, demandaAssunto: demandas.assunto,
+  ...getTableColumns(tarefasDemanda), ...checklistColumns, demandaNumero: demandas.numero, demandaAssunto: demandas.assunto,
   demandaCondominioId: demandas.condominioId, demandaCondominioNome: condominios.name, demandaEquipeId: demandas.equipeId,
 };
 export async function consultarCentral(actor: User, input: TarefaFiltros & { limit?: number; offset?: number }, equipe: boolean) {
@@ -58,7 +63,7 @@ export async function totalCentral(actor: User, input: TarefaFiltros) {
 export async function listarDaDemanda(actor: User, demandaId: number) {
   const access = await assertDemandaAccess(actor, demandaId, "visualizar", true);
   const db = await tarefasDb();
-  return db.select(getTableColumns(tarefasDemanda)).from(tarefasDemanda)
+  return db.select({ ...getTableColumns(tarefasDemanda), ...checklistColumns }).from(tarefasDemanda)
     .innerJoin(demandas, eq(tarefasDemanda.demandaId, demandas.id))
     .where(and(eq(tarefasDemanda.demandaId, demandaId), tarefaScopeCondition(access.scope), ne(tarefasDemanda.status, "cancelada")))
     .orderBy(asc(tarefasDemanda.createdAt), asc(tarefasDemanda.id));

@@ -453,7 +453,7 @@ export default function MinhasTarefas() {
                     setBusca(e.target.value);
                     setOffset(0);
                   }}
-                  placeholder="Título ou contexto"
+                  placeholder="Título, contexto ou etiqueta"
                   className="h-9"
                 />
               </label>

@@ -27,6 +27,9 @@ export interface TarefaTrabalho {
   /** Prazo fatal do prazo jurídico ao qual esta tarefa de preparo está ligada. */
   prazoId?: number | null;
   prazoFatalEm?: string | Date | null;
+  etiquetas?: string | null;
+  checklistTotal?: number | string | null;
+  checklistFeitos?: number | string | null;
   responsavelId?: number | null;
   responsavelNome?: string | null;
   demandaNumero?: string | null;
@@ -162,7 +165,7 @@ export function filtrarTarefas(
       return false;
     if (
       filtros.busca &&
-      !`${t.titulo} ${t.demandaNumero ?? ""} ${t.demandaAssunto ?? ""}`
+      !`${t.titulo} ${t.demandaNumero ?? ""} ${t.demandaAssunto ?? ""} ${t.etiquetas ?? ""}`
         .toLocaleLowerCase("pt-BR")
         .includes(filtros.busca.toLocaleLowerCase("pt-BR"))
     )

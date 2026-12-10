@@ -1987,6 +1987,7 @@ export const tarefasDemanda = mysqlTable("tarefasDemanda", {
   prazoId: int("prazoId"),
   prazoFatalEm: timestamp("prazoFatalEm"),
   antecedenciaDias: int("antecedenciaDias"),
+  etiquetas: varchar("etiquetas", { length: 500 }), // separadas por vírgula, minúsculas
   bloqueada: int("bloqueada").default(0).notNull(),
   motivoBloqueio: text("motivoBloqueio"),
   entrega: text("entrega"),
@@ -2007,6 +2008,17 @@ export const tarefasDemanda = mysqlTable("tarefasDemanda", {
 ]);
 export type TarefaDemanda = typeof tarefasDemanda.$inferSelect;
 export type InsertTarefaDemanda = typeof tarefasDemanda.$inferInsert;
+
+// Checklist (subitens) de cada tarefa
+export const tarefaChecklist = mysqlTable("tarefaChecklist", {
+  id: int("id").autoincrement().primaryKey(),
+  tarefaId: int("tarefaId").notNull(),
+  texto: varchar("texto", { length: 500 }).notNull(),
+  feito: int("feito").default(0).notNull(),
+  ordem: int("ordem").default(0).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("tarefaChecklist_tarefa_idx").on(table.tarefaId, table.ordem)]);
+export type TarefaChecklistItem = typeof tarefaChecklist.$inferSelect;
 
 // Comentários/Observações de cada tarefa interna
 export const tarefaComentarios = mysqlTable("tarefaComentarios", {

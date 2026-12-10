@@ -2,8 +2,8 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { and, asc, eq } from "drizzle-orm";
 import { router, protectedProcedure } from "../_core/trpc";
-import { tarefaComentarios, users, type TarefaDemanda, type User } from "../../drizzle/schema";
-import { TAREFA_ACOES, TAREFA_PRAZO_FILTROS, TAREFA_PRIORIDADES, TAREFA_STATUS, type TarefaAcao } from "../../shared/juridico-tarefas";
+import { tarefaChecklist, tarefaComentarios, users, type TarefaDemanda, type User } from "../../drizzle/schema";
+import { TAREFA_ACOES, TAREFA_PRAZO_FILTROS, TAREFA_PRIORIDADES, TAREFA_STATUS, normalizarEtiquetas, type TarefaAcao } from "../../shared/juridico-tarefas";
 import { assertDemandaAccess, assertTarefaAccess } from "../juridico-access";
 import { alterarTarefa, criarTarefa, listarResponsaveis, nomeUsuario, responsavelServidor,
   revisoresNotificaveis, tarefaCapacidades, tarefasDb, type TarefaAccess } from "../juridico-tarefas";
@@ -125,6 +125,54 @@ export const tarefasDemandaRouter = router({
     }),
   delete: protectedProcedure.input(z.object({ id, texto, versao }))
     .mutation(({ ctx, input }) => executar(ctx.user, { ...input, acao: "cancelar" })),
+  // Etiquetas: quem gerencia ou o responsável podem marcar a tarefa
+  definirEtiquetas: protectedProcedure.input(z.object({ id, etiquetas: z.array(z.string().max(60)).max(20), versao }))
+    .mutation(({ ctx, input }) => alterarTarefa(ctx.user, input.id, input.versao, async (_tx, tarefa) => {
+      if (tarefa.status === "cancelada") throw new TRPCError({ code: "BAD_REQUEST", message: "Reabra a tarefa cancelada antes de editar." });
+      const etiquetas = normalizarEtiquetas(input.etiquetas);
+      return { patch: { etiquetas: etiquetas.length ? etiquetas.join(",") : null }, tipo: "etiquetas",
+        descricao: etiquetas.length ? `Etiquetas: ${etiquetas.join(", ")}.` : "Etiquetas removidas.", resultado: mutationOk };
+    })),
+  checklist: protectedProcedure.input(z.object({ tarefaId: id })).query(async ({ ctx, input }) => {
+    await assertTarefaAccess(ctx.user, input.tarefaId, "visualizar");
+    const db = await tarefasDb();
+    return db.select().from(tarefaChecklist).where(eq(tarefaChecklist.tarefaId, input.tarefaId))
+      .orderBy(asc(tarefaChecklist.ordem), asc(tarefaChecklist.id));
+  }),
+  checklistAdicionar: protectedProcedure.input(z.object({ tarefaId: id, texto: z.string().trim().min(1).max(500), versao }))
+    .mutation(({ ctx, input }) => alterarTarefa(ctx.user, input.tarefaId, input.versao, async (tx, tarefa) => {
+      if (tarefa.status === "cancelada" || tarefa.status === "concluida") throw new TRPCError({ code: "BAD_REQUEST", message: "Reabra a tarefa antes de editar o checklist." });
+      const itens = await tx.select({ id: tarefaChecklist.id }).from(tarefaChecklist).where(eq(tarefaChecklist.tarefaId, input.tarefaId));
+      if (itens.length >= 50) throw new TRPCError({ code: "BAD_REQUEST", message: "Limite de 50 itens no checklist." });
+      const [result] = await tx.insert(tarefaChecklist).values({ tarefaId: input.tarefaId, texto: input.texto, ordem: itens.length });
+      return { tipo: "checklist", descricao: `Item adicionado ao checklist: ${input.texto}`, resultado: { id: result.insertId },
+        eventoAntes: null, eventoDepois: null };
+    })),
+  checklistMarcar: protectedProcedure.input(z.object({ itemId: id, feito: z.boolean(), versao }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await tarefasDb();
+      const [item] = await db.select().from(tarefaChecklist).where(eq(tarefaChecklist.id, input.itemId)).limit(1);
+      if (!item) throw new TRPCError({ code: "NOT_FOUND", message: "Item não encontrado." });
+      return alterarTarefa(ctx.user, item.tarefaId, input.versao, async (tx, tarefa) => {
+        if (tarefa.status === "cancelada") throw new TRPCError({ code: "BAD_REQUEST", message: "Reabra a tarefa cancelada antes de editar." });
+        await tx.update(tarefaChecklist).set({ feito: input.feito ? 1 : 0 })
+          .where(and(eq(tarefaChecklist.id, item.id), eq(tarefaChecklist.tarefaId, tarefa.id)));
+        return { tipo: "checklist", descricao: `${input.feito ? "Concluído" : "Reaberto"}: ${item.texto}`, resultado: mutationOk,
+          eventoAntes: null, eventoDepois: null };
+      });
+    }),
+  checklistRemover: protectedProcedure.input(z.object({ itemId: id, versao }))
+    .mutation(async ({ ctx, input }) => {
+      const db = await tarefasDb();
+      const [item] = await db.select().from(tarefaChecklist).where(eq(tarefaChecklist.id, input.itemId)).limit(1);
+      if (!item) throw new TRPCError({ code: "NOT_FOUND", message: "Item não encontrado." });
+      return alterarTarefa(ctx.user, item.tarefaId, input.versao, async (tx, tarefa) => {
+        if (tarefa.status === "cancelada" || tarefa.status === "concluida") throw new TRPCError({ code: "BAD_REQUEST", message: "Reabra a tarefa antes de editar o checklist." });
+        await tx.delete(tarefaChecklist).where(and(eq(tarefaChecklist.id, item.id), eq(tarefaChecklist.tarefaId, tarefa.id)));
+        return { tipo: "checklist", descricao: `Item removido do checklist: ${item.texto}`, resultado: mutationOk,
+          eventoAntes: null, eventoDepois: null };
+      });
+    }),
   getComentarios: protectedProcedure.input(z.object({ tarefaId: id })).query(async ({ ctx, input }) => {
     await assertTarefaAccess(ctx.user, input.tarefaId, "visualizar");
     const db = await tarefasDb();

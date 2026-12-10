@@ -7,7 +7,9 @@ import {
   AlertTriangle,
   Ban,
   ChevronRight,
+  CheckSquare,
 } from "lucide-react";
+import { etiquetasDeTexto } from "@shared/juridico-tarefas";
 import {
   ESTADOS,
   STATUS_LABEL,
@@ -77,6 +79,21 @@ export function TarefaCard({
           <CalendarDays className="h-3.5 w-3.5 shrink-0" />
           Prazo interno: {formatarPrazo(t.prazo)}
         </p>
+        {Number(t.checklistTotal ?? 0) > 0 && (
+          <p className="flex items-center gap-1.5">
+            <CheckSquare className="h-3.5 w-3.5 shrink-0" />
+            Checklist {Number(t.checklistFeitos ?? 0)}/{Number(t.checklistTotal)}
+          </p>
+        )}
+        {etiquetasDeTexto(t.etiquetas).length > 0 && (
+          <p className="flex flex-wrap gap-1">
+            {etiquetasDeTexto(t.etiquetas).map(e => (
+              <span key={e} className="rounded-full bg-indigo-50 px-1.5 py-0.5 text-[11px] text-indigo-700 ring-1 ring-indigo-200">
+                {e}
+              </span>
+            ))}
+          </p>
+        )}
         {t.prazoFatalEm && (
           <p className="flex items-center gap-1.5 font-medium text-red-700">
             <CalendarDays className="h-3.5 w-3.5 shrink-0" />

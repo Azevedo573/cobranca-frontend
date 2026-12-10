@@ -1,3 +1,4 @@
+import { TarefaExtras } from "./TarefaExtras";
 import { useState } from "react";
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
@@ -341,6 +342,10 @@ export function TarefaPainel({
                   </p>
                 </section>
               )}
+              <TarefaExtras
+                tarefa={t}
+                podeEditar={t.status !== "cancelada" && (gerencia || t.responsavelId === user?.id)}
+              />
               {t.status === "concluida" && !t.aprovadaEm && (
                 <p className="text-xs text-slate-500">
                   Conclusão sem aprovação registrada (revisão não exigida ou
