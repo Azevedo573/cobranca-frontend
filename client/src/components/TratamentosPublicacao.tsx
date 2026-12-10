@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Calendar, ChevronDown, History, ListTodo, Loader2, Mic, PlusCircle, Timer } from "lucide-react";
+import { Calendar, ChevronDown, History, ListTodo, Loader2, Mic, PlusCircle, Sparkles, Timer } from "lucide-react";
+import { SugestaoPrazoDialog } from "@/components/juridico/SugestaoPrazoDialog";
 import { trpc } from "@/lib/trpc";
 import { contextoPublicacaoTratamento, tituloTratamentoPublicacao } from "@/lib/tratamentosPublicacao";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ export function TratamentosPublicacao({ pub, onAdicionarTarefa }: { pub: any; on
   const [tipo, setTipo] = useState<TipoTratamento | null>(null);
   const [data, setData] = useState(pub.dataDisponibilizacao ? new Date(pub.dataDisponibilizacao).toISOString().slice(0, 10) : "");
   const [hora, setHora] = useState("09:00");
+  const [sugerindo, setSugerindo] = useState(false);
   const [descricao, setDescricao] = useState("");
   const criarPrazo = trpc.prazos.create.useMutation();
   const criarAudiencia = trpc.juridicoDemandas.createAssembleia.useMutation();
@@ -87,6 +89,7 @@ export function TratamentosPublicacao({ pub, onAdicionarTarefa }: { pub: any; on
     <DropdownMenu>
       <DropdownMenuTrigger asChild><Button variant="outline" size="sm" className="gap-1.5"><PlusCircle className="h-4 w-4" />Tratamentos<ChevronDown className="h-3.5 w-3.5 opacity-60" /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
+        {pub.id && <DropdownMenuItem onClick={() => setSugerindo(true)}><Sparkles className="h-4 w-4 mr-2 text-violet-500" />Sugerir prazo e tarefas</DropdownMenuItem>}
         <DropdownMenuItem onClick={() => abrir("prazo")}><Timer className="h-4 w-4 mr-2 text-muted-foreground" />Adicionar prazo</DropdownMenuItem>
         <DropdownMenuItem onClick={() => abrir("audiencia")}><Mic className="h-4 w-4 mr-2 text-muted-foreground" />Adicionar audiência</DropdownMenuItem>
         <DropdownMenuSeparator />
@@ -96,6 +99,7 @@ export function TratamentosPublicacao({ pub, onAdicionarTarefa }: { pub: any; on
         <DropdownMenuItem onClick={() => abrir("historico")}><History className="h-4 w-4 mr-2 text-muted-foreground" />Adicionar histórico manual</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    {sugerindo && <SugestaoPrazoDialog open publicacaoId={pub.id} processo={processo} onClose={() => setSugerindo(false)} />}
     <Dialog open={!!tipo} onOpenChange={(aberto) => !aberto && setTipo(null)}>
       <DialogContent className="max-w-lg">
         <DialogHeader><DialogTitle>{tituloModal}</DialogTitle></DialogHeader>

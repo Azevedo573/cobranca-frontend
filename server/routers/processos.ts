@@ -803,9 +803,11 @@ export const prazosRouter = router({
       observacoes: z.string().optional(),
       // Gera junto uma tarefa de preparo com data interna antes do prazo fatal
       tarefaPreparo: tarefaPreparoInput.optional(),
+      // Outras tarefas ligadas ao mesmo prazo (ex.: sugeridas a partir da publicação)
+      tarefasAdicionais: z.array(tarefaPreparoInput.extend({ titulo: z.string().trim().min(1).max(255) })).max(10).optional(),
     }))
     .mutation(async ({ input, ctx }) => {
-      const { tarefaPreparo, disponibilizacao: _disp, ...resto } = input;
+      const { tarefaPreparo, tarefasAdicionais = [], disponibilizacao: _disp, ...resto } = input;
       const calculada = await dataLimiteCalculada(input);
       const dataLimite = calculada ?? resto.dataLimite;
       if (!dataLimite) throw new TRPCError({ code: "BAD_REQUEST", message: "Informe a data limite ou a publicação e os dias do prazo." });
@@ -814,20 +816,44 @@ export const prazosRouter = router({
       const condominioId = await (await import("../tenant-guard")).resolveCondominioEfetivo(ctx.user, dados.condominioId);
       if (!condominioId) throw new TRPCError({ code: "BAD_REQUEST", message: "Informe o condomínio do prazo." });
       if (dados.processoId) await resolverProcessoAcessivel(ctx, dados.processoId);
-      if (tarefaPreparo && !dados.processoId && !dados.demandaId) {
+      const pedidas = [...(tarefaPreparo ? [tarefaPreparo] : []), ...tarefasAdicionais];
+      if (pedidas.length && !dados.processoId && !dados.demandaId) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Vincule o prazo a um processo ou demanda para gerar a tarefa." });
       }
       // Ativa as tarefas do processo antes de gravar o prazo: sem permissão, nada é criado pela metade.
-      if (tarefaPreparo && dados.processoId && !dados.demandaId) await garantirDemandaDoProcesso(ctx.user, dados.processoId);
+      if (pedidas.length && dados.processoId && !dados.demandaId) await garantirDemandaDoProcesso(ctx.user, dados.processoId);
       const prazo = await createPrazo({ ...dados, condominioId, criadoPorId: ctx.user.id });
-      if (!prazo || !tarefaPreparo) return prazo;
-      try {
-        const tarefa = await criarTarefaPreparo(ctx.user, prazo, tarefaPreparo);
-        return { ...prazo, tarefaPreparo: { id: tarefa.id, erro: null as string | null } };
-      } catch (error) {
-        const erro = error instanceof TRPCError ? error.message : "Não foi possível criar a tarefa de preparo.";
-        return { ...prazo, tarefaPreparo: { id: null as number | null, erro } };
+      if (!prazo || !pedidas.length) return prazo;
+      const ids: number[] = [];
+      let erro: string | null = null;
+      for (const pedida of pedidas) {
+        try {
+          ids.push((await criarTarefaPreparo(ctx.user, prazo, pedida)).id);
+        } catch (error) {
+          erro = error instanceof TRPCError ? error.message : "Não foi possível criar a tarefa de preparo.";
+          break;
+        }
       }
+      return { ...prazo, tarefaPreparo: { id: (ids[0] ?? null) as number | null, ids, erro } };
+    }),
+
+  // Lê a publicação e sugere prazo, ato e tarefas (regras + IA quando configurada). Não grava nada.
+  sugerirDaPublicacao: protectedProcedure
+    .input(z.object({ publicacaoId: z.number().int().positive() }))
+    .mutation(async ({ input, ctx }) => {
+      if (!papelJuridico(ctx.user.role)) throw new TRPCError({ code: "FORBIDDEN", message: "Acesso exclusivo da equipe jurídica." });
+      const { getDb } = await import("../db");
+      const { pjePublicacoes } = await import("../../drizzle/schema");
+      const { eq } = await import("drizzle-orm");
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Banco de dados indisponível." });
+      const [pub] = await db.select({ texto: pjePublicacoes.texto, tipo: pjePublicacoes.tipoComunicacao,
+        dataDisponibilizacao: pjePublicacoes.dataDisponibilizacao }).from(pjePublicacoes).where(eq(pjePublicacoes.id, input.publicacaoId)).limit(1);
+      if (!pub) throw new TRPCError({ code: "NOT_FOUND", message: "Publicação não encontrada." });
+      const { sugerirPrazo } = await import("../juridico-sugestao-prazo");
+      const sugestao = await sugerirPrazo(pub.texto ?? "", pub.tipo);
+      const disponibilizacao = pub.dataDisponibilizacao ? String(pub.dataDisponibilizacao).slice(0, 10) : null;
+      return { ...sugestao, dataDisponibilizacao: disponibilizacao };
     }),
 
   // Gera a tarefa de preparo de um prazo já existente
