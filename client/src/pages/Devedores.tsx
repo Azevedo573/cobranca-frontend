@@ -1,3 +1,4 @@
+import { useAdminCondominio } from "@/hooks/useAdminCondominio";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getDevedorIdentificador } from '@/lib/devedorUtils';
 import { Button } from "@/components/ui/button";
@@ -46,14 +47,19 @@ export default function Devedores() {
 
   // ── Filtros compartilhados ─────────────────────────────────────────────────
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedCondominioId, setSelectedCondominioId] = useState<number | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZE_DEFAULT);
 
-  const rolesComSeletorCondominio = ["admin", "advogado"];
-  const condominioId = rolesComSeletorCondominio.includes(user?.role ?? "") ? selectedCondominioId : user?.condominioId;
-
-  const { data: condominios } = trpc.condominios.list.useQuery(undefined, { enabled: rolesComSeletorCondominio.includes(user?.role ?? "") });
+  // Condomínio selecionado: admin vê todos; demais perfis (colaborador, cobrador,
+  // advogado, síndico profissional) escolhem entre os condomínios da própria
+  // carteira. O servidor valida o vínculo em cada consulta.
+  const {
+    condominioId: selectedCondominioId,
+    condominios,
+    podeSelecionarCondominio,
+    setSelectedCondominioId,
+  } = useAdminCondominio();
+  const condominioId = selectedCondominioId;
 
   // ── Dados: Devedores ───────────────────────────────────────────────────────
   const { data: devedores, isLoading: loadingDevedores } = trpc.devedores.list.useQuery(
@@ -312,7 +318,7 @@ export default function Devedores() {
 
             {/* Filtros */}
             <div className="mt-4 space-y-4">
-              {rolesComSeletorCondominio.includes(user?.role ?? "") && (
+              {podeSelecionarCondominio && (
                 <Select
                   value={selectedCondominioId?.toString() || ""}
                   onValueChange={(v) => setSelectedCondominioId(Number(v))}
