@@ -134,49 +134,49 @@ const menuGroups: MenuGroup[] = [
     modulo: "juridico",
     items: [], // items vazios — navegação via subGroups
     subGroups: [
+      // Menu jurídico em 4 grupos: o dia a dia primeiro, configurações por último.
       {
-        label: "Visão Geral",
-        icon: LayoutDashboard,
-        roles: ["admin"],
+        label: "Hoje",
+        icon: Sun,
+        roles: ["admin", "colaborador", "advogado"],
         items: [
+          { label: "Meu dia", href: "/juridico/hoje", icon: Sun, roles: ["admin", "colaborador", "advogado"] },
+          { label: "Agenda", href: "/admin/juridico/agenda", icon: CalendarDays, roles: ["admin", "colaborador", "advogado"], rbacModulo: "juridico_demandas" },
+          { label: "Minhas tarefas", href: "/minhas-tarefas", icon: ListTodo, roles: ["admin", "colaborador", "advogado"], rbacModulo: "juridico_demandas" },
           { label: "Dashboard Jurídico", href: "/admin/juridico/dashboard", icon: BarChart2, roles: ["admin"] },
-          { label: "Condomínios Jurídicos", href: "/admin/juridico/condominios", icon: Building2, roles: ["admin"] },
-          { label: "Busca por Advogado", href: "/admin/juridico/busca-advogado", icon: Search, roles: ["admin"] },
         ],
       },
       {
-        label: "Demandas",
+        label: "Trabalho",
         icon: FolderOpen,
         roles: ["admin", "colaborador", "advogado"],
         rbacModulo: "juridico_demandas",
         items: [
-          { label: "Central de Demandas", href: "/admin/juridico", icon: FileText, roles: ["admin", "colaborador", "advogado"], rbacModulo: "juridico_demandas" },
-          { label: "Kanban de Demandas", href: "/admin/juridico/kanban", icon: Kanban, roles: ["admin", "colaborador", "advogado"], rbacModulo: "juridico_demandas" },
-          { label: "Central de Trabalho", href: "/minhas-tarefas", icon: ListTodo, roles: ["admin", "colaborador", "advogado", "sindico", "cobrador"], rbacModulo: "juridico_demandas" },
-          { label: "Agenda Jurídica", href: "/admin/juridico/agenda", icon: CalendarDays, roles: ["admin", "colaborador", "advogado"], rbacModulo: "juridico_demandas" },
-          { label: "Fluxos de Tarefas", href: "/admin/juridico/fluxos-tarefas", icon: Workflow, roles: ["admin", "colaborador", "advogado"], rbacModulo: "juridico_demandas" },
+          { label: "Demandas", href: "/admin/juridico", icon: FileText, roles: ["admin", "colaborador", "advogado"], rbacModulo: "juridico_demandas" },
+          { label: "Kanban de demandas", href: "/admin/juridico/kanban", icon: Kanban, roles: ["admin", "colaborador", "advogado"], rbacModulo: "juridico_demandas" },
           { label: "Assembleias", href: "/admin/juridico/assembleias", icon: Calendar, roles: ["admin", "colaborador", "advogado"], rbacModulo: "juridico_assembleias" },
+          { label: "Condomínios jurídicos", href: "/admin/juridico/condominios", icon: Building2, roles: ["admin"] },
         ],
       },
       {
-        label: "Processos & Prazos",
+        label: "Processos",
         icon: Scale,
         roles: ["admin", "colaborador", "advogado"],
-        rbacModulo: "juridico_processos",
         items: [
-          { label: "Processos Judiciais", href: "/admin/juridico/processos", icon: Scale, roles: ["admin", "advogado", "colaborador"], rbacModulo: "juridico_processos" },
-          { label: "Prazos Jurídicos", href: "/admin/juridico/prazos", icon: Timer, roles: ["admin", "advogado", "colaborador"], rbacModulo: "juridico_prazos" },
+          { label: "Processos judiciais", href: "/admin/juridico/processos", icon: Scale, roles: ["admin", "advogado", "colaborador"], rbacModulo: "juridico_processos" },
+          { label: "Prazos", href: "/admin/juridico/prazos", icon: Timer, roles: ["admin", "advogado", "colaborador"], rbacModulo: "juridico_prazos" },
+          { label: "Publicações", href: "/admin/juridico/publicacoes", icon: Newspaper, roles: ["admin", "colaborador", "advogado"], rbacModulo: "juridico_publicacoes" },
+          { label: "Intimações (MNI)", href: "/admin/juridico/intimacoes", icon: Bell, roles: ["admin", "colaborador", "advogado"], rbacModulo: "juridico_intimacoes" },
+          { label: "Monitoramento DOERJ", href: "/doerj", icon: Newspaper, roles: ["admin", "advogado"] },
+          { label: "Busca por advogado", href: "/admin/juridico/busca-advogado", icon: Search, roles: ["admin"] },
         ],
       },
       {
-        label: "Intimações & Publicações",
-        icon: Bell,
+        label: "Configurações",
+        icon: Settings2,
         roles: ["admin", "colaborador", "advogado"],
-        rbacModulo: "juridico_intimacoes",
         items: [
-          { label: "Central de Intimações", href: "/admin/juridico/intimacoes", icon: Bell, roles: ["admin", "colaborador", "advogado"], rbacModulo: "juridico_intimacoes" },
-          { label: "Publicações Jurídicas", href: "/admin/juridico/publicacoes", icon: Newspaper, roles: ["admin", "colaborador", "advogado"], rbacModulo: "juridico_publicacoes" },
-          { label: "Monitoramento DOERJ", href: "/doerj", icon: Newspaper, roles: ["admin", "advogado"] },
+          { label: "Fluxos de tarefas", href: "/admin/juridico/fluxos-tarefas", icon: Workflow, roles: ["admin", "colaborador", "advogado"], rbacModulo: "juridico_demandas" },
           { label: "Configurações MNI", href: "/admin/juridico/mni-config", icon: Settings2, roles: ["admin", "colaborador", "advogado"], rbacModulo: "juridico_config" },
         ],
       },
@@ -387,7 +387,9 @@ export default function Sidebar() {
   };
 
   const isItemActive = (href: string) =>
-    location === href || location.startsWith(href + "/") ||
+    location === href ||
+    // "/admin/juridico" é a lista de demandas: não deve acender em todas as telas jurídicas.
+    (href === "/admin/juridico" ? location.startsWith("/admin/juridico/demanda/") : location.startsWith(href + "/")) ||
     // Perfis de acesso é uma aba da tela "Usuários e Perfis"
     (href === "/admin/usuarios" && location.startsWith("/admin/perfis"));
 
@@ -460,7 +462,7 @@ export default function Sidebar() {
             .filter((group) => group.roles.includes(user.role))
             .filter((group) => !group.modulo || modulosEfetivos.includes(group.modulo))
             // Para colaborador: filtrar grupos pelo módulo RBAC
-            .filter((group) => !group.modulo || (group.modulo === "juridico" ? group.subGroups?.some((sg) => sg.rbacModulo && colaboradorPodeVer(sg.rbacModulo)) : colaboradorPodeVer(group.modulo)))
+            .filter((group) => !group.modulo || (group.modulo === "juridico" ? group.subGroups?.some((sg) => sg.items.some((item) => item.roles.includes(user.role) && (!item.rbacModulo || colaboradorPodeVer(item.rbacModulo)))) : colaboradorPodeVer(group.modulo)))
             .map((group) => {
               const GroupIcon = group.icon;
               const isOpen = openGroups[group.label] ?? false;
@@ -496,7 +498,7 @@ export default function Sidebar() {
                     className={cn(
                       "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors text-left",
                       "hover:bg-accent hover:text-accent-foreground",
-                      groupActive && !isOpen && "text-primary font-semibold",
+                      groupActive && !isOpen && "text-primary font-semibold dark:text-sky-300",
                       collapsed && "justify-center"
                     )}
                     title={collapsed ? group.label : undefined}
@@ -550,7 +552,7 @@ export default function Sidebar() {
                                 className={cn(
                                   "w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors text-left",
                                   "hover:bg-accent hover:text-accent-foreground",
-                                  sgActive && !sgOpen && "text-primary font-semibold"
+                                  sgActive && !sgOpen && "text-primary font-semibold dark:text-sky-300"
                                 )}
                               >
                                 <SgIcon className={cn("h-4 w-4 flex-shrink-0", sgActive && "text-primary")} />
@@ -574,7 +576,7 @@ export default function Sidebar() {
                                           className={cn(
                                             "flex items-center gap-2 px-2 py-1.5 rounded-lg transition-colors",
                                             "hover:bg-accent hover:text-accent-foreground",
-                                            active && "bg-primary/10 text-primary font-medium"
+                                            active && "bg-primary/10 text-primary font-medium dark:bg-primary/40 dark:text-sky-200"
                                           )}
                                         >
                                           <ItemIcon className="h-3.5 w-3.5 flex-shrink-0" />
@@ -600,7 +602,7 @@ export default function Sidebar() {
                               className={cn(
                                 "flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors",
                                 "hover:bg-accent hover:text-accent-foreground",
-                                active && "bg-primary/10 text-primary font-medium"
+                                active && "bg-primary/10 text-primary font-medium dark:bg-primary/40 dark:text-sky-200"
                               )}
                             >
                               <ItemIcon className="h-4 w-4 flex-shrink-0" />

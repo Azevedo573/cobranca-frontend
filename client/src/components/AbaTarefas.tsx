@@ -75,11 +75,11 @@ export function AbaTarefas({
     <div className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-sm font-semibold text-slate-800">
+          <p className="text-sm font-semibold text-foreground">
             {visiveis.length} tarefa(s) visível(is) · {pendentes} aberta(s) ·{" "}
             {revisao} em revisão
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-muted-foreground">
             Concluir uma atividade não encerra esta demanda nem seu prazo
             jurídico.
           </p>
@@ -117,7 +117,7 @@ export function AbaTarefas({
           )}
         </div>
       </header>
-      <label className="flex items-center gap-2 text-xs text-slate-600">
+      <label className="flex items-center gap-2 text-xs text-muted-foreground">
         <input
           type="checkbox"
           checked={historico}
@@ -130,13 +130,13 @@ export function AbaTarefas({
         Incluir canceladas (histórico preservado)
       </label>
       {consulta.isLoading ? (
-        <p role="status" className="py-6 text-center text-sm text-slate-500">
+        <p role="status" className="py-6 text-center text-sm text-muted-foreground">
           Carregando tarefas…
         </p>
       ) : consulta.isError ? (
         <div
           role="alert"
-          className="rounded-lg bg-rose-50 p-4 text-sm text-rose-800"
+          className="rounded-lg bg-rose-50 dark:bg-rose-500/15 p-4 text-sm text-rose-800 dark:text-rose-300"
         >
           {consulta.error.message}
           <Button
@@ -151,7 +151,7 @@ export function AbaTarefas({
       ) : (
         <>
           {!visiveis.length && (
-            <p className="rounded-lg border border-dashed p-6 text-center text-sm text-slate-500">
+            <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
               Nenhuma tarefa autorizada neste recorte.
             </p>
           )}
@@ -163,18 +163,18 @@ export function AbaTarefas({
         </>
       )}
       {historico && cancelQuery.isLoading && (
-        <p role="status" className="text-xs text-slate-500">
+        <p role="status" className="text-xs text-muted-foreground">
           Carregando canceladas autorizadas…
         </p>
       )}
       {historico && cancelQuery.isError && (
-        <p role="alert" className="text-sm text-rose-700">
+        <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
           {cancelQuery.error.message}
         </p>
       )}
       {historico && gerencia && !cancelQuery.isError && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted-foreground">
             {canceladasEquipe.data?.total ?? 0} cancelada(s) no contexto
             autorizado · página {Math.floor(offset / limit) + 1}. Resumo
             considera a página visível.

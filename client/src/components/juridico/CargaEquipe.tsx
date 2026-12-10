@@ -22,13 +22,13 @@ function diasParado(ultima: Date | string | null, agora = Date.now()) {
 }
 
 function Num({ v, alerta }: { v: number; alerta?: "vermelho" | "ambar" }) {
-  if (!v) return <span className="text-slate-300">0</span>;
+  if (!v) return <span className="text-muted-foreground/50">0</span>;
   const cor =
     alerta === "vermelho"
       ? "font-semibold text-rose-600"
       : alerta === "ambar"
         ? "font-semibold text-amber-600"
-        : "text-slate-800";
+        : "text-foreground";
   return <span className={cor}>{v}</span>;
 }
 
@@ -60,35 +60,35 @@ export function CargaEquipe({
   return (
     <section
       aria-label="Carga por pessoa"
-      className="rounded-xl border border-slate-200 bg-white"
+      className="rounded-xl border border-border bg-card"
     >
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <Users2 className="h-4 w-4 text-indigo-600" />
           Carga por pessoa
         </h2>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-muted-foreground">
           {total.abertas} em aberto · {total.atrasadas} atrasada(s) ·{" "}
           {total.revisao} em revisão · clique numa pessoa para ver as tarefas
           dela
         </p>
       </header>
       {carga.isError ? (
-        <p role="alert" className="p-4 text-sm text-rose-700">
+        <p role="alert" className="p-4 text-sm text-rose-700 dark:text-rose-300">
           {carga.error.message}
         </p>
       ) : carga.isLoading ? (
-        <p role="status" className="p-4 text-sm text-slate-500">
+        <p role="status" className="p-4 text-sm text-muted-foreground">
           Calculando carga da equipe…
         </p>
       ) : !linhas.length ? (
-        <p className="p-4 text-sm text-slate-500">
+        <p className="p-4 text-sm text-muted-foreground">
           Nenhuma tarefa aberta ou concluída nos últimos 30 dias neste recorte.
         </p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+            <thead className="bg-muted/50 text-[11px] uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-4 py-2 text-left font-medium">Pessoa</th>
                 <th className="px-2 py-2 text-right font-medium">A fazer</th>
@@ -129,8 +129,8 @@ export function CargaEquipe({
                         onSelecionar(ativo ? "" : chave);
                       }
                     }}
-                    className={`cursor-pointer border-t border-slate-100 hover:bg-indigo-50/50 focus:outline-none focus-visible:bg-indigo-50 ${
-                      ativo ? "bg-indigo-50" : ""
+                    className={`cursor-pointer border-t border-border hover:bg-indigo-500/10 focus:outline-none focus-visible:bg-indigo-500/10 ${
+                      ativo ? "bg-indigo-50 dark:bg-indigo-500/15" : ""
                     }`}
                   >
                     <td className="px-4 py-2">
@@ -138,8 +138,8 @@ export function CargaEquipe({
                         <span
                           className={
                             l.responsavelId == null
-                              ? "italic text-amber-700"
-                              : "font-medium text-slate-800"
+                              ? "italic text-amber-700 dark:text-amber-300"
+                              : "font-medium text-foreground"
                           }
                         >
                           {l.responsavelNome}
@@ -178,16 +178,16 @@ export function CargaEquipe({
                     <td className="px-2 py-2 text-right">
                       <Num v={l.vencem7dias} />
                     </td>
-                    <td className="px-2 py-2 text-right text-slate-600">
+                    <td className="px-2 py-2 text-right text-muted-foreground">
                       {l.concluidas7dias} / {l.concluidas30dias}
                     </td>
                     <td className="px-4 py-2 text-xs">
                       {parado == null ? (
-                        <span className="text-slate-400">—</span>
+                        <span className="text-muted-foreground">—</span>
                       ) : (
                         <span
                           className={
-                            semMovimento ? "font-medium text-amber-700" : "text-slate-500"
+                            semMovimento ? "font-medium text-amber-700 dark:text-amber-300" : "text-muted-foreground"
                           }
                           title={
                             semMovimento
@@ -206,7 +206,7 @@ export function CargaEquipe({
           </table>
         </div>
       )}
-      <p className="border-t border-slate-100 px-4 py-2 text-[11px] text-slate-500">
+      <p className="border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
         Totais calculados no servidor para toda a equipe que você gerencia
         (filtros de condomínio e prioridade aplicados). Número de tarefas não
         mede esforço nem qualidade.

@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { ArrowDown, ArrowUp, Loader2, Plus, Save, Trash2, Workflow } from "lucide-react";
 import { toast } from "sonner";
+import { CabecalhoPagina } from "@/components/juridico/ui";
 import { FLUXOS_SUGERIDOS, type EtapaFluxoForm } from "@/components/juridico/fluxosSugeridos";
 
 type FluxoForm = { id?: number; nome: string; descricao: string; ativo: boolean; etapas: EtapaFluxoForm[] };
@@ -68,18 +69,11 @@ export default function FluxosTarefas() {
 
   return (
     <div className="min-h-screen bg-background text-foreground p-6 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-indigo-500/10 rounded-xl flex items-center justify-center">
-            <Workflow className="w-5 h-5 text-indigo-500" />
-          </div>
-          <div>
-            <h1 className="text-xl font-semibold">Fluxos de tarefas</h1>
-            <p className="text-sm text-muted-foreground">
-              Sequências padrão de tarefas para aplicar de uma vez em uma demanda ou processo.
-            </p>
-          </div>
-        </div>
+      <CabecalhoPagina
+        icone={Workflow}
+        titulo="Fluxos de tarefas"
+        subtitulo="Sequências padrão de tarefas para aplicar de uma vez em uma demanda ou processo."
+        acoes={<>
         {podeEditar && (
           <div className="flex flex-wrap gap-2">
             <select
@@ -103,7 +97,8 @@ export default function FluxosTarefas() {
             </Button>
           </div>
         )}
-      </div>
+        </>}
+      />
 
       <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
         <div className="space-y-2">

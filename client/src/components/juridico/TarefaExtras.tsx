@@ -37,13 +37,13 @@ export function TarefaExtras({ tarefa, podeEditar }: { tarefa: TarefaTrabalho; p
   return (
     <div className="space-y-4">
       <section className="space-y-2">
-        <h3 className="flex items-center gap-1 text-xs font-semibold text-slate-600">
+        <h3 className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
           <Tag className="h-3.5 w-3.5" /> Etiquetas
         </h3>
         <div className="flex flex-wrap items-center gap-1.5">
-          {etiquetas.length === 0 && !podeEditar && <span className="text-xs text-slate-400">Sem etiquetas</span>}
+          {etiquetas.length === 0 && !podeEditar && <span className="text-xs text-muted-foreground">Sem etiquetas</span>}
           {etiquetas.map(e => (
-            <span key={e} className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700 ring-1 ring-indigo-200">
+            <span key={e} className="inline-flex items-center gap-1 rounded-full bg-indigo-50 dark:bg-indigo-500/15 px-2 py-0.5 text-xs text-indigo-700 dark:text-indigo-300 ring-1 ring-indigo-200 dark:ring-indigo-500/30">
               {e}
               {podeEditar && (
                 <button
@@ -80,14 +80,14 @@ export function TarefaExtras({ tarefa, podeEditar }: { tarefa: TarefaTrabalho; p
       </section>
 
       <section className="space-y-2">
-        <h3 className="flex items-center justify-between text-xs font-semibold text-slate-600">
+        <h3 className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
           <span className="flex items-center gap-1">
             <CheckSquare className="h-3.5 w-3.5" /> Checklist
           </span>
-          {itens.length > 0 && <span className="font-normal text-slate-500">{feitos}/{itens.length}</span>}
+          {itens.length > 0 && <span className="font-normal text-muted-foreground">{feitos}/{itens.length}</span>}
         </h3>
         {itens.length > 0 && (
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
             <div className="h-full bg-emerald-500 transition-all" style={{ width: `${(feitos / itens.length) * 100}%` }} />
           </div>
         )}
@@ -101,11 +101,11 @@ export function TarefaExtras({ tarefa, podeEditar }: { tarefa: TarefaTrabalho; p
                 disabled={!podeEditar || ocupado}
                 onChange={e => marcar.mutate({ itemId: item.id, feito: e.target.checked, versao: tarefa.versao })}
               />
-              <span className={item.feito === 1 ? "text-slate-400 line-through" : "text-slate-700"}>{item.texto}</span>
+              <span className={item.feito === 1 ? "text-muted-foreground line-through" : "text-foreground"}>{item.texto}</span>
               {checklistEditavel && (
                 <button
                   aria-label="Remover item"
-                  className="ml-auto opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-600"
+                  className="ml-auto opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-rose-600"
                   disabled={ocupado}
                   onClick={() => remover.mutate({ itemId: item.id, versao: tarefa.versao })}
                 >

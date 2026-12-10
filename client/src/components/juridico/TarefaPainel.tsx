@@ -81,7 +81,7 @@ function AlteracoesEvento({
           ? STATUS_LABEL[v as keyof typeof STATUS_LABEL]
           : String(v);
     return keys.length ? (
-      <dl className="mt-2 space-y-1 text-xs text-slate-500">
+      <dl className="mt-2 space-y-1 text-xs text-muted-foreground">
         {keys.map(k => (
           <div key={k}>
             <dt className="inline font-medium">{labels[k]}: </dt>
@@ -201,9 +201,9 @@ export function TarefaPainel({
           onClose();
       }}
     >
-      <SheetContent className="w-full gap-0 sm:max-w-xl overflow-hidden bg-white">
-        <SheetHeader className="border-b border-slate-200 pr-10">
-          <SheetTitle className="text-slate-900">
+      <SheetContent className="w-full gap-0 sm:max-w-xl overflow-hidden bg-card">
+        <SheetHeader className="border-b border-border pr-10">
+          <SheetTitle className="text-foreground">
             {t?.titulo ?? "Tarefa jurídica"}
           </SheetTitle>
           <SheetDescription>
@@ -212,14 +212,14 @@ export function TarefaPainel({
         </SheetHeader>
         <div className="flex-1 overflow-y-auto p-4 space-y-5">
           {detalhe.isLoading && (
-            <p role="status" className="text-sm text-slate-500">
+            <p role="status" className="text-sm text-muted-foreground">
               Carregando tarefa…
             </p>
           )}
           {detalhe.isError && (
             <div
               role="alert"
-              className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"
+              className="rounded-lg border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/15 p-4 text-sm text-rose-800 dark:text-rose-300"
             >
               <p>{detalhe.error.message}</p>
               <p className="mt-1 text-xs">
@@ -248,45 +248,45 @@ export function TarefaPainel({
                 {!!t.exigeRevisao && (
                   <Badge
                     variant="outline"
-                    className="text-amber-800 border-amber-200"
+                    className="text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/30"
                   >
                     Entrega com revisão
                   </Badge>
                 )}
-                <span className="ml-auto text-xs text-slate-500">
+                <span className="ml-auto text-xs text-muted-foreground">
                   Versão {t.versao ?? "legada"}
                 </span>
               </div>
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2 text-sm">
-                <p className="font-medium text-slate-800">
+              <div className="rounded-lg border border-border bg-muted/50 p-3 space-y-2 text-sm">
+                <p className="font-medium text-foreground">
                   {contexto?.numero ?? `Demanda #${t.demandaId}`} ·{" "}
                   {contexto?.assunto ?? "Contexto autorizado"}
                 </p>
                 {contexto?.condominioNome && (
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-muted-foreground">
                     {contexto.condominioNome}
                   </p>
                 )}
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-foreground">
                   Receber esta tarefa não concede acesso a documentos,
                   financeiro ou edição da demanda.
                 </p>
                 {contexto?.acessoCompleto === true && (
                   <Link
                     href={`/admin/juridico/demanda/${t.demandaId}`}
-                    className="inline-flex items-center gap-1 text-xs text-indigo-700 hover:underline"
+                    className="inline-flex items-center gap-1 text-xs text-indigo-700 dark:text-indigo-300 hover:underline"
                   >
                     Ver demanda <ExternalLink className="h-3 w-3" />
                   </Link>
                 )}
                 {contexto?.acessoCompleto !== true && (
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-muted-foreground">
                     Contexto mínimo disponível neste painel. Acesso completo
                     depende do vínculo ao caso.
                   </p>
                 )}
                 {contexto && contexto.equipeId == null && (
-                  <p className="text-xs text-amber-800">
+                  <p className="text-xs text-amber-800 dark:text-amber-300">
                     Demanda sem equipe explícita. Solicite configuração
                     administrativa para delegar a outro membro.
                   </p>
@@ -294,35 +294,35 @@ export function TarefaPainel({
               </div>
               <dl className="grid grid-cols-2 gap-3 text-sm">
                 <div>
-                  <dt className="text-xs text-slate-500">
+                  <dt className="text-xs text-muted-foreground">
                     Responsável pela tarefa
                   </dt>
-                  <dd className="mt-1 text-slate-800">
+                  <dd className="mt-1 text-foreground">
                     {t.responsavelNome || "Sem responsável"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-slate-500">Prazo interno</dt>
-                  <dd className="mt-1 text-slate-800">
+                  <dt className="text-xs text-muted-foreground">Prazo interno</dt>
+                  <dd className="mt-1 text-foreground">
                     {formatarPrazo(t.prazo)}
                   </dd>
                 </div>
                 {t.prazoFatalEm && (
                   <div>
-                    <dt className="text-xs text-slate-500">Prazo fatal vinculado</dt>
-                    <dd className="mt-1 font-medium text-red-700">
+                    <dt className="text-xs text-muted-foreground">Prazo fatal vinculado</dt>
+                    <dd className="mt-1 font-medium text-red-700 dark:text-red-300">
                       {formatarPrazo(t.prazoFatalEm)}
                     </dd>
                   </div>
                 )}
               </dl>
               {t.descricao && (
-                <p className="whitespace-pre-wrap break-words text-sm text-slate-700">
+                <p className="whitespace-pre-wrap break-words text-sm text-foreground">
                   {t.descricao}
                 </p>
               )}
               {!!t.bloqueada && (
-                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                <div className="rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 p-3 text-sm text-amber-900 dark:text-amber-300">
                   <p className="font-medium flex items-center gap-1">
                     <AlertTriangle className="h-4 w-4" />
                     Impedimento informado
@@ -333,11 +333,11 @@ export function TarefaPainel({
                 </div>
               )}
               {t.entrega && (
-                <section className="rounded-lg border border-indigo-100 bg-indigo-50 p-3">
-                  <h3 className="text-xs font-semibold text-indigo-800">
+                <section className="rounded-lg border border-indigo-100 dark:border-indigo-500/30 bg-indigo-50 dark:bg-indigo-500/15 p-3">
+                  <h3 className="text-xs font-semibold text-indigo-800 dark:text-indigo-300">
                     Registro da entrega
                   </h3>
-                  <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">
+                  <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">
                     {t.entrega}
                   </p>
                 </section>
@@ -347,7 +347,7 @@ export function TarefaPainel({
                 podeEditar={t.status !== "cancelada" && (gerencia || t.responsavelId === user?.id)}
               />
               {t.status === "concluida" && !t.aprovadaEm && (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-foreground">
                   Conclusão sem aprovação registrada (revisão não exigida ou
                   registro legado). Nenhuma aprovação retroativa foi presumida.
                 </p>
@@ -368,7 +368,7 @@ export function TarefaPainel({
                         : "outline"
                     }
                     disabled={comando.isPending || detalhe.isFetching}
-                    className={nome === "cancelar" ? "text-rose-700" : ""}
+                    className={nome === "cancelar" ? "text-rose-700 dark:text-rose-300" : ""}
                     onClick={() => {
                       setAcao({ nome, versao: t.versao });
                       setTexto("");
@@ -397,12 +397,12 @@ export function TarefaPainel({
                 </TabsList>
                 <TabsContent value="comentarios" className="space-y-3">
                   {comentarios.isLoading && (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-muted-foreground">
                       Carregando comentários…
                     </p>
                   )}
                   {comentarios.isError && (
-                    <p role="alert" className="text-sm text-rose-700">
+                    <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
                       {comentarios.error.message}
                     </p>
                   )}
@@ -412,14 +412,14 @@ export function TarefaPainel({
                       .map(c => (
                         <article
                           key={c.id}
-                          className="rounded-lg border border-slate-200 p-3"
+                          className="rounded-lg border border-border p-3"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <p className="text-xs font-semibold text-slate-700">
+                              <p className="text-xs font-semibold text-foreground">
                                 {c.autorNome || "Autor não informado"}
                               </p>
-                              <p className="text-[11px] text-slate-500">
+                              <p className="text-[11px] text-muted-foreground">
                                 {formatarDataHora(c.createdAt)}
                               </p>
                             </div>
@@ -428,7 +428,7 @@ export function TarefaPainel({
                               <Button
                                 size="icon"
                                 variant="ghost"
-                                className="h-7 w-7 text-slate-500"
+                                className="h-7 w-7 text-muted-foreground"
                                 aria-label="Ocultar comentário"
                                 onClick={() => setExcluirComentario(c.id)}
                               >
@@ -436,7 +436,7 @@ export function TarefaPainel({
                               </Button>
                             )}
                           </div>
-                          <p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-700">
+                          <p className="mt-2 whitespace-pre-wrap break-words text-sm text-foreground">
                             {c.texto}
                           </p>
                         </article>
@@ -444,7 +444,7 @@ export function TarefaPainel({
                   {!comentarios.isError &&
                     !comentarios.isLoading &&
                     !comentarios.data?.length && (
-                      <p className="py-3 text-xs text-slate-500">
+                      <p className="py-3 text-xs text-muted-foreground">
                         Nenhum comentário registrado.
                       </p>
                     )}
@@ -460,7 +460,7 @@ export function TarefaPainel({
                     }}
                     className="space-y-2"
                   >
-                    <label className="block space-y-1 text-xs font-medium text-slate-600">
+                    <label className="block space-y-1 text-xs font-medium text-muted-foreground">
                       Registrar andamento ou comentário
                       <Textarea
                         maxLength={2000}
@@ -489,12 +489,12 @@ export function TarefaPainel({
                 </TabsContent>
                 <TabsContent value="historico" className="space-y-3">
                   {historico.isLoading && (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-muted-foreground">
                       Carregando histórico…
                     </p>
                   )}
                   {historico.isError && (
-                    <p role="alert" className="text-sm text-rose-700">
+                    <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">
                       {historico.error.message}
                     </p>
                   )}
@@ -502,13 +502,13 @@ export function TarefaPainel({
                     (historico.data?.eventos ?? []).map(e => (
                       <article
                         key={e.id}
-                        className="rounded-lg border border-slate-200 p-3"
+                        className="rounded-lg border border-border p-3"
                       >
-                        <p className="text-xs font-semibold text-slate-700">
+                        <p className="text-xs font-semibold text-foreground">
                           {e.usuarioNome || "Autor não informado"} ·{" "}
                           {formatarDataHora(e.createdAt)}
                         </p>
-                        <p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-700">
+                        <p className="mt-2 whitespace-pre-wrap break-words text-sm text-foreground">
                           {e.descricao}
                         </p>
                         <AlteracoesEvento
@@ -520,13 +520,13 @@ export function TarefaPainel({
                   {!historico.isError &&
                     !historico.isLoading &&
                     !historico.data?.eventos.length && (
-                      <p className="py-3 text-xs text-slate-500">
+                      <p className="py-3 text-xs text-muted-foreground">
                         Nenhum evento registrado nesta tarefa legada.
                       </p>
                     )}
                   {!historico.isError && !!historico.data?.total && (
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-muted-foreground">
                         {historico.data.total} evento(s) · página{" "}
                         {Math.floor(historicoOffset / historicoLimit) + 1}
                       </p>
@@ -562,7 +562,7 @@ export function TarefaPainel({
                   )}
                 </TabsContent>
               </Tabs>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-muted-foreground">
                 Atualização automática a cada 30 segundos enquanto esta tela
                 estiver em primeiro plano.
               </p>
@@ -590,7 +590,7 @@ export function TarefaPainel({
                     : "Esta ação será registrada no histórico da mesma tarefa."}
               </DialogDescription>
             </DialogHeader>
-            <label className="block space-y-1 text-sm text-slate-600">
+            <label className="block space-y-1 text-sm text-muted-foreground">
               {precisaTexto ? "Descrição / motivo *" : "Observação (opcional)"}
               <Textarea
                 value={texto}
