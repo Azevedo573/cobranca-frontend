@@ -40,10 +40,11 @@ vi.mock("drizzle-orm", () => ({
 // ─── Testes ───────────────────────────────────────────────────────────────────
 
 describe("MODULOS e ACOES", () => {
-  it("deve exportar os 24 módulos, incluindo a gestão explícita da equipe jurídica", async () => {
+  it("deve exportar os 25 módulos, incluindo a gestão explícita da equipe jurídica e a Central de Chamados", async () => {
     const { MODULOS } = await import("./db-profiles");
-    expect(MODULOS).toHaveLength(24);
+    expect(MODULOS).toHaveLength(25);
     expect(MODULOS).toContainEqual({ id: "juridico_equipe", label: "Gestão da Equipe Jurídica", grupo: "Jurídico" });
+    expect(MODULOS).toContainEqual({ id: "chamados", label: "Central de Chamados", grupo: "Comunicação" });
   });
 
   it("deve exportar 6 ações", async () => {

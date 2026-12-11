@@ -36,6 +36,7 @@ export type Modulo =
   | "juridico_config"
   | "modelos_documento"
   | "whatsapp"
+  | "chamados"
   | "configuracoes"
   | "usuarios"
   | "perfis"
