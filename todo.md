@@ -3241,3 +3241,12 @@ Referências: docs/specs/SPEC-documentos-dados-condominio-2026-11-17.md e tasks/
 - [x] Teste de integração opcional com banco real: `REGUA_TEST_DATABASE_URL=... vitest run server/regua-integracao.test.ts`
 - [ ] Valor exibido é o original da cobrança (sem correção/juros) — avaliar usar o valor atualizado
 - [ ] Várias réguas sobre a mesma cobrança ainda podem enviar mensagens separadas (prioridade entre réguas não é aplicada)
+
+## E-mails enviados: gestão e comprovante de envio
+- [x] Tela `/admin/emails-enviados`: resumo por status, filtros (período, status, origem, condomínio, busca), detalhe com o conteúdo exato, exportação CSV
+- [x] Comprovante em PDF por e-mail: data/hora, remetente, destinatários, assunto, devedor, origem (régua/etapa/operador), Message-ID, X-Luminus-Envio-Id, hash SHA-256 e conteúdo
+- [x] Integridade: hash recalculado no detalhe/comprovante acusa alteração do registro
+- [x] Envio via rascunho+envio no Graph (Message-ID) com fallback para sendMail quando falta Mail.ReadWrite; cabeçalho X-Luminus-Envio-Id sempre
+- [x] Reenvio de e-mails manuais com erro (os da régua são re-tentados pela régua)
+- [x] Migração 0110 (aditiva) + `scripts/aplicar-migracao-0110-emails.mjs` (idempotente) + `scripts/deploy-emails-comprovantes-vps.sh`
+- [x] `email.listarPorDevedor` passa a checar acesso ao devedor

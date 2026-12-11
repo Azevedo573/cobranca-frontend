@@ -31,6 +31,7 @@ import RelatorioAcordosDetalhado from "./pages/RelatorioAcordosDetalhado";
 import ImportarDevedores from "./pages/admin/ImportarDevedores";
 import ImportarCondominios from "./pages/admin/ImportarCondominios";
 import ReguaCobranca from "./pages/admin/ReguaCobranca";
+import EmailsEnviados from "./pages/admin/EmailsEnviados";
 import HistoricoDisparos from "./pages/admin/HistoricoDisparos";
 import CNAB240 from "./pages/admin/CNAB240";
 import HistoricoImportacoes from "./pages/admin/HistoricoImportacoes";
@@ -252,6 +253,10 @@ function Router() {
         {() => <PermissionRoute component={RelatorioAcordosDetalhado} allowedRoles={["admin", "colaborador"]} requiredModulo="relatorios" />}
       </Route>
 
+      {/* E-mails enviados: gestão e comprovantes */}
+      <Route path="/admin/emails-enviados">
+        {() => <ProtectedRoute component={EmailsEnviados} allowedRoles={["admin"]} />}
+      </Route>
       {/* Régua de Cobrança */}
       <Route path="/admin/regua-cobranca">
         {() => <PermissionRoute component={ReguaCobranca} allowedRoles={["admin", "colaborador"]} requiredModulo="automacao" />}
