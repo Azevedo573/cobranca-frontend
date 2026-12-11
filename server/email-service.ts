@@ -274,6 +274,62 @@ export async function enviarEmailMicrosoft365(params: EnviarEmailParams): Promis
   }
 }
 
+// ─── E-mail de sistema (avisos de chamados, convites) ────────────────────────
+
+/**
+ * Envia um aviso do sistema pelo Microsoft 365 sem registrar em emailsEnviados
+ * (aquele histórico é dos e-mails de cobrança, ligados a devedor). Quem chama
+ * guarda o próprio registro do envio (ex.: nota interna no chamado).
+ */
+export async function enviarEmailSistema(params: {
+  para: string[];
+  assunto: string;
+  corpoHtml: string;
+  responderPara?: string;
+}): Promise<{ sucesso: boolean; erro?: string }> {
+  const para = Array.from(new Set(params.para.map(e => e.trim().toLowerCase()).filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))));
+  if (!para.length) return { sucesso: false, erro: "Sem destinatário válido" };
+  try {
+    const config = await getEmailConfig();
+    if (!config) return { sucesso: false, erro: "Configuração de e-mail não encontrada" };
+    const accessToken = await getAccessToken(config.tenantId, config.clientId, config.clientSecret);
+    const payload = {
+      message: {
+        subject: params.assunto,
+        body: { contentType: "HTML", content: params.corpoHtml },
+        toRecipients: para.map(address => ({ emailAddress: { address } })),
+        from: { emailAddress: { address: config.emailRemetente, name: config.nomeRemetente } },
+        ...(params.responderPara ? { replyTo: [{ emailAddress: { address: params.responderPara } }] } : {}),
+      },
+      saveToSentItems: true,
+    };
+    const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(config.emailRemetente)}/sendMail`;
+    const enviar = () => fetch(url, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    let resp = await enviar();
+    if (resp.status === 429 || resp.status === 503) {
+      const espera = Math.min(Math.max(Number(resp.headers.get("retry-after")) || 30, 1), 120);
+      await new Promise(r => setTimeout(r, espera * 1000));
+      resp = await enviar();
+    }
+    if (!resp.ok) return { sucesso: false, erro: `Graph API retornou ${resp.status}: ${(await resp.text()).slice(0, 300)}` };
+    return { sucesso: true };
+  } catch (err: any) {
+    return { sucesso: false, erro: err?.message ?? "Erro desconhecido" };
+  }
+}
+
+/** Caixa que recebe os avisos de novos chamados (CHAMADOS_EMAIL_TRIAGEM ou o remetente configurado). */
+export async function emailTriagemChamados(): Promise<string | null> {
+  const env = process.env.CHAMADOS_EMAIL_TRIAGEM?.trim();
+  if (env) return env;
+  const config = await getEmailConfig();
+  return config?.emailRemetente ?? null;
+}
+
 // ─── Testar conexão ───────────────────────────────────────────────────────────
 
 export async function testarConexaoEmail(): Promise<{ sucesso: boolean; erro?: string }> {

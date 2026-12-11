@@ -11,6 +11,7 @@ import { TRPCError } from "@trpc/server";
 import { getDb } from "./db";
 import { logAudit, auditLoginSuccess, auditLoginFailed, auditLogout } from "./audit";
 import { atendimentoRouter } from "./routers/atendimento";
+import { chamadosRouter } from "./routers/chamados";
 import { fluxosRouter } from "./routers/fluxos";
 import { btgRouter } from "./routers/btg";
 import { btgV2Router } from "./routers/btg-v2";
@@ -125,6 +126,7 @@ export const appRouter = router({
 
   system: systemRouter,
   atendimento: atendimentoRouter,
+  chamados: chamadosRouter,
   fluxos: fluxosRouter,
   btg: btgRouter,
   btgV2: btgV2Router,

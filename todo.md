@@ -3250,3 +3250,17 @@ Referências: docs/specs/SPEC-documentos-dados-condominio-2026-11-17.md e tasks/
 - [x] Reenvio de e-mails manuais com erro (os da régua são re-tentados pela régua)
 - [x] Migração 0110 (aditiva) + `scripts/aplicar-migracao-0110-emails.mjs` (idempotente) + `scripts/deploy-emails-comprovantes-vps.sh`
 - [x] `email.listarPorDevedor` passa a checar acesso ao devedor
+
+## Central de Chamados (fase 1: portal do síndico + fila do escritório)
+- [x] Tabelas novas `chamados`, `chamadoMensagens`, `chamadoAnexos` (migração 0111, só criação) + `scripts/aplicar-migracao-0111-chamados.mjs` (idempotente) + `scripts/deploy-central-chamados-vps.sh`
+- [x] Síndico/login do condomínio: `/chamados` (lista, abrir chamado por área/assunto, anexos até 5 × 5 MB, conversa, cancelar); responder chamado resolvido o reabre
+- [x] Escritório: fila com indicadores (em aberto, sem responsável, atrasados, aguardando cada lado, 1ª resposta média e % no prazo), filtros, responsável, status, prioridade, reclassificação e notas internas (nunca visíveis ao condomínio)
+- [x] Prazo de 1ª resposta: 1 dia útil (sem fins de semana e feriados nacionais/RJ) ou 4 h corridas para urgente — `CHAMADOS_SLA_NORMAL_DIAS_UTEIS` / `CHAMADOS_SLA_URGENTE_HORAS`
+- [x] Avisos por e-mail (Microsoft 365): novo chamado → `CHAMADOS_EMAIL_TRIAGEM` (padrão: remetente configurado); respostas/status → síndicos do condomínio; atribuição → responsável. Cada aviso fica registrado como nota interna
+- [x] Escritório registra chamado que chegou por WhatsApp/telefone/e-mail (canal guardado; condomínio recebe o protocolo)
+- [x] Acessos dos síndicos (admin): convidar síndico (cria usuário + link de 72 h para criar a senha) e reenviar convite
+- [x] Permissão nova "Central de Chamados" (módulo `chamados`) para perfis de colaborador/advogado; admin, cobrador e síndico entram direto
+- [x] `/juridico/solicitacoes` redireciona para `/chamados` (o módulo antigo não tinha registros)
+- [ ] Fase 2: converter chamado jurídico em demanda e vincular a devedor/cobrança
+- [ ] Fase 3: WhatsApp — vincular grupo ↔ condomínio, avisos no grupo e abertura por `#chamado` (hoje a VPS não recebe mensagens de grupos)
+- [ ] Fase 4: indicadores por condomínio e por área

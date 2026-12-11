@@ -55,6 +55,7 @@ import {
   ListTodo,
   Workflow,
   CalendarDays,
+  LifeBuoy,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { useSidebarContext } from "./Layout";
@@ -92,6 +93,17 @@ interface MenuGroup {
 const menuGroups: MenuGroup[] = [
   // ── Visão Geral (item único por role, sem grupo colapsável) ──
   // tratado separadamente abaixo
+
+  // ── Chamados (síndicos/condomínios ↔ escritório) ──
+  {
+    label: "Chamados",
+    icon: LifeBuoy,
+    roles: ["admin", "sindico", "cobrador", "colaborador", "advogado"],
+    items: [
+      { label: "Central de Chamados", href: "/chamados", icon: LifeBuoy, roles: ["admin", "cobrador", "colaborador", "advogado"], rbacModulo: "chamados" },
+      { label: "Meus chamados", href: "/chamados", icon: LifeBuoy, roles: ["sindico"] },
+    ],
+  },
 
   // ── Configurações ──
   {

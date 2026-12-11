@@ -2180,3 +2180,68 @@ export const pjePublicacoes = mysqlTable("pje_publicacoes", {
 });
 export type PjePublicacao = typeof pjePublicacoes.$inferSelect;
 export type InsertPjePublicacao = typeof pjePublicacoes.$inferInsert;
+
+// ─── Central de Chamados (síndico/condomínio ↔ escritório) ──────────────────
+
+export const chamados = mysqlTable("chamados", {
+  id: int("id").autoincrement().primaryKey(),
+  protocolo: varchar("protocolo", { length: 20 }),
+  condominioId: int("condominioId").notNull(),
+  area: mysqlEnum("area", ["cobranca", "juridico", "administrativo"]).notNull(),
+  assunto: varchar("assunto", { length: 40 }).notNull(),
+  titulo: varchar("titulo", { length: 200 }).notNull(),
+  descricao: text("descricao").notNull(),
+  unidade: varchar("unidade", { length: 60 }),
+  prioridade: mysqlEnum("prioridade", ["normal", "urgente"]).default("normal").notNull(),
+  status: mysqlEnum("status", ["aberto", "em_andamento", "aguardando_condominio", "resolvido", "cancelado"]).default("aberto").notNull(),
+  canal: mysqlEnum("canal", ["portal", "whatsapp", "email", "telefone", "presencial"]).default("portal").notNull(),
+  responsavelId: int("responsavelId"),
+  abertoPorId: int("abertoPorId").notNull(),
+  prazoResposta: timestamp("prazoResposta"),
+  primeiraRespostaEm: timestamp("primeiraRespostaEm"),
+  ultimaInteracaoEm: timestamp("ultimaInteracaoEm").defaultNow().notNull(),
+  ultimaInteracaoLado: mysqlEnum("ultimaInteracaoLado", ["condominio", "escritorio"]).default("condominio").notNull(),
+  resolvidoEm: timestamp("resolvidoEm"),
+  encerradoPorId: int("encerradoPorId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [
+  uniqueIndex("chamados_protocolo_unique").on(table.protocolo),
+  index("chamados_condominio_status_idx").on(table.condominioId, table.status),
+  index("chamados_status_idx").on(table.status),
+  index("chamados_responsavel_idx").on(table.responsavelId),
+]);
+export type Chamado = typeof chamados.$inferSelect;
+export type InsertChamado = typeof chamados.$inferInsert;
+
+export const chamadoMensagens = mysqlTable("chamadoMensagens", {
+  id: int("id").autoincrement().primaryKey(),
+  chamadoId: int("chamadoId").notNull(),
+  autorId: int("autorId"),
+  lado: mysqlEnum("lado", ["condominio", "escritorio", "sistema"]).notNull(),
+  // 1 = nota interna do escritório (nunca exibida ao condomínio)
+  interna: int("interna").default(0).notNull(),
+  conteudo: text("conteudo").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [
+  index("chamadoMensagens_chamado_idx").on(table.chamadoId),
+]);
+export type ChamadoMensagem = typeof chamadoMensagens.$inferSelect;
+
+/** Anexos guardados no próprio banco (entram no backup diário junto com o chamado). */
+export const chamadoAnexos = mysqlTable("chamadoAnexos", {
+  id: int("id").autoincrement().primaryKey(),
+  chamadoId: int("chamadoId").notNull(),
+  mensagemId: int("mensagemId"),
+  nome: varchar("nome", { length: 255 }).notNull(),
+  mimeType: varchar("mimeType", { length: 120 }).notNull(),
+  tamanho: int("tamanho").notNull(),
+  sha256: varchar("sha256", { length: 64 }).notNull(),
+  conteudoBase64: mediumtext("conteudoBase64").notNull(),
+  interno: int("interno").default(0).notNull(),
+  enviadoPorId: int("enviadoPorId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [
+  index("chamadoAnexos_chamado_idx").on(table.chamadoId),
+]);
+export type ChamadoAnexo = typeof chamadoAnexos.$inferSelect;

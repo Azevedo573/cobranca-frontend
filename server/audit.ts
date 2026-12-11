@@ -63,7 +63,8 @@ export type AuditEntity =
   | "regua"
   | "importacao"
   | "session"
-  | "password";
+  | "password"
+  | "chamado";
 
 export type AuditSeverity = "info" | "warning" | "critical";
 

@@ -32,6 +32,8 @@ import ImportarDevedores from "./pages/admin/ImportarDevedores";
 import ImportarCondominios from "./pages/admin/ImportarCondominios";
 import ReguaCobranca from "./pages/admin/ReguaCobranca";
 import EmailsEnviados from "./pages/admin/EmailsEnviados";
+import Chamados from "./pages/chamados/Chamados";
+import ChamadoDetalhe from "./pages/chamados/ChamadoDetalhe";
 import HistoricoDisparos from "./pages/admin/HistoricoDisparos";
 import CNAB240 from "./pages/admin/CNAB240";
 import HistoricoImportacoes from "./pages/admin/HistoricoImportacoes";
@@ -57,9 +59,7 @@ import Agendamentos from "./pages/admin/Agendamentos";
 import ModelosDocumento from "./pages/ModelosDocumento";
 import ModeloEditor from "./pages/ModeloEditor";
 import PreencherModeloJuridico from "./pages/PreencherModeloJuridico";
-import Solicitacoes from "./pages/juridico/Solicitacoes";
 import TicketDetalhes from "./pages/juridico/TicketDetalhes";
-import TicketForm from "./pages/admin/TicketForm";
 import KanbanJuridico from "./pages/juridico/KanbanJuridico";
 import ProfileEditor from "./pages/admin/ProfileEditor";
 import UsuariosPerfis from "./pages/admin/UsuariosPerfis";
@@ -253,6 +253,13 @@ function Router() {
         {() => <PermissionRoute component={RelatorioAcordosDetalhado} allowedRoles={["admin", "colaborador"]} requiredModulo="relatorios" />}
       </Route>
 
+      {/* Central de Chamados: síndicos/condomínios ↔ escritório */}
+      <Route path="/chamados">
+        {() => <PermissionRoute component={Chamados} allowedRoles={["admin", "sindico", "cobrador", "colaborador", "advogado"]} requiredModulo="chamados" />}
+      </Route>
+      <Route path="/chamados/:id">
+        {() => <PermissionRoute component={ChamadoDetalhe} allowedRoles={["admin", "sindico", "cobrador", "colaborador", "advogado"]} requiredModulo="chamados" />}
+      </Route>
       {/* E-mails enviados: gestão e comprovantes */}
       <Route path="/admin/emails-enviados">
         {() => <ProtectedRoute component={EmailsEnviados} allowedRoles={["admin"]} />}
@@ -443,12 +450,9 @@ function Router() {
       </Route>
 
       {/* Rotas do Módulo Jurídico (legado) */}
-      <Route path="/juridico/solicitacoes">
-        {() => <ProtectedRoute component={Solicitacoes} />}
-      </Route>
-      <Route path="/juridico/solicitacoes/novo">
-        {() => <ProtectedRoute component={TicketForm} allowedRoles={["admin"]} />}
-      </Route>
+      {/* Solicitações antigas: substituídas pela Central de Chamados */}
+      <Route path="/juridico/solicitacoes">{() => <Redirect to="/chamados" />}</Route>
+      <Route path="/juridico/solicitacoes/novo">{() => <Redirect to="/chamados" />}</Route>
       <Route path="/juridico/solicitacoes/:id">
         {() => <ProtectedRoute component={TicketDetalhes} />}
       </Route>

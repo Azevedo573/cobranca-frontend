@@ -9,7 +9,8 @@ import { Link } from "wouter";
 import {
   DollarSign, TrendingUp, TrendingDown, Users, FileText, AlertTriangle,
   Handshake, ShieldAlert, BarChart3, Bell, ArrowUpRight, ArrowDownRight,
-  Phone, Scale, Activity, ChevronRight, RefreshCw, Minus
+  Phone, Scale, Activity, ChevronRight, RefreshCw, Minus,
+  LifeBuoy,
 } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, RadialBarChart, RadialBar, PolarAngleAxis } from "recharts";
 
@@ -185,6 +186,12 @@ export default function SindicoDashboard() {
             <p className="text-sm text-muted-foreground">Visão em tempo real da inadimplência do seu condomínio</p>
           </div>
           <div className="flex gap-2">
+            <Link href="/chamados">
+              <Button size="sm" className="gap-1.5">
+                <LifeBuoy className="h-3.5 w-3.5" />
+                Falar com o escritório
+              </Button>
+            </Link>
             <Link href="/sindico/pipeline">
               <Button variant="outline" size="sm" className="gap-1.5">
                 <Activity className="h-3.5 w-3.5" />
