@@ -15,7 +15,7 @@ describe("integridade do comprovante", () => {
   it("destinatários do registro e texto do HTML", () => {
     expect(destinatariosDoRegistro({ destinatario: "a@x.com", destinatariosExtras: "lixo" })).toEqual(["a@x.com"]);
     expect(htmlParaTexto("<div>Olá&nbsp;<b>Ana</b><br>Total: R$ 1,00<table><tr><td>01/2026</td><td>R$ 1,00</td></tr></table></div>"))
-      .toBe("Olá Ana\nTotal: R$ 1,00\n01/2026   R$ 1,00");
+      .toBe("Olá Ana\nTotal: R$ 1,00\n01/2026    R$ 1,00");
   });
 });
 
@@ -65,5 +65,14 @@ describe("envio pelo Microsoft 365 com registro de comprovante", () => {
     const r = await enviarEmailMicrosoft365(params);
     expect(r.sucesso).toBe(false);
     expect(atualizacoes.at(-1)).toMatchObject({ status: "erro" });
+  });
+});
+
+describe("título da etapa", () => {
+  it("remove variáveis do modelo", async () => {
+    const { tituloEtapaLimpo } = await import("./emails-gestao");
+    expect(tituloEtapaLimpo("Aviso de débito em aberto - {{condominio}}")).toBe("Aviso de débito em aberto");
+    expect(tituloEtapaLimpo("{{nome}}")).toBe("{{nome}}");
+    expect(tituloEtapaLimpo(null)).toBeNull();
   });
 });

@@ -70,12 +70,16 @@ function consulta(db: Awaited<ReturnType<typeof banco>>, selecao: Record<string,
     .leftJoin(reguaPosicoes, eq(emailsEnviados.posicaoId, reguaPosicoes.id));
 }
 
+/** Título da etapa sem as variáveis do modelo (ex.: "Aviso - {{condominio}}" vira "Aviso"). */
+export const tituloEtapaLimpo = (t: string | null) =>
+  t ? t.replace(/\s*[-–:·]?\s*\{\{\s*[a-z_]+\s*\}\}/gi, "").trim() || t : t;
+
 export async function listarEmails(f: FiltrosEmails & { limit?: number; offset?: number }) {
   const db = await banco();
   const where = and(...condicoes(f));
   const rows = await consulta(db, colunasLista).where(where).orderBy(desc(emailsEnviados.id)).limit(f.limit ?? 50).offset(f.offset ?? 0);
   const [linhaTotal] = await consulta(db, { total: count() }).where(where) as unknown as Array<{ total: number }>;
-  return { rows: rows as unknown as EmailLinha[], total: Number(linhaTotal?.total ?? 0) };
+  return { rows: (rows as unknown as EmailLinha[]).map(x => ({ ...x, etapaTitulo: tituloEtapaLimpo(x.etapaTitulo) })), total: Number(linhaTotal?.total ?? 0) };
 }
 
 export async function resumoEmails(f: FiltrosEmails) {
@@ -106,14 +110,14 @@ export async function detalheEmail(id: number) {
     enviadoPorId: emailsEnviados.enviadoPorId, enviadoPorNome: users.name, devedorCpf: devedores.cpfCnpj, devedorBloco: devedores.bloco,
   }).leftJoin(users, eq(emailsEnviados.enviadoPorId, users.id)).where(eq(emailsEnviados.id, id)).limit(1) as unknown as EmailDetalheLinha[];
   if (!r) throw new TRPCError({ code: "NOT_FOUND", message: "Registro de e-mail não encontrado." });
-  return { ...r, destinatarios: destinatariosDoRegistro(r), integridade: verificarIntegridade(r) };
+  return { ...r, etapaTitulo: tituloEtapaLimpo(r.etapaTitulo), destinatarios: destinatariosDoRegistro(r), integridade: verificarIntegridade(r) };
 }
 
 // ─── Comprovante em PDF ──────────────────────────────────────────────────────
 
 export function htmlParaTexto(html: string): string {
   return html
-    .replace(/<\s*br\s*\/?>/gi, "\n").replace(/<table[^>]*>/gi, "\n").replace(/<\/(p|div|tr|h[1-6]|li|table)>/gi, "\n").replace(/<\/t[dh]>/gi, "   ")
+    .replace(/<\s*br\s*\/?>/gi, "\n").replace(/<table[^>]*>/gi, "\n").replace(/<\/(p|div|tr|h[1-6]|li|table)>/gi, "\n").replace(/<\/t[dh]>/gi, "    ")
     .replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<[^>]+>/g, "")
     .replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&")
     .replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
@@ -176,7 +180,7 @@ export async function gerarComprovanteEmailPdf(id: number, emitidoPor: string): 
     doc.moveDown(1);
     doc.font("Helvetica").fontSize(7.5).fillColor("#6b7280").text(
       "Como verificar: a mensagem fica nos Itens Enviados da caixa remetente e pode ser localizada no rastreamento de mensagens do " +
-      "Exchange (Centro de administração do Exchange → Fluxo de e-mail → Rastreamento de mensagens) pelo Message-ID, remetente, destinatário e data. " +
+      "Exchange (Centro de administração do Exchange > Fluxo de e-mail > Rastreamento de mensagens) pelo Message-ID, remetente, destinatário e data. " +
       "O status \"enviado\" significa que o Microsoft 365 aceitou a mensagem para entrega; a entrega na caixa do destinatário é confirmada pelo rastreamento.",
       40, doc.y, { width: W });
     doc.moveDown(0.5);
@@ -185,8 +189,11 @@ export async function gerarComprovanteEmailPdf(id: number, emitidoPor: string): 
     const paginas = doc.bufferedPageRange();
     for (let i = 0; i < paginas.count; i++) {
       doc.switchToPage(i);
+      const margemInferior = doc.page.margins.bottom;
+      doc.page.margins.bottom = 0; // escrever no rodapé sem abrir página nova
       doc.font("Helvetica").fontSize(7.5).fillColor("#9ca3af")
-        .text(`Registro nº ${r.id} · página ${i + 1} de ${paginas.count}`, 40, 841.89 - 30, { width: W, align: "right", lineBreak: false });
+        .text(`Registro nº ${r.id} · página ${i + 1} de ${paginas.count}`, 40, 841.89 - 28, { width: W, align: "right", lineBreak: false });
+      doc.page.margins.bottom = margemInferior;
     }
     doc.end();
   });
