@@ -10,14 +10,16 @@ import { podeReapresentarCnabUI, rotuloAmbienteBtg } from "@/lib/btgBoletoUI";
 import type { ParcelaCanalUI } from "@/lib/btgCanaisUI";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Copy, FileDown, RefreshCw } from "lucide-react";
+import { Loader2, Copy, FileDown, RefreshCw, SearchCheck } from "lucide-react";
 import { toast } from "sonner";
 import { BtgCancelamentoDialog } from "./BtgCancelamentoDialog";
+import BtgRecuperacaoDialog from "./BtgRecuperacaoDialog";
+import { alvoRecuperacaoDaParcela } from "./btgRecuperacaoUI";
 
 export type SituacaoBoletoBtg = inferRouterOutputs<AppRouter>["btgBoletos"]["situacaoParcela"];
 type Meio = "linhaDigitavel" | "codigoBarras" | "pixCopiaECola";
 
-export function BtgBoletoPainel({ situacao, busy = false, erro, onPdf, onCopiar, onConsultar, onCancelar }: {
+export function BtgBoletoPainel({ situacao, busy = false, erro, onPdf, onCopiar, onConsultar, onCancelar, onRevisarFalha }: {
   situacao: SituacaoBoletoBtg;
   busy?: boolean;
   erro?: string | null;
@@ -25,9 +27,11 @@ export function BtgBoletoPainel({ situacao, busy = false, erro, onPdf, onCopiar,
   onCopiar: (meio: Meio) => void;
   onConsultar: () => void;
   onCancelar: () => void;
+  onRevisarFalha?: () => void;
 }) {
   const ativa = situacao.pagamentoPermitido && !situacao.operacaoCancelamento?.estado.match(/solicitada|em_confirmacao|conflito_pagamento|cancelada/);
   const api = situacao.fonte === "btg_api";
+  const revisavel = Boolean(onRevisarFalha && alvoRecuperacaoDaParcela(situacao));
   return <div className="space-y-1 text-xs">
     <div className="flex flex-wrap gap-1"><Badge variant="outline" className="text-xs font-normal">Fonte: {api ? "API BTG · emissão canônica" : situacao.fonte === "cnab" ? "CNAB" : "Não emitida"}</Badge>{api && <Badge variant="outline" className="text-xs">{rotuloAmbienteBtg(situacao.ambiente)}</Badge>}</div>
     <p role="status" className="text-muted-foreground">{situacao.mensagem}</p>
@@ -36,7 +40,9 @@ export function BtgBoletoPainel({ situacao, busy = false, erro, onPdf, onCopiar,
     {api && <p className="text-muted-foreground">{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(situacao.valorCentavos / 100)} · {new Date(situacao.vencimento).toLocaleDateString("pt-BR", { timeZone: "UTC" })}</p>}
     {erro && <p role="alert" className="text-destructive">{erro}</p>}
     {busy && <p role="status" className="flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" />Processando...</p>}
+    {revisavel && <p role="alert" className="text-destructive">{situacao.statusBancario === "incerta" ? "O envio ao BTG ficou sem confirmação." : "O envio desta parcela ao BTG falhou."} Use "Revisar falha / Reenviar ao BTG": o sistema consulta o banco antes e não gera boleto duplicado.</p>}
     {api && <div className="flex flex-wrap gap-1">
+      {revisavel && <Button type="button" size="sm" className="h-7 px-2 text-xs" disabled={busy} onClick={onRevisarFalha}><SearchCheck className="mr-1 h-3 w-3" />Revisar falha / Reenviar ao BTG</Button>}
       {ativa && situacao.pdfDisponivel && <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={busy} onClick={onPdf}><FileDown className="mr-1 h-3 w-3" />Boleto (PDF)</Button>}
       {ativa && situacao.linhaDigitavel && <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={busy} onClick={() => onCopiar("linhaDigitavel")}><Copy className="mr-1 h-3 w-3" />Copiar linha digitável</Button>}
       {ativa && situacao.codigoBarras && <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={busy} onClick={() => onCopiar("codigoBarras")}><Copy className="mr-1 h-3 w-3" />Copiar código de barras</Button>}
@@ -68,13 +74,14 @@ export function BtgBoletoParcela({ parcelaId, parcelaCnab, situacao: fornecida }
   const [busy, setBusy] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [cancelamento, setCancelamento] = useState(false);
+  const [recuperacao, setRecuperacao] = useState(false);
   const guarda = useRef(false);
   const identidade = `${user?.id}:${user?.role}:${parcelaId}`;
   const atual = useRef(identidade);
   atual.current = identidade;
   React.useEffect(() => {
     guarda.current = false;
-    setBusy(false); setErro(null); setCancelamento(false);
+    setBusy(false); setErro(null); setCancelamento(false); setRecuperacao(false);
     return () => { atual.current = ''; guarda.current = false; };
   }, [identidade]);
   const consulta = trpc.btgBoletos.situacaoParcela.useQuery({ parcelaId }, {
@@ -113,5 +120,5 @@ export function BtgBoletoParcela({ parcelaId, parcelaCnab, situacao: fornecida }
   if (consulta.error && !fornecida) return <p role="alert" className="text-xs text-destructive">Leitura bancária indisponível: {consulta.error.message}. Nenhum canal alternativo será usado.</p>;
   if (!situacao) return <p role="status" className="text-xs text-muted-foreground">Carregando situação documental...</p>;
   if (situacao.fonte === "cnab") return parcelaCnab ? <BoletoCnabParcela parcelaId={parcelaId} parcela={parcelaCnab} /> : <p className="text-xs text-muted-foreground">Fonte: CNAB. Reapresente pelo fluxo CNAB autorizado.</p>;
-  return <><BtgBoletoPainel situacao={situacao} busy={busy} erro={erro} onPdf={() => { void executar("pdf"); }} onCopiar={meio => { void executar(meio); }} onConsultar={() => { void executar("consultar"); }} onCancelar={() => setCancelamento(true)} />{cancelamento && situacao.emissaoId && <BtgCancelamentoDialog key={`${identidade}:${situacao.emissaoId}:${situacao.revisao}`} emissaoId={situacao.emissaoId} onClose={() => { setCancelamento(false); void invalidarCanaisBtg(utils); }} />}</>;
+  return <><BtgBoletoPainel situacao={situacao} busy={busy} erro={erro} onPdf={() => { void executar("pdf"); }} onCopiar={meio => { void executar(meio); }} onConsultar={() => { void executar("consultar"); }} onCancelar={() => setCancelamento(true)} onRevisarFalha={() => setRecuperacao(true)} />{recuperacao && alvoRecuperacaoDaParcela(situacao) && <BtgRecuperacaoDialog alvo={alvoRecuperacaoDaParcela(situacao)!} contexto={`${identidade}:${situacao.emissaoId}:${situacao.revisao}`} onClose={() => { setRecuperacao(false); void invalidarCanaisBtg(utils); }} />}{cancelamento && situacao.emissaoId && <BtgCancelamentoDialog key={`${identidade}:${situacao.emissaoId}:${situacao.revisao}`} emissaoId={situacao.emissaoId} onClose={() => { setCancelamento(false); void invalidarCanaisBtg(utils); }} />}</>;
 }

@@ -6,10 +6,11 @@ export const ERRO_CONFIRMACAO_BTG =
   "Não foi possível confirmar o resultado. Pode ter ocorrido envio ao banco; consulte novamente antes de qualquer nova tentativa. Não haverá repetição automática.";
 
 // Modelos locais de apresentação; não contêm payload, resposta bancária ou dados do pagador.
+// itemId/remessaId são null quando a emissão partiu da tela do acordo (sem remessa).
 export type BtgRecuperacaoAlvo = {
-  itemId: number;
+  itemId: number | null;
   parcelaId: number;
-  remessaId: number;
+  remessaId: number | null;
   emissaoId: number | null;
 };
 export type BtgRecuperacaoAnalise = {
@@ -71,9 +72,45 @@ export function alvoRecuperacaoDoItem(
   };
 }
 
+/** Status de emissão BTG que podem ser revisados (falha comprovada ou resultado incerto). */
+export const STATUS_EMISSAO_REVISAVEIS = ["falha", "incerta"] as const;
+
+export function emissaoPrecisaRevisao(status: string | null | undefined) {
+  return (STATUS_EMISSAO_REVISAVEIS as readonly string[]).includes(status ?? "");
+}
+
+/**
+ * Alvo de revisão a partir da situação da parcela (tela do acordo). O envio
+ * pela tela do acordo não cria remessa; o backend resolve a remessa pela
+ * própria emissão quando ela existir.
+ */
+export function alvoRecuperacaoDaParcela(situacao: {
+  parcelaId: number;
+  emissaoId: number | null;
+  fonte: string;
+  statusBancario: string | null;
+}): BtgRecuperacaoAlvo | null {
+  if (
+    situacao.fonte !== "btg_api" ||
+    !idValido(situacao.parcelaId) ||
+    situacao.emissaoId === null ||
+    !idValido(situacao.emissaoId) ||
+    !emissaoPrecisaRevisao(situacao.statusBancario)
+  )
+    return null;
+  return {
+    itemId: null,
+    parcelaId: situacao.parcelaId,
+    remessaId: null,
+    emissaoId: situacao.emissaoId,
+  };
+}
+
 export function inputAnaliseRecuperacao(alvo: BtgRecuperacaoAlvo) {
   // Inclusive em itens antigos sem vínculo, o backend resolve a emissão canônica.
-  return { parcelaId: alvo.parcelaId, remessaId: alvo.remessaId };
+  return alvo.remessaId === null
+    ? { parcelaId: alvo.parcelaId }
+    : { parcelaId: alvo.parcelaId, remessaId: alvo.remessaId };
 }
 
 export function literalRecuperacao(acao: BtgRecuperacaoAnalise["acao"]) {

@@ -45,6 +45,7 @@ import { GerarDocumentoModal } from "@/components/GerarDocumentoModal";
 import { BTGEnviarParcelasAcordoModal } from "@/components/BTGEnviarParcelasAcordoModal";
 import { caminhoCnabAcordo } from "@/lib/btgCanaisUI";
 import { SituacaoCanalParcela } from "@/components/btg/CanaisUI";
+import { alvoRecuperacaoDaParcela } from "@/components/btg/btgRecuperacaoUI";
 
 export default function AcordoDetalhes() {
   const { user } = useAuth();
@@ -85,6 +86,11 @@ export default function AcordoDetalhes() {
   const situacaoBancaria = trpc.btgCanais.situacaoAcordo.useQuery(
     { acordoId }, { enabled: !!acordoId && user?.role === "admin" },
   );
+  // Somente leitura local: indica parcelas cujo envio ao BTG falhou ou ficou incerto.
+  const boletosBtg = trpc.btgBoletos.listarAcordo.useQuery(
+    { acordoId }, { enabled: !!acordoId && user?.role === "admin", retry: false },
+  );
+  const parcelasComFalhaBtg = boletosBtg.data?.parcelas.filter(p => alvoRecuperacaoDaParcela(p)) ?? [];
 
   // Mutation para gerar relatório para administradora
   const gerarRelatorioMutation = trpc.acordos.gerarRelatorioAdministradora.useMutation({
@@ -292,8 +298,13 @@ export default function AcordoDetalhes() {
             <Card className="border-blue-200 bg-blue-50/50 shadow-sm">
               <CardContent className="p-4">
                 <p className="text-xs font-medium uppercase tracking-wide text-blue-700">BolePix BTG</p>
-                <p className="mt-2 text-sm font-semibold text-blue-950">{acordo.status === "ativo" ? "Pronto para revisão" : "Acordo não elegível"}</p>
-                <p className="mt-1 text-xs text-blue-800">API principal · CNAB alternativo · revisão obrigatória</p>
+                {parcelasComFalhaBtg.length > 0 ? <>
+                  <p className="mt-2 text-sm font-semibold text-destructive">{parcelasComFalhaBtg.length === 1 ? "1 parcela com falha no envio" : `${parcelasComFalhaBtg.length} parcelas com falha no envio`}</p>
+                  <p className="mt-1 text-xs text-blue-800">Use "Revisar falha / Reenviar ao BTG" na parcela, abaixo.</p>
+                </> : <>
+                  <p className="mt-2 text-sm font-semibold text-blue-950">{acordo.status === "ativo" ? "Pronto para revisão" : "Acordo não elegível"}</p>
+                  <p className="mt-1 text-xs text-blue-800">API principal · CNAB alternativo · revisão obrigatória</p>
+                </>}
               </CardContent>
             </Card>
           </div>

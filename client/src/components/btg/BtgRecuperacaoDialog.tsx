@@ -120,7 +120,7 @@ export function BtgRecuperacaoPainel({
   return (
     <div className="space-y-4">
       <p className="text-xs text-muted-foreground">
-        Remessa #{alvo.remessaId} · Parcela #{alvo.parcelaId} ·{" "}
+        {alvo.remessaId !== null ? `Remessa #${alvo.remessaId}` : "Envio pela tela do acordo"} · Parcela #{alvo.parcelaId} ·{" "}
         {alvo.emissaoId
           ? `Emissão original vinculada #${alvo.emissaoId}`
           : "Item histórico sem vínculo de emissão; a canônica será resolvida pelo backend."}
