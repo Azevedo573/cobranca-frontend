@@ -12,6 +12,7 @@ import { getDb } from "./db";
 import { logAudit, auditLoginSuccess, auditLoginFailed, auditLogout } from "./audit";
 import { atendimentoRouter } from "./routers/atendimento";
 import { chamadosRouter } from "./routers/chamados";
+import { portalSindicoRouter } from "./routers/portal-sindico";
 import { fluxosRouter } from "./routers/fluxos";
 import { btgRouter } from "./routers/btg";
 import { btgV2Router } from "./routers/btg-v2";
@@ -127,6 +128,7 @@ export const appRouter = router({
   system: systemRouter,
   atendimento: atendimentoRouter,
   chamados: chamadosRouter,
+  portalSindico: portalSindicoRouter,
   fluxos: fluxosRouter,
   btg: btgRouter,
   btgV2: btgV2Router,
@@ -528,8 +530,9 @@ export const appRouter = router({
         modoBoleto: input.modoBoleto ?? "cnab240",
       };
       const result = await createCondominio(payload);
-      await logAudit(ctx, { action: "create", entity: "condominio", entityLabel: input.name, afterData: { name: input.name, cnpj: input.cnpj }, severity: "info" });
-      return result;
+      const id = Number((result as any)?.[0]?.insertId) || null;
+      await logAudit(ctx, { action: "create", entity: "condominio", entityId: id ? String(id) : undefined, entityLabel: input.name, afterData: { name: input.name, cnpj: input.cnpj }, severity: "info" });
+      return { id };
     }),
     update: adminProcedure.input(z.object({
       id: z.number(),
