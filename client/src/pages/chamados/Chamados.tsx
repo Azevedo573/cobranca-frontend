@@ -283,7 +283,7 @@ function FilaEscritorio() {
 
         {user?.role === "admin" && (
           <TabsContent value="acessos" className="mt-4">
-            <AcessosSindicos condominios={(condominios ?? []).map((c) => ({ id: c.id, name: c.name }))} />
+            <AcessosSindicos />
           </TabsContent>
         )}
       </Tabs>

@@ -171,7 +171,7 @@ describe.skipIf(!url)("Central de Chamados (integração com banco)", () => {
     expect((await svc.listarChamados(atores.admin, { status: "cancelado" })).total).toBe(1);
   });
 
-  it("convite: link de 72h e lista de acessos", async () => {
+  it("convite: link de 72h, um por vez", async () => {
     const link = await svc.gerarLinkConvite(atores.sindicoB.id, "https://sis.ex/");
     expect(link).toMatch(/^https:\/\/sis\.ex\/reset-password\?token=[0-9a-f]{64}$/);
     const [tok] = await db.select().from(schema.passwordResetTokens);
@@ -179,12 +179,6 @@ describe.skipIf(!url)("Central de Chamados (integração com banco)", () => {
     // gerar de novo invalida o link anterior
     await svc.gerarLinkConvite(atores.sindicoB.id, "https://sis.ex");
     expect((await db.select().from(schema.passwordResetTokens)).length).toBe(1);
-    const acessos = await svc.listarAcessosSindicos();
-    expect(acessos.map((a) => a.name).sort()).toEqual(["loginA", "sindicoA", "sindicoB"]);
-    expect(acessos.find((a) => a.name === "loginA")!.emailValido).toBe(false);
-    expect(acessos.find((a) => a.name === "sindicoB")!.ultimoConvite).toBeTruthy();
-    await expect(svc.usuarioSindicoParaConvite(atores.loginA.id)).rejects.toThrow(/e-mail real/);
-    await expect(svc.usuarioSindicoParaConvite(atores.admin.id)).rejects.toThrow(/não encontrado/);
     await esperar();
   });
 });

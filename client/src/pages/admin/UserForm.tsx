@@ -179,9 +179,9 @@ function UserFormEditor({ userId }: { userId: number | null }) {
                     <Label htmlFor="role">Cargo (tipo de usuário) *</Label>
                     <Select value={formData.role} onValueChange={value => setSession(current => changeUserRole(current, value as UserRole))} disabled={!canSubmit}>
                       <SelectTrigger id="role"><SelectValue placeholder="Selecione o perfil" /></SelectTrigger>
-                      <SelectContent><SelectItem value="admin">Administrador</SelectItem><SelectItem value="sindico">Síndico</SelectItem><SelectItem value="cobrador">Cobrador</SelectItem><SelectItem value="colaborador">Colaborador interno</SelectItem><SelectItem value="advogado">Advogado</SelectItem></SelectContent>
+                      <SelectContent><SelectItem value="admin">Administrador</SelectItem>{(isEdit && formData.role === "sindico") && <SelectItem value="sindico">Síndico</SelectItem>}<SelectItem value="cobrador">Cobrador</SelectItem><SelectItem value="colaborador">Colaborador interno</SelectItem><SelectItem value="advogado">Advogado</SelectItem></SelectContent>
                     </Select>
-                    <p className="text-xs text-muted-foreground">O cargo define o tipo de acesso. O escopo abaixo determina quais condomínios podem ser acessados.</p>
+                    <p className="text-xs text-muted-foreground">O cargo define o tipo de acesso. O escopo abaixo determina quais condomínios podem ser acessados. Síndicos recebem acesso pelo cadastro do condomínio (aba Portal do síndico).</p>
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="condominioId">Condomínio principal (opcional)</Label>

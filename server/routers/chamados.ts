@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { TRPCError } from "@trpc/server";
-import { router, adminProcedure } from "../_core/trpc";
+import { router } from "../_core/trpc";
 import { requirePermission } from "../rbac";
 import { logAudit } from "../audit";
 import { AREAS_IDS, STATUS_IDS, type AreaChamado } from "../../shared/chamados";
@@ -149,50 +148,5 @@ export const chamadosRouter = router({
       });
       return { ok: true };
     }),
-
-  // ── Acessos dos síndicos (somente admin) ──────────────────────────────────
-  acessos: adminProcedure.query(() => svc.listarAcessosSindicos()),
-
-  convidarSindico: adminProcedure
-    .input(z.object({
-      nome: z.string().trim().min(2).max(255),
-      email: z.string().trim().email().max(320),
-      condominioIds: z.array(z.number().int().positive()).min(1).max(100),
-    }))
-    .mutation(async ({ ctx, input }) => {
-      const { getDb } = await import("../db");
-      const db = await getDb();
-      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Banco de dados indisponível." });
-      const { criarUsuarioComEscopo } = await import("../user-escopo-management");
-      const result = await criarUsuarioComEscopo(db, ctx.user.id, {
-        name: input.nome, email: input.email, password: svc.senhaProvisoria(), role: "sindico",
-        condominioIds: input.condominioIds, condominioId: input.condominioIds[0],
-      });
-      const userId = Number((result as any)?.[0]?.insertId);
-      if (!Number.isInteger(userId) || userId <= 0) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Falha ao criar o acesso." });
-      const envio = await enviarConvite(userId, avisos.urlBaseDoPedido(ctx.req as any));
-      await logAudit(ctx, { action: "create", entity: "user", entityId: String(userId), afterData: { role: "sindico", convite: envio.sucesso, condominioIds: input.condominioIds } });
-      return { userId, conviteEnviado: envio.sucesso, erro: envio.erro };
-    }),
-
-  reenviarConvite: adminProcedure
-    .input(z.object({ userId: z.number().int().positive() }))
-    .mutation(async ({ ctx, input }) => {
-      const envio = await enviarConvite(input.userId, avisos.urlBaseDoPedido(ctx.req as any));
-      await logAudit(ctx, { action: "password_reset_request", entity: "user", entityId: String(input.userId), afterData: { convite: envio.sucesso } });
-      if (!envio.sucesso) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: `Não foi possível enviar o convite: ${envio.erro}` });
-      return { ok: true };
-    }),
 });
 
-async function enviarConvite(userId: number, baseUrl: string) {
-  const u = await svc.usuarioSindicoParaConvite(userId);
-  const url = await svc.gerarLinkConvite(u.id, baseUrl);
-  const nomes = await svc.nomesCondominiosDoUsuario(u.id);
-  const { enviarEmailSistema } = await import("../email-service");
-  return enviarEmailSistema({
-    para: [u.email],
-    assunto: "Seu acesso ao portal do condomínio — Gomes & Silva",
-    corpoHtml: avisos.htmlConvite(u.name ?? "síndico(a)", nomes, url, svc.VALIDADE_CONVITE_HORAS),
-  });
-}
