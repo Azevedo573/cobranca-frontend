@@ -190,6 +190,7 @@ const menuGroups: MenuGroup[] = [
     roles: ["admin", "colaborador"],
     items: [
       { label: "Régua de Cobrança", href: "/admin/regua-cobranca", icon: Zap, roles: ["admin", "colaborador"], rbacModulo: "automacao" },
+      { label: "E-mails enviados", href: "/admin/emails-enviados", icon: Mail, roles: ["admin"] },
       { label: "Histórico de Disparos", href: "/admin/historico-disparos", icon: HistoryIcon, roles: ["admin", "colaborador"], rbacModulo: "automacao" },
     ],
   },

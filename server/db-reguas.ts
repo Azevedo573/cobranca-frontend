@@ -410,6 +410,7 @@ async function executarReguaSemTrava(reguaId: number, opcoes: OpcoesExecucao): P
         const envio = await enviarEmailMicrosoft365({
           destinatario: destinatarios[0], destinatariosExtras: destinatarios.slice(1), nomeDestinatario: dm.nome,
           assunto: email.assunto, corpoHtml: email.html, devedorId: g.devedorId, condominioId: itens[0].cobranca.condominioId,
+          origem: "regua", reguaId, posicaoId: g.posicao.id,
         });
         const status = envio.sucesso ? "enviado" : "erro";
         if (envio.sucesso) r.emailsEnviados++; else { r.emailsComErro++; r.erros.push(`E-mail para devedor ${g.devedorId} (${g.posicao.titulo}): ${envio.erro ?? "erro desconhecido"}`); }
@@ -479,7 +480,7 @@ export async function enviarTesteEmailEtapa(posicaoId: number, emailDestino: str
   });
   const { enviarEmailMicrosoft365 } = await import("./email-service");
   return enviarEmailMicrosoft365({
-    destinatario: emailDestino, assunto: `[TESTE] ${email.assunto}`, devedorId: 0, enviadoPorId,
+    destinatario: emailDestino, assunto: `[TESTE] ${email.assunto}`, devedorId: 0, enviadoPorId, origem: "teste", reguaId: posicao.reguaId, posicaoId: posicao.id,
     corpoHtml: `<p style="font-family:Arial;color:#b45309"><strong>E-mail de teste da régua de cobrança — dados fictícios.</strong></p>${email.html}`,
   });
 }

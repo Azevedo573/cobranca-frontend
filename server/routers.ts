@@ -63,6 +63,15 @@ async function atribuirPerfilUsuario(userId: number, profileId: number | null, a
   invalidatePermCache(userId);
 }
 
+const dataFiltro = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const filtrosEmailsGestao = {
+  de: dataFiltro.optional(), ate: dataFiltro.optional(),
+  status: z.enum(["enviado", "erro", "pendente"]).optional(),
+  origem: z.enum(["regua", "manual", "teste", "reenvio"]).optional(),
+  condominioId: z.number().int().positive().optional(), reguaId: z.number().int().positive().optional(),
+  busca: z.string().trim().max(200).optional(),
+};
+
 function demandaTargetUser(scope: DemandaScope, targetUserId?: number) {
   if (targetUserId && targetUserId !== scope.actor.id && !scope.admin) {
     throw new TRPCError({ code: "FORBIDDEN", message: "Preferências pessoais não podem ser alteradas por outro usuário" });
@@ -6456,7 +6465,9 @@ export const appRouter = router({
 
     listarPorDevedor: protectedProcedure
       .input(z.object({ devedorId: z.number().int().positive() }))
-      .query(async ({ input }) => {
+      .query(async ({ input, ctx }) => {
+        const { assertDevedorAcessivel } = await import("./tenant-guard");
+        await assertDevedorAcessivel(ctx.user, input.devedorId);
         const db = await getDb();
         if (!db) return [];
         const { emailsEnviados } = await import("../drizzle/schema");
@@ -6467,6 +6478,30 @@ export const appRouter = router({
           .where(eq(emailsEnviados.devedorId, input.devedorId))
           .orderBy(desc(emailsEnviados.createdAt))
           .limit(50);
+      }),
+
+    // ── Gestão dos e-mails enviados e comprovantes (admin) ──
+    gestaoListar: adminProcedure.input(z.object({ ...filtrosEmailsGestao,
+      limit: z.number().int().min(1).max(500).default(50), offset: z.number().int().min(0).default(0) }))
+      .query(async ({ input }) => (await import("./emails-gestao")).listarEmails(input)),
+    gestaoResumo: adminProcedure.input(z.object(filtrosEmailsGestao))
+      .query(async ({ input }) => (await import("./emails-gestao")).resumoEmails(input)),
+    gestaoDetalhe: adminProcedure.input(z.object({ id: z.number().int().positive() }))
+      .query(async ({ input }) => (await import("./emails-gestao")).detalheEmail(input.id)),
+    comprovante: adminProcedure.input(z.object({ id: z.number().int().positive() }))
+      .mutation(async ({ input, ctx }) => {
+        const { gerarComprovanteEmailPdf } = await import("./emails-gestao");
+        const { pdf, nomeArquivo } = await gerarComprovanteEmailPdf(input.id, ctx.user.name || ctx.user.email || `usuário #${ctx.user.id}`);
+        await logAudit(ctx, { action: "export", entity: "configuracao", entityId: String(input.id), afterData: { comprovanteEmail: input.id }, severity: "info" });
+        return { nomeArquivo, base64: pdf.toString("base64") };
+      }),
+    reenviar: adminProcedure.input(z.object({ id: z.number().int().positive() }))
+      .mutation(async ({ input, ctx }) => {
+        const { reenviarEmail } = await import("./emails-gestao");
+        const r = await reenviarEmail(input.id, ctx.user.id);
+        await logAudit(ctx, { action: "update", entity: "configuracao", entityId: String(input.id), afterData: { reenvioEmail: input.id, sucesso: r.sucesso }, severity: "warning" });
+        if (!r.sucesso) throw new TRPCError({ code: "BAD_REQUEST", message: r.erro ?? "Falha no reenvio" });
+        return { ok: true, novoId: r.emailEnviadoId };
       }),
   }),
 

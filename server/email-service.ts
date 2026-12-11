@@ -8,6 +8,7 @@ import { ConfidentialClientApplication } from "@azure/msal-node";
 import { getDb } from "./db";
 import { emailConfig, emailsEnviados } from "../drizzle/schema";
 import { eq } from "drizzle-orm";
+import { createHash, randomUUID } from "node:crypto";
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -29,7 +30,24 @@ export interface EnviarEmailParams {
   anexos?: AnexoEmail[]; // lista de anexos (opcional)
   /** Destinatários adicionais (ex.: segundo e-mail do devedor). */
   destinatariosExtras?: string[];
+  /** De onde veio o envio (aparece na gestão e no comprovante). */
+  origem?: "manual" | "regua" | "teste" | "reenvio";
+  reguaId?: number;
+  posicaoId?: number;
 }
+
+/**
+ * Hash do conteúdo enviado, gravado junto ao registro: permite provar depois que o texto guardado
+ * é o mesmo que saiu (qualquer alteração no banco muda o hash).
+ */
+export function hashConteudoEmail(dados: { remetente: string; destinatarios: string[]; assunto: string; corpoHtml: string; envioId: string }): string {
+  const canonico = JSON.stringify([dados.remetente.toLowerCase(), dados.destinatarios.map(d => d.toLowerCase()), dados.assunto, dados.corpoHtml, dados.envioId]);
+  return createHash("sha256").update(canonico, "utf8").digest("hex");
+}
+
+// Criar a mensagem antes de enviar (rascunho → envio) devolve o Message-ID, mas exige a permissão
+// Mail.ReadWrite no Azure. Sem ela, usa sendMail direto (só Mail.Send) e o comprovante fica sem Message-ID.
+let rascunhoDisponivel = true;
 
 export interface ResultadoEnvio {
   sucesso: boolean;
@@ -116,6 +134,10 @@ export async function enviarEmailMicrosoft365(params: EnviarEmailParams): Promis
     corpo: params.corpoHtml,
     modeloId: params.modeloId,
     status: "pendente",
+    origem: params.origem ?? "manual",
+    reguaId: params.reguaId,
+    posicaoId: params.posicaoId,
+    destinatariosExtras: params.destinatariosExtras?.length ? JSON.stringify(params.destinatariosExtras) : null,
   });
 
   const emailId = typeof (insertResult as any).insertId === "bigint"
@@ -123,6 +145,7 @@ export async function enviarEmailMicrosoft365(params: EnviarEmailParams): Promis
     : (insertResult as any).insertId as number;
 
   try {
+    const envioId = randomUUID();
     // Buscar configuração
     const config = await getEmailConfig();
     if (!config) {
@@ -171,32 +194,64 @@ export async function enviarEmailMicrosoft365(params: EnviarEmailParams): Promis
           },
         },
         ...(attachments.length > 0 ? { attachments } : {}),
+        // Identificador próprio no cabeçalho: localizável no rastreamento de mensagens do Exchange
+        internetMessageHeaders: [{ name: "X-Luminus-Envio-Id", value: envioId }],
       },
       saveToSentItems: true,
     };
+    const destinatariosFinais = [params.destinatario, ...(params.destinatariosExtras ?? [])
+      .filter(e => e && e.toLowerCase() !== params.destinatario.toLowerCase())];
+    await db.update(emailsEnviados).set({
+      remetente: config.emailRemetente, envioId,
+      conteudoHash: hashConteudoEmail({ remetente: config.emailRemetente, destinatarios: destinatariosFinais, assunto: params.assunto, corpoHtml: params.corpoHtml, envioId }),
+    }).where(eq(emailsEnviados.id, emailId));
 
-    // Enviar via Graph API (uma nova tentativa se o Microsoft 365 limitar a taxa: 429/503 com Retry-After)
-    const enviar = () => fetch(
-      `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(config.emailRemetente)}/sendMail`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(emailPayload),
+    const base = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(config.emailRemetente)}`;
+    const graph = (caminho: string, corpo: unknown) => fetch(`${base}${caminho}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify(corpo),
+    });
+    // Uma nova tentativa se o Microsoft 365 limitar a taxa (429/503 com Retry-After)
+    const comRetry = async (fn: () => Promise<Response>) => {
+      let resp = await fn();
+      if (resp.status === 429 || resp.status === 503) {
+        const espera = Math.min(Math.max(Number(resp.headers.get("retry-after")) || 30, 1), 120);
+        await new Promise(r => setTimeout(r, espera * 1000));
+        resp = await fn();
       }
-    );
-    let response = await enviar();
-    if (response.status === 429 || response.status === 503) {
-      const espera = Math.min(Math.max(Number(response.headers.get("retry-after")) || 30, 1), 120);
-      await new Promise(r => setTimeout(r, espera * 1000));
-      response = await enviar();
-    }
+      return resp;
+    };
 
-    if (!response.ok) {
-      const errorBody = await response.text();
-      throw new Error(`Graph API retornou ${response.status}: ${errorBody}`);
+    let graphMessageId: string | null = null;
+    let internetMessageId: string | null = null;
+    let enviado = false;
+    if (rascunhoDisponivel) {
+      const criado = await comRetry(() => graph("/messages", (emailPayload as any).message));
+      if (criado.ok) {
+        const msg = await criado.json() as { id?: string; internetMessageId?: string };
+        graphMessageId = msg.id ?? null;
+        internetMessageId = msg.internetMessageId ?? null;
+        await db.update(emailsEnviados).set({ graphMessageId, internetMessageId }).where(eq(emailsEnviados.id, emailId));
+        if (!graphMessageId) throw new Error("Microsoft 365 não devolveu o id da mensagem criada.");
+        const resp = await comRetry(() => fetch(`${base}/messages/${encodeURIComponent(graphMessageId!)}/send`, {
+          method: "POST", headers: { Authorization: `Bearer ${accessToken}` },
+        }));
+        if (!resp.ok) throw new Error(`Graph API retornou ${resp.status}: ${await resp.text()}`);
+        enviado = true;
+      } else if (criado.status === 401 || criado.status === 403) {
+        rascunhoDisponivel = false; // sem Mail.ReadWrite: segue com sendMail
+        console.warn("[Email] Sem permissão para criar mensagens (Mail.ReadWrite); usando sendMail sem Message-ID.");
+      } else {
+        throw new Error(`Graph API retornou ${criado.status}: ${await criado.text()}`);
+      }
+    }
+    if (!enviado) {
+      const response = await comRetry(() => graph("/sendMail", emailPayload));
+      if (!response.ok) {
+        const errorBody = await response.text();
+        throw new Error(`Graph API retornou ${response.status}: ${errorBody}`);
+      }
     }
 
     // Atualizar status para enviado

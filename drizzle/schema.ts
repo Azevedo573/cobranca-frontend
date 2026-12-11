@@ -1225,8 +1225,21 @@ export const emailsEnviados = mysqlTable("emailsEnviados", {
   status: mysqlEnum("status", ["enviado", "erro", "pendente"]).default("pendente").notNull(),
   erro: text("erro"), // mensagem de erro se falhou
   enviadoEm: timestamp("enviadoEm"),
+  // ── Comprovante de envio ──
+  remetente: varchar("remetente", { length: 255 }), // caixa do Microsoft 365 usada no envio
+  destinatariosExtras: text("destinatariosExtras"), // JSON: demais destinatários (ex.: e-mail 2)
+  origem: varchar("origem", { length: 20 }), // manual | regua | teste | reenvio
+  reguaId: int("reguaId"),
+  posicaoId: int("posicaoId"),
+  envioId: varchar("envioId", { length: 64 }), // UUID gravado no cabeçalho X-Luminus-Envio-Id
+  graphMessageId: varchar("graphMessageId", { length: 255 }), // id da mensagem no Microsoft 365 (quando disponível)
+  internetMessageId: varchar("internetMessageId", { length: 512 }), // Message-ID (rastreável no Exchange)
+  conteudoHash: varchar("conteudoHash", { length: 64 }), // SHA-256 de remetente+destinatários+assunto+corpo+envioId
   createdAt: timestamp("createdAt").defaultNow().notNull(),
-});
+}, (table) => [
+  index("emailsEnviados_createdAt_idx").on(table.createdAt),
+  index("emailsEnviados_devedor_idx").on(table.devedorId),
+]);
 export type EmailEnviado = typeof emailsEnviados.$inferSelect;
 export type InsertEmailEnviado = typeof emailsEnviados.$inferInsert;
 
