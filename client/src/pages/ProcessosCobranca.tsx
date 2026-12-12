@@ -1,4 +1,5 @@
 import { useAuth } from "@/_core/hooks/useAuth";
+import { StatusCobranca } from "@/components/cobranca/StatusCobranca";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -146,16 +147,7 @@ export default function ProcessosCobranca() {
     );
   });
 
-  const getStatusBadge = (status: string) => {
-    const variants: Record<string, { variant: "default" | "secondary" | "outline" | "destructive"; label: string }> = {
-      pendente: { variant: "destructive", label: "Pendente" },
-      em_cobranca: { variant: "default", label: "Em Cobrança" },
-      pago: { variant: "outline", label: "Pago" },
-      acordo: { variant: "secondary", label: "Acordo" },
-    };
-    const config = variants[status] || { variant: "outline" as const, label: status };
-    return <Badge variant={config.variant}>{config.label}</Badge>;
-  };
+  const getStatusBadge = (status: string) => <StatusCobranca status={status} />;
 
   const getDashboardUrl = () => {
     if (user?.role === "admin") return "/admin/dashboard";
@@ -164,7 +156,7 @@ export default function ProcessosCobranca() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5">
+    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-secondary/5">
       {/* Header */}
       <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto px-4 py-4">
@@ -179,15 +171,6 @@ export default function ProcessosCobranca() {
                 <h1 className="text-2xl font-bold text-primary">Dívidas</h1>
                 <p className="text-sm text-muted-foreground">Gestão de cobranças e dívidas em aberto</p>
               </div>
-            </div>
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <p className="text-sm font-medium">{user?.name}</p>
-                <p className="text-xs text-muted-foreground">{user?.role}</p>
-              </div>
-              <Button variant="outline" onClick={() => logout()}>
-                Sair
-              </Button>
             </div>
           </div>
         </div>
@@ -231,7 +214,7 @@ export default function ProcessosCobranca() {
                 )}
                 {can("cobrancas", "criar") && (
                   <Link href="/processos/novo">
-                    <Button className="bg-accent hover:bg-accent/90 text-accent-foreground">
+                    <Button className="bg-secondary hover:bg-secondary/90 text-secondary-foreground">
                       <Plus className="mr-2 h-4 w-4" />
                       Nova Dívida
                     </Button>
@@ -395,7 +378,7 @@ export default function ProcessosCobranca() {
                 </p>
                 {!searchTerm && (user?.role === "admin" || user?.role === "sindico") && (
                   <Link href="/processos/novo">
-                    <Button className="bg-accent hover:bg-accent/90 text-accent-foreground">
+                    <Button className="bg-secondary hover:bg-secondary/90 text-secondary-foreground">
                       <Plus className="mr-2 h-4 w-4" />
                       Cadastrar Primeira Dívida
                     </Button>

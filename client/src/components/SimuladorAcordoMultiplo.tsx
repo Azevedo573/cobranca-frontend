@@ -748,7 +748,7 @@ export function SimuladorAcordoMultiplo({
             </Button>
             <Button
               onClick={handleCriarAcordo}
-              className="flex-1 bg-accent hover:bg-accent/90 text-accent-foreground"
+              className="flex-1 bg-secondary hover:bg-secondary/90 text-secondary-foreground"
               disabled={createAcordoMutation.isPending || planoAcordo.parcelas.length === 0}
             >
               <FileText className="mr-2 h-4 w-4" />

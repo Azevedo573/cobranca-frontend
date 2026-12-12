@@ -133,7 +133,7 @@ function UserFormEditor({ userId }: { userId: number | null }) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5">
+    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-secondary/5">
       <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
@@ -143,10 +143,6 @@ function UserFormEditor({ userId }: { userId: number | null }) {
                 <h1 className="text-2xl font-bold text-primary">{isEdit ? "Editar Usuário" : "Novo Usuário"}</h1>
                 <p className="text-sm text-muted-foreground">Dados pessoais, perfil e condomínios autorizados</p>
               </div>
-            </div>
-            <div className="flex items-center gap-4">
-              <div className="text-right"><p className="text-sm font-medium">{user?.name}</p><p className="text-xs text-muted-foreground">{user?.role}</p></div>
-              <Button variant="outline" onClick={() => logout()}>Sair</Button>
             </div>
           </div>
         </div>
@@ -239,7 +235,7 @@ function UserFormEditor({ userId }: { userId: number | null }) {
               </fieldset>
               <div className="flex gap-4 pt-4">
                 <Button type="button" variant="outline" onClick={() => setLocation("/admin/usuarios")} className="flex-1" disabled={salvando}>Cancelar</Button>
-                <Button type="submit" className="flex-1 bg-accent text-accent-foreground hover:bg-accent/90" disabled={!canSubmit || (needsGlobalAcknowledgement && !session.globalAcknowledged) || (accessChanged && !session.accessConfirmed)}><Save className="mr-2 h-4 w-4" />{salvando ? "Salvando..." : "Salvar"}</Button>
+                <Button type="submit" className="flex-1 bg-secondary text-secondary-foreground hover:bg-secondary/90" disabled={!canSubmit || (needsGlobalAcknowledgement && !session.globalAcknowledged) || (accessChanged && !session.accessConfirmed)}><Save className="mr-2 h-4 w-4" />{salvando ? "Salvando..." : "Salvar"}</Button>
               </div>
             </CardContent>
           </Card>

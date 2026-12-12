@@ -116,7 +116,7 @@ export default function TentativaRapida() {
   ) || [];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5">
+    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-secondary/5">
       {/* Header */}
       <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto px-4 py-4">
@@ -129,15 +129,6 @@ export default function TentativaRapida() {
                 <h1 className="text-2xl font-bold text-primary">Registro Rápido</h1>
                 <p className="text-sm text-muted-foreground">Registrar tentativa de cobrança</p>
               </div>
-            </div>
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <p className="text-sm font-medium">{user?.name}</p>
-                <p className="text-xs text-muted-foreground">{user?.role}</p>
-              </div>
-              <Button variant="outline" onClick={() => logout()}>
-                Sair
-              </Button>
             </div>
           </div>
         </div>
@@ -194,7 +185,7 @@ export default function TentativaRapida() {
                         </div>
                         <Badge variant="outline" className={
                           dev.status === "ativo" ? "bg-destructive/10 text-destructive" :
-                          dev.status === "acordo" ? "bg-accent/10 text-accent" :
+                          dev.status === "acordo" ? "bg-secondary/10 text-secondary" :
                           "bg-muted text-muted-foreground"
                         }>
                           {dev.status}
@@ -316,7 +307,7 @@ export default function TentativaRapida() {
                     <Button
                       type="submit"
                       disabled={createMutation.isPending}
-                      className="flex-1 bg-accent hover:bg-accent/90 text-accent-foreground"
+                      className="flex-1 bg-secondary hover:bg-secondary/90 text-secondary-foreground"
                     >
                       {createMutation.isPending ? (
                         <>

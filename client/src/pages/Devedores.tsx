@@ -24,6 +24,7 @@ import { Users, FileText, Plus, Eye, ArrowLeft, Search, Pencil, Trash2, ListChec
 import { ExportExcelButton } from "@/components/ExportExcelButton";
 import { Pagination, paginateItems } from "@/components/Pagination";
 import { BadgePrioridade } from "@/components/BadgePrioridade";
+import { StatusCobranca, ReguaAtraso } from "@/components/cobranca/StatusCobranca";
 import { Link, useLocation } from "wouter";
 import { useState, useMemo } from "react";
 import { format } from "date-fns";
@@ -95,15 +96,7 @@ export default function Devedores() {
     );
   });
 
-  const getStatusDevedorBadge = (status: string) => {
-    const v: Record<string, { variant: "default" | "secondary" | "outline"; label: string }> = {
-      ativo: { variant: "default", label: "Ativo" },
-      acordo: { variant: "secondary", label: "Acordo" },
-      pago: { variant: "outline", label: "Pago" },
-    };
-    const c = v[status] || { variant: "outline" as const, label: status };
-    return <Badge variant={c.variant}>{c.label}</Badge>;
-  };
+  const getStatusDevedorBadge = (status: string) => <StatusCobranca status={status} />;
 
   // ── Dados: Cobranças ───────────────────────────────────────────────────────
   const { data: cobrancas, isLoading: loadingCobrancas } = trpc.cobrancas.list.useQuery(
@@ -167,16 +160,7 @@ export default function Devedores() {
     );
   });
 
-  const getStatusCobrancaBadge = (status: string) => {
-    const v: Record<string, { variant: "default" | "secondary" | "outline" | "destructive"; label: string }> = {
-      pendente: { variant: "destructive", label: "Pendente" },
-      em_cobranca: { variant: "default", label: "Em Cobrança" },
-      pago: { variant: "outline", label: "Pago" },
-      acordo: { variant: "secondary", label: "Acordo" },
-    };
-    const c = v[status] || { variant: "outline" as const, label: status };
-    return <Badge variant={c.variant}>{c.label}</Badge>;
-  };
+  const getStatusCobrancaBadge = (status: string) => <StatusCobranca status={status} />;
 
   // ── Helpers ────────────────────────────────────────────────────────────────
   const getDashboardUrl = () => {
@@ -200,7 +184,7 @@ export default function Devedores() {
   const isLoading = visao === "devedores" ? loadingDevedores : loadingCobrancas;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5">
+    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-secondary/5">
       {/* Header */}
       <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto px-4 py-4">
@@ -219,13 +203,6 @@ export default function Devedores() {
                   {visao === "devedores" ? "Gestão de inadimplentes" : "Gestão de dívidas em aberto"}
                 </p>
               </div>
-            </div>
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <p className="text-sm font-medium">{user?.name}</p>
-                <p className="text-xs text-muted-foreground">{user?.role}</p>
-              </div>
-              <Button variant="outline" onClick={() => logout()}>Sair</Button>
             </div>
           </div>
         </div>
@@ -301,14 +278,14 @@ export default function Devedores() {
                 {/* Novo */}
                 {visao === "devedores" && can("devedores", "criar") && (
                   <Link href="/devedores/novo">
-                    <Button className="bg-accent hover:bg-accent/90 text-accent-foreground">
+                    <Button className="bg-secondary hover:bg-secondary/90 text-secondary-foreground">
                       <Plus className="mr-2 h-4 w-4" />Novo Devedor
                     </Button>
                   </Link>
                 )}
                 {visao === "cobrancas" && can("cobrancas", "criar") && (
                   <Link href="/processos/novo">
-                    <Button className="bg-accent hover:bg-accent/90 text-accent-foreground">
+                    <Button className="bg-secondary hover:bg-secondary/90 text-secondary-foreground">
                       <Plus className="mr-2 h-4 w-4" />Nova Dívida
                     </Button>
                   </Link>
@@ -430,7 +407,7 @@ export default function Devedores() {
                   </p>
                   {!searchTerm && (user?.role === "admin" || user?.role === "sindico") && (
                     <Link href="/devedores/novo">
-                      <Button className="bg-accent hover:bg-accent/90 text-accent-foreground">
+                      <Button className="bg-secondary hover:bg-secondary/90 text-secondary-foreground">
                         <Plus className="mr-2 h-4 w-4" />Cadastrar Primeiro Devedor
                       </Button>
                     </Link>
@@ -460,6 +437,7 @@ export default function Devedores() {
                         <TableHead>Descrição</TableHead>
                         <TableHead>Mês Ref.</TableHead>
                         <TableHead>Vencimento</TableHead>
+                        <TableHead>Atraso</TableHead>
                         <TableHead>Valor Original</TableHead>
                         <TableHead>Valor Atualizado</TableHead>
                         <TableHead>Status</TableHead>
@@ -488,6 +466,16 @@ export default function Devedores() {
                             <TableCell>{cob.description || "-"}</TableCell>
                             <TableCell>{cob.monthReference || "-"}</TableCell>
                             <TableCell>{formatarDataVencimento(cob.dueDate)}</TableCell>
+                            <TableCell>
+                              {cob.status === "pago" || cob.status === "cancelado" ? (
+                                <span className="text-xs text-muted-foreground">-</span>
+                              ) : (
+                                <ReguaAtraso
+                                  vencimento={cob.dueDate}
+                                  etapa={cob.status === "judicial" ? "juridico" : cob.status === "acordo" || cob.status === "em_acordo" ? "acordo" : undefined}
+                                />
+                              )}
+                            </TableCell>
                             <TableCell className="font-semibold">
                               R$ {(cob.amount / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                             </TableCell>
@@ -541,7 +529,7 @@ export default function Devedores() {
                   </p>
                   {!searchTerm && (user?.role === "admin" || user?.role === "sindico") && (
                     <Link href="/processos/novo">
-                      <Button className="bg-accent hover:bg-accent/90 text-accent-foreground">
+                      <Button className="bg-secondary hover:bg-secondary/90 text-secondary-foreground">
                         <Plus className="mr-2 h-4 w-4" />Cadastrar Primeira Dívida
                       </Button>
                     </Link>

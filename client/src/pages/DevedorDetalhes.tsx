@@ -1,4 +1,5 @@
 import { BtgBoletoParcela } from "@/components/btg/BtgBoletoParcela";
+import { StatusCobranca } from "@/components/cobranca/StatusCobranca";
 import { useAuth } from "@/_core/hooks/useAuth";
 import React from "react";
 import { getDevedorIdentificador } from "@/lib/devedorUtils";
@@ -282,7 +283,7 @@ export default function DevedorDetalhes() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5">
+    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-secondary/5">
       {/* Header */}
       <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-10">
         <div className="container px-4 py-4">
@@ -765,7 +766,7 @@ export default function DevedorDetalhes() {
                 ) : (
                   <div className="space-y-3">
                     {(atendimentosDevedor as any[]).map((at: any) => (
-                      <div key={at.id} className="border rounded-lg p-4 bg-card hover:bg-accent/30 transition-colors">
+                      <div key={at.id} className="border rounded-lg p-4 bg-card hover:bg-secondary/30 transition-colors">
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-2">
                             <div
@@ -1405,7 +1406,7 @@ function CobrancasTabela({
                         const temSnapshot = isParcela && cob.snapshotPrincipal != null;
                         return (
                           <React.Fragment key={`${isParcela ? "p" : "c"}-${cob.id}`}>
-                          <TableRow className={isParcela ? "bg-blue-50/40" : ""}>
+                          <TableRow className={isParcela ? "bg-st-acordo/5" : ""}>
                             {podeExcluir && (
                               <TableCell className="w-8">
                                 {!isParcela && (
@@ -1444,12 +1445,11 @@ function CobrancasTabela({
                             <TableCell>{formatarMoeda(breakdown.correcaoMonetaria)}</TableCell>
                             <TableCell className="font-semibold">{formatarMoeda(breakdown.valorTotal)}</TableCell>
                             <TableCell>
-                              <Badge
-                                variant={cob.status === "pago" ? "outline" : cob.status === "atrasado" ? "destructive" : "default"}
-                                className={`text-xs ${isParcela && cob.status === "pendente" ? "bg-blue-100 text-blue-800 border-blue-300" : ""}`}
-                              >
-                                {statusLabel[cob.status] ?? cob.status}
-                              </Badge>
+                              <StatusCobranca
+                                status={cob.status}
+                                label={statusLabel[cob.status] ?? cob.status}
+                                etapa={isParcela && cob.status === "pendente" ? "acordo" : undefined}
+                              />
                             </TableCell>
                             <TableCell>
                               {isParcela

@@ -238,7 +238,7 @@ export default function CentralIntimacoes() {
                 className={`w-full text-left rounded-lg border p-3 transition-all hover:shadow-sm ${
                   intimacaoSelecionadaId === intimacao.id
                     ? "border-primary bg-primary/5 shadow-sm"
-                    : "border-border bg-card hover:bg-accent/30"
+                    : "border-border bg-card hover:bg-secondary/30"
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">

@@ -13,7 +13,7 @@ export default function UsuariosPerfis() {
   const [location, navigate] = useLocation();
   const aba = location.startsWith("/admin/perfis") ? "perfis" : "usuarios";
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5">
+    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-secondary/5">
       <div className="container mx-auto space-y-6 px-4 py-6">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-primary">

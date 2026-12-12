@@ -95,7 +95,7 @@ export default function TentativaForm() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5">
+    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-secondary/5">
       {/* Header */}
       <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto px-4 py-4">
@@ -108,15 +108,6 @@ export default function TentativaForm() {
                 <h1 className="text-2xl font-bold text-primary">Registrar Tentativa</h1>
                 <p className="text-sm text-muted-foreground">{getDevedorIdentificador(devedor)} - Unidade {devedor.unitNumber}</p>
               </div>
-            </div>
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <p className="text-sm font-medium">{user?.name}</p>
-                <p className="text-xs text-muted-foreground">{user?.role}</p>
-              </div>
-              <Button variant="outline" onClick={() => logout()}>
-                Sair
-              </Button>
             </div>
           </div>
         </div>
@@ -229,7 +220,7 @@ export default function TentativaForm() {
                 <Button
                   type="submit"
                   disabled={createMutation.isPending}
-                  className="flex-1 bg-accent hover:bg-accent/90 text-accent-foreground"
+                  className="flex-1 bg-secondary hover:bg-secondary/90 text-secondary-foreground"
                 >
                   {createMutation.isPending ? (
                     <>

@@ -208,7 +208,7 @@ export default function AdvogadoDashboard() {
               prazosUrgentes.map((prazo) => (
                 <div
                   key={prazo.id}
-                  className="flex items-start justify-between gap-2 p-3 rounded-lg border bg-card hover:bg-accent/30 transition-colors cursor-pointer"
+                  className="flex items-start justify-between gap-2 p-3 rounded-lg border bg-card hover:bg-secondary/30 transition-colors cursor-pointer"
                   onClick={() => setLocation("/admin/juridico/prazos")}
                 >
                   <div className="flex-1 min-w-0">
@@ -254,7 +254,7 @@ export default function AdvogadoDashboard() {
               processosAtivos.slice(0, 8).map((proc) => (
                 <div
                   key={proc.id}
-                  className="flex items-start justify-between gap-2 p-3 rounded-lg border bg-card hover:bg-accent/30 transition-colors cursor-pointer"
+                  className="flex items-start justify-between gap-2 p-3 rounded-lg border bg-card hover:bg-secondary/30 transition-colors cursor-pointer"
                   onClick={() => setLocation(`/admin/juridico/processos/${proc.id}`)}
                 >
                   <div className="flex-1 min-w-0">

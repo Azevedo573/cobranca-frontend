@@ -160,11 +160,6 @@ export default function SindicoDashboard() {
               <button onClick={() => refetchKpis()} className="p-1.5 rounded-md hover:bg-muted transition-colors">
                 <RefreshCw className="h-4 w-4 text-muted-foreground" />
               </button>
-              <div className="hidden sm:block text-right">
-                <p className="text-sm font-medium">{user?.name}</p>
-                <p className="text-xs text-muted-foreground capitalize">{user?.role}</p>
-              </div>
-              <Button variant="outline" size="sm" onClick={() => logout()}>Sair</Button>
             </div>
           </div>
         </div>

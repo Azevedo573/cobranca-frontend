@@ -1,4 +1,5 @@
 import { useAuth } from "@/_core/hooks/useAuth";
+import { StatusCobranca } from "@/components/cobranca/StatusCobranca";
 import { getDevedorIdentificador } from "@/lib/devedorUtils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -58,16 +59,7 @@ export default function CobrancaDetalhes() {
     );
   }, [cobranca, taxas, calcularValorDevido]);
 
-  const getStatusBadge = (status: string) => {
-    const variants: Record<string, { variant: "default" | "secondary" | "outline" | "destructive"; label: string }> = {
-      pendente: { variant: "destructive", label: "Pendente" },
-      em_cobranca: { variant: "default", label: "Em Cobrança" },
-      pago: { variant: "outline", label: "Pago" },
-      acordo: { variant: "secondary", label: "Acordo" },
-    };
-    const config = variants[status] || { variant: "outline" as const, label: status };
-    return <Badge variant={config.variant}>{config.label}</Badge>;
-  };
+  const getStatusBadge = (status: string) => <StatusCobranca status={status} />;
 
   if (isLoading) {
     return (
@@ -94,7 +86,7 @@ export default function CobrancaDetalhes() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5">
+    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-secondary/5">
       {/* Header */}
       <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto px-4 py-4">
@@ -109,15 +101,6 @@ export default function CobrancaDetalhes() {
                 <h1 className="text-2xl font-bold text-primary">Detalhes da Cobrança</h1>
                 <p className="text-sm text-muted-foreground">{cobranca.description || "Sem descrição"}</p>
               </div>
-            </div>
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <p className="text-sm font-medium">{user?.name}</p>
-                <p className="text-xs text-muted-foreground">{user?.role}</p>
-              </div>
-              <Button variant="outline" onClick={() => logout()}>
-                Sair
-              </Button>
             </div>
           </div>
         </div>
