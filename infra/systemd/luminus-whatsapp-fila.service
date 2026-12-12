@@ -10,7 +10,10 @@ Group=cobranca
 WorkingDirectory=/var/www/cobranca
 Environment=NODE_ENV=production
 EnvironmentFile=/var/www/cobranca/.env
-ExecStart=/usr/bin/flock -n /run/luminus-whatsapp-fila.lock /usr/bin/env pnpm exec tsx scripts/processar-whatsapp-fila.mjs
+# A trava fica numa pasta própria em /run, criada pelo systemd com dono cobranca (o usuário não escreve em /run).
+RuntimeDirectory=luminus-whatsapp-fila
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/flock -n /run/luminus-whatsapp-fila/lock /usr/bin/env pnpm exec tsx scripts/processar-whatsapp-fila.mjs
 StandardOutput=journal
 StandardError=journal
 NoNewPrivileges=true
