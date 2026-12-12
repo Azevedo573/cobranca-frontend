@@ -160,3 +160,46 @@ export function situacaoPrazo(c: {
   if (restante <= 2 * HORA_MS) return "vencendo";
   return "no_prazo";
 }
+
+// ─── Integração com cobrança e jurídico ──────────────────────────────────────
+
+/** Título da tarefa de cobrança criada automaticamente, por assunto do chamado. */
+export const TAREFA_COBRANCA_POR_ASSUNTO: Record<string, string> = {
+  segunda_via: "Emitir e enviar a 2ª via do boleto",
+  informar_pagamento: "Conferir o pagamento informado e dar baixa",
+  duvida_devedor: "Responder a dúvida sobre unidade/devedor",
+  acordo: "Analisar o pedido de acordo",
+  novos_inadimplentes: "Incluir os novos inadimplentes na cobrança",
+  outro: "Atender o pedido de cobrança",
+};
+
+/** Tipo da demanda jurídica criada a partir do assunto do chamado. */
+export const TIPO_DEMANDA_POR_ASSUNTO: Record<string, string> = {
+  notificacao: "notificacao",
+  assembleia: "assembleia",
+  contrato: "contratos",
+  acao_judicial: "processo",
+  consulta: "parecer",
+  outro: "outro",
+};
+
+export const TITULO_TAREFA_JURIDICA_INICIAL = "Analisar o pedido do condomínio";
+
+export const STATUS_TAREFA_COBRANCA = {
+  pendente: "Pendente",
+  em_andamento: "Em andamento",
+  concluida: "Concluída",
+  cancelada: "Cancelada",
+} as const;
+export type StatusTarefaCobranca = keyof typeof STATUS_TAREFA_COBRANCA;
+export const STATUS_TAREFA_COBRANCA_ABERTOS: StatusTarefaCobranca[] = ["pendente", "em_andamento"];
+
+/** Área que recebe trabalho automático ao abrir um chamado (administrativo fica só na fila). */
+export function areaGeraTrabalho(area: string): "cobranca" | "juridico" | null {
+  return area === "cobranca" || area === "juridico" ? area : null;
+}
+
+export function tituloTarefaCobranca(assunto: string, protocolo: string | null): string {
+  const base = TAREFA_COBRANCA_POR_ASSUNTO[assunto] ?? TAREFA_COBRANCA_POR_ASSUNTO.outro;
+  return protocolo ? `${base} (${protocolo})` : base;
+}

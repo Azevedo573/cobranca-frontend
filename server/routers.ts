@@ -13,6 +13,7 @@ import { logAudit, auditLoginSuccess, auditLoginFailed, auditLogout } from "./au
 import { atendimentoRouter } from "./routers/atendimento";
 import { chamadosRouter } from "./routers/chamados";
 import { portalSindicoRouter } from "./routers/portal-sindico";
+import { tarefasCobrancaRouter } from "./routers/tarefas-cobranca";
 import { fluxosRouter } from "./routers/fluxos";
 import { btgRouter } from "./routers/btg";
 import { btgV2Router } from "./routers/btg-v2";
@@ -129,6 +130,7 @@ export const appRouter = router({
   atendimento: atendimentoRouter,
   chamados: chamadosRouter,
   portalSindico: portalSindicoRouter,
+  tarefasCobranca: tarefasCobrancaRouter,
   fluxos: fluxosRouter,
   btg: btgRouter,
   btgV2: btgV2Router,

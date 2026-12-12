@@ -3261,7 +3261,7 @@ Referências: docs/specs/SPEC-documentos-dados-condominio-2026-11-17.md e tasks/
 - [x] Acessos dos síndicos (admin): convidar síndico (cria usuário + link de 72 h para criar a senha) e reenviar convite
 - [x] Permissão nova "Central de Chamados" (módulo `chamados`) para perfis de colaborador/advogado; admin, cobrador e síndico entram direto
 - [x] `/juridico/solicitacoes` redireciona para `/chamados` (o módulo antigo não tinha registros)
-- [ ] Fase 2: converter chamado jurídico em demanda e vincular a devedor/cobrança
+- [x] Fase 2: chamado gera trabalho — cobrança → tarefa de cobrança; jurídico → demanda (ver seção abaixo)
 - [ ] Fase 3: WhatsApp — vincular grupo ↔ condomínio, avisos no grupo e abertura por `#chamado` (hoje a VPS não recebe mensagens de grupos)
 - [ ] Fase 4: indicadores por condomínio e por área
 
@@ -3273,3 +3273,13 @@ Referências: docs/specs/SPEC-documentos-dados-condominio-2026-11-17.md e tasks/
 - [x] Usuários e Perfis mostra a equipe do escritório por padrão; síndicos só para consulta, com atalho para o condomínio; sem botão "Admin Principal"
 - [x] Central de Chamados → "Acessos dos síndicos" virou visão geral (sem cadastro paralelo)
 - [x] Sem migração de banco — `scripts/deploy-portal-sindico-vps.sh`
+
+## Chamados integrados à cobrança e ao jurídico (tarefas)
+- [x] Chamado de cobrança abre automaticamente uma tarefa na fila "Tarefas da cobrança" (título conforme o assunto, prazo = prazo de resposta do chamado)
+- [x] Chamado jurídico abre automaticamente uma demanda em "Demandas recebidas" com a tarefa "Analisar o pedido do condomínio" (equipe: `CHAMADOS_EQUIPE_JURIDICA_ID` ou a única equipe ativa)
+- [x] Painel "Tarefas e demandas" no chamado: assumir/iniciar/concluir, nova tarefa de cobrança, gerar demanda jurídica
+- [x] Tela "Tarefas da cobrança" (Minhas / Na fila / Todas, atrasadas, responsável, concluir com observação); cobrador em "Minhas tarefas" vai direto para ela
+- [x] Conclusão (última tarefa de cobrança ou demanda movida para a coluna de saída) → nota interna + e-mail ao responsável do chamado; o escritório responde e resolve
+- [x] Responsável do chamado herda as tarefas de cobrança sem dono; chamado cancelado cancela as tarefas abertas e registra na demanda
+- [x] Demanda com tarefas pendentes sem responsável pode trocar de equipe (antes bloqueava qualquer tarefa)
+- [x] Migração 0112 (tarefasCobranca, chamadoDemandas — só criação) + `scripts/aplicar-migracao-0112-tarefas-chamados.mjs` + `scripts/deploy-chamados-tarefas-vps.sh`

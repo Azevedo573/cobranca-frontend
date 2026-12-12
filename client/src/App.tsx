@@ -46,6 +46,7 @@ import Vencimentos from "./pages/Vencimentos";
 import CobrancaAtiva from "./pages/operacoes/CobrancaAtiva";
 import CobrancaPassiva from "./pages/operacoes/CobrancaPassiva";
 import Operacoes from "./pages/operacoes/Operacoes";
+import TarefasCobranca from "./pages/cobranca/TarefasCobranca";
 import ConfiguracaoBoleto from "./pages/admin/ConfiguracaoBoleto";
 import EmailConfig from "./pages/configuracoes/EmailConfig";
 import RetornoCNAB from "./pages/admin/RetornoCNAB";
@@ -357,6 +358,9 @@ function Router() {
       {/* Rotas de Operações de Cobrança */}
       <Route path="/operacoes">
         {() => <PermissionRoute component={Operacoes} allowedRoles={["admin", "cobrador", "colaborador", "advogado"]} requiredModulo="cobrancas" />}
+      </Route>
+      <Route path="/cobranca/tarefas">
+        {() => <PermissionRoute component={TarefasCobranca} allowedRoles={["admin", "cobrador", "colaborador", "advogado"]} requiredModulo="cobrancas" />}
       </Route>
       {/* Rotas legadas — redirecionam para a tela unificada */}
       <Route path="/operacoes/cobranca-ativa">

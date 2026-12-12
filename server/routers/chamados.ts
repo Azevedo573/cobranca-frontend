@@ -5,6 +5,7 @@ import { logAudit } from "../audit";
 import { AREAS_IDS, STATUS_IDS, type AreaChamado } from "../../shared/chamados";
 import * as svc from "../chamados";
 import * as avisos from "../chamados-avisos";
+import * as trabalho from "../chamados-tarefas";
 
 const areaZ = z.enum(AREAS_IDS as [AreaChamado, ...AreaChamado[]]);
 const statusZ = z.enum(STATUS_IDS as [typeof STATUS_IDS[number], ...typeof STATUS_IDS[number][]]);
@@ -71,6 +72,8 @@ export const chamadosRouter = router({
         condominioId: r.condominioId, condominioNome: r.condominioNome,
         afterData: { area: input.area, assunto: input.assunto, prioridade: input.prioridade, lado: r.lado, anexos: input.anexos?.length ?? 0 },
       });
+      // Cobrança → tarefa na fila da cobrança; jurídico → demanda em "Demandas recebidas" (falha vira nota interna).
+      await trabalho.gerarTrabalhoDoChamado(r.id, r.lado === "escritorio" ? a.id : null);
       const base = avisos.urlBaseDoPedido(ctx.req as any);
       const resumo: avisos.ChamadoResumo = {
         id: r.id, protocolo: r.protocolo, condominioId: r.condominioId, condominioNome: r.condominioNome,
@@ -122,6 +125,9 @@ export const chamadosRouter = router({
         beforeData: { status: c.status, responsavelId: c.responsavelId, prioridade: c.prioridade, area: c.area, assunto: c.assunto },
         afterData: r.mudancas,
       });
+      if (r.mudancas.area) await trabalho.gerarTrabalhoDoChamado(Number(c.id), a.id);
+      if (r.novoResponsavel) await trabalho.aoAtribuirChamado(Number(c.id), r.novoResponsavel.id);
+      if (r.statusNovo === "cancelado") await trabalho.aoCancelarChamado(Number(c.id), a.id);
       const base = avisos.urlBaseDoPedido(ctx.req as any);
       const resumo: avisos.ChamadoResumo = {
         ...c, id: Number(c.id), area: (input.area ?? c.area), assunto: (r.mudancas.assunto as string | undefined) ?? c.assunto,
@@ -146,7 +152,39 @@ export const chamadosRouter = router({
         action: "update", entity: "chamado", entityId: String(input.id), entityLabel: r.chamado.protocolo ?? undefined,
         condominioId: r.chamado.condominioId, beforeData: { status: r.chamado.status }, afterData: { status: "cancelado", por: "condominio" },
       });
+      await trabalho.aoCancelarChamado(input.id, ctx.user.id);
       return { ok: true };
+    }),
+
+  // ── Trabalho gerado pelo chamado (somente escritório) ──
+  trabalho: ver
+    .input(z.object({ id: z.number().int().positive() }))
+    .query(({ ctx, input }) => trabalho.trabalhoDoChamado(ator(ctx.user), input.id)),
+
+  criarTarefaCobranca: editar
+    .input(z.object({
+      chamadoId: z.number().int().positive(),
+      titulo: z.string().trim().min(3).max(255),
+      descricao: z.string().max(5000).optional().nullable(),
+      responsavelId: z.number().int().positive().nullable().optional(),
+      devedorId: z.number().int().positive().nullable().optional(),
+      prazo: z.string().datetime({ offset: true }).nullable().optional(),
+      prioridade: z.enum(["normal", "urgente"]).optional(),
+    }))
+    .mutation(async ({ ctx, input }) => {
+      const r = await trabalho.criarTarefaCobranca(ator(ctx.user), input);
+      await logAudit(ctx, { action: "create", entity: "chamado", entityId: String(input.chamadoId), condominioId: r.condominioId,
+        afterData: { evento: "tarefa_cobranca_criada", tarefaId: r.id, titulo: input.titulo, responsavelId: input.responsavelId ?? null } });
+      return { id: r.id };
+    }),
+
+  gerarDemanda: editar
+    .input(z.object({ chamadoId: z.number().int().positive() }))
+    .mutation(async ({ ctx, input }) => {
+      const r = await trabalho.gerarDemandaManual(ator(ctx.user), input.chamadoId);
+      await logAudit(ctx, { action: "create", entity: "chamado", entityId: String(input.chamadoId), condominioId: r.condominioId,
+        afterData: { evento: "demanda_juridica_gerada", demandaId: r.demandaId, numero: r.numero } });
+      return { demandaId: r.demandaId, numero: r.numero };
     }),
 });
 

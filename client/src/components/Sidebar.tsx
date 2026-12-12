@@ -130,6 +130,7 @@ const menuGroups: MenuGroup[] = [
     // modulo removido: controle granular agora é feito por item via rbacModulo
     items: [
       { label: "Operações", href: "/operacoes", icon: PhoneCall, roles: ["admin", "cobrador", "colaborador", "advogado"], rbacModulo: "cobrancas" },
+      { label: "Tarefas da cobrança", href: "/cobranca/tarefas", icon: ListTodo, roles: ["admin", "cobrador", "colaborador", "advogado"], rbacModulo: "cobrancas" },
       { label: "Devedores", href: "/devedores", icon: UserCircle, roles: ["admin", "sindico", "cobrador", "colaborador", "advogado"], rbacModulo: "devedores" },
       { label: "Acordos", href: "/acordos", icon: HandshakeIcon, roles: ["admin", "sindico", "cobrador", "colaborador", "advogado"], rbacModulo: "acordos" },
       { label: "Vencimentos Próximos", href: "/vencimentos", icon: Calendar, roles: ["admin", "sindico", "cobrador", "colaborador", "advogado"], rbacModulo: "cobrancas" },
