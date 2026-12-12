@@ -40,6 +40,13 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-st-vencendo: var(--st-vencendo);
+  --color-st-atraso: var(--st-atraso);
+  --color-st-critico: var(--st-critico);
+  --color-st-acordo: var(--st-acordo);
+  --color-st-juridico: var(--st-juridico);
+  --color-st-pago: var(--st-pago);
+  --color-st-neutro: var(--st-neutro);
 }
 
 :root {
@@ -63,6 +70,14 @@
   --sidebar: #FFFFFF; --sidebar-foreground: #1C2433;
   --sidebar-accent: #EAF0F7; --sidebar-accent-foreground: #0F2742;
   --sidebar-border: #DDE3EA; --sidebar-ring: #2F6FB3;
+  /* Status da cobrança: uma cor por etapa, igual em todas as telas */
+  --st-vencendo: #B4690E;
+  --st-atraso: #C2410C;
+  --st-critico: #B42318;
+  --st-acordo: #157A4A;
+  --st-juridico: #0F2742;
+  --st-pago: #2F6FB3;
+  --st-neutro: #5B6B82;
 }
 
 .dark {
@@ -80,6 +95,13 @@
   --sidebar: #111B29; --sidebar-foreground: #D5DDE8;
   --sidebar-accent: #1F2E42; --sidebar-accent-foreground: #E6EBF2;
   --sidebar-border: #26354A; --sidebar-ring: #8FB8E8;
+  --st-vencendo: #E3A84F;
+  --st-atraso: #F08A4B;
+  --st-critico: #F0705F;
+  --st-acordo: #4DB383;
+  --st-juridico: #A9C4E8;
+  --st-pago: #8FB8E8;
+  --st-neutro: #9AA8BA;
 }
 
 @layer base {

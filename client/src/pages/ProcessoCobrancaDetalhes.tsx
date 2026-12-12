@@ -1,4 +1,5 @@
 import { useAuth } from "@/_core/hooks/useAuth";
+import { StatusCobranca } from "@/components/cobranca/StatusCobranca";
 import { getDevedorIdentificador } from "@/lib/devedorUtils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -58,16 +59,7 @@ export default function CobrancaDetalhes() {
     );
   }, [cobranca, taxas, calcularValorDevido]);
 
-  const getStatusBadge = (status: string) => {
-    const variants: Record<string, { variant: "default" | "secondary" | "outline" | "destructive"; label: string }> = {
-      pendente: { variant: "destructive", label: "Pendente" },
-      em_cobranca: { variant: "default", label: "Em Cobrança" },
-      pago: { variant: "outline", label: "Pago" },
-      acordo: { variant: "secondary", label: "Acordo" },
-    };
-    const config = variants[status] || { variant: "outline" as const, label: status };
-    return <Badge variant={config.variant}>{config.label}</Badge>;
-  };
+  const getStatusBadge = (status: string) => <StatusCobranca status={status} />;
 
   if (isLoading) {
     return (

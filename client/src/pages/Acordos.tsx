@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { StatusCobranca, ReguaAtraso } from "@/components/cobranca/StatusCobranca";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -93,19 +94,8 @@ export default function Acordos() {
     return diff > 0 ? diff : 0;
   };
 
-  const getStatusBadge = (status: string) => {
-    const map: Record<string, { label: string; className: string }> = {
-      ativo: { label: "Ativo", className: "bg-green-100 text-green-800 border-green-200" },
-      pago: { label: "Pago", className: "bg-blue-100 text-blue-800 border-blue-200" },
-      cancelado: { label: "Cancelado", className: "bg-gray-100 text-gray-700 border-gray-200" },
-    };
-    const cfg = map[status] ?? { label: status, className: "bg-gray-100 text-gray-700" };
-    return (
-      <span className={`px-2 py-0.5 rounded-full text-xs font-medium border ${cfg.className}`}>
-        {cfg.label}
-      </span>
-    );
-  };
+  const getStatusBadge = (status: string) =>
+    status === "ativo" ? <StatusCobranca status={status} label="Em andamento" etapa="acordo" /> : <StatusCobranca status={status} />;
 
   // Stats
   const totalAtivos = acordos?.filter(a => a.status === "ativo").length ?? 0;
@@ -374,15 +364,13 @@ export default function Acordos() {
                           {parcelasVencidas.map((p) => {
                             const diasAtraso = calcularDiasAtraso(p.dataVencimento);
                             return (
-                              <TableRow key={p.parcelaId} className="bg-red-50/30">
+                              <TableRow key={p.parcelaId}>
                                 <TableCell className="font-medium">{p.devedorNome}</TableCell>
                                 <TableCell>Parcela {p.parcelaNumero}</TableCell>
                                 <TableCell>{formatCurrency(p.parcelaValor)}</TableCell>
                                 <TableCell>{formatDate(p.dataVencimento)}</TableCell>
                                 <TableCell>
-                                  <span className="text-red-700 font-semibold text-sm">
-                                    {diasAtraso} dia(s)
-                                  </span>
+                                  <ReguaAtraso dias={diasAtraso} limite={90} />
                                 </TableCell>
                                 <TableCell className="text-right">
                                   <div className="flex items-center justify-end gap-2">

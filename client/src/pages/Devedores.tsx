@@ -24,6 +24,7 @@ import { Users, FileText, Plus, Eye, ArrowLeft, Search, Pencil, Trash2, ListChec
 import { ExportExcelButton } from "@/components/ExportExcelButton";
 import { Pagination, paginateItems } from "@/components/Pagination";
 import { BadgePrioridade } from "@/components/BadgePrioridade";
+import { StatusCobranca, ReguaAtraso } from "@/components/cobranca/StatusCobranca";
 import { Link, useLocation } from "wouter";
 import { useState, useMemo } from "react";
 import { format } from "date-fns";
@@ -95,15 +96,7 @@ export default function Devedores() {
     );
   });
 
-  const getStatusDevedorBadge = (status: string) => {
-    const v: Record<string, { variant: "default" | "secondary" | "outline"; label: string }> = {
-      ativo: { variant: "default", label: "Ativo" },
-      acordo: { variant: "secondary", label: "Acordo" },
-      pago: { variant: "outline", label: "Pago" },
-    };
-    const c = v[status] || { variant: "outline" as const, label: status };
-    return <Badge variant={c.variant}>{c.label}</Badge>;
-  };
+  const getStatusDevedorBadge = (status: string) => <StatusCobranca status={status} />;
 
   // ── Dados: Cobranças ───────────────────────────────────────────────────────
   const { data: cobrancas, isLoading: loadingCobrancas } = trpc.cobrancas.list.useQuery(
@@ -167,16 +160,7 @@ export default function Devedores() {
     );
   });
 
-  const getStatusCobrancaBadge = (status: string) => {
-    const v: Record<string, { variant: "default" | "secondary" | "outline" | "destructive"; label: string }> = {
-      pendente: { variant: "destructive", label: "Pendente" },
-      em_cobranca: { variant: "default", label: "Em Cobrança" },
-      pago: { variant: "outline", label: "Pago" },
-      acordo: { variant: "secondary", label: "Acordo" },
-    };
-    const c = v[status] || { variant: "outline" as const, label: status };
-    return <Badge variant={c.variant}>{c.label}</Badge>;
-  };
+  const getStatusCobrancaBadge = (status: string) => <StatusCobranca status={status} />;
 
   // ── Helpers ────────────────────────────────────────────────────────────────
   const getDashboardUrl = () => {
@@ -460,6 +444,7 @@ export default function Devedores() {
                         <TableHead>Descrição</TableHead>
                         <TableHead>Mês Ref.</TableHead>
                         <TableHead>Vencimento</TableHead>
+                        <TableHead>Atraso</TableHead>
                         <TableHead>Valor Original</TableHead>
                         <TableHead>Valor Atualizado</TableHead>
                         <TableHead>Status</TableHead>
@@ -488,6 +473,16 @@ export default function Devedores() {
                             <TableCell>{cob.description || "-"}</TableCell>
                             <TableCell>{cob.monthReference || "-"}</TableCell>
                             <TableCell>{formatarDataVencimento(cob.dueDate)}</TableCell>
+                            <TableCell>
+                              {cob.status === "pago" || cob.status === "cancelado" ? (
+                                <span className="text-xs text-muted-foreground">-</span>
+                              ) : (
+                                <ReguaAtraso
+                                  vencimento={cob.dueDate}
+                                  etapa={cob.status === "judicial" ? "juridico" : cob.status === "acordo" || cob.status === "em_acordo" ? "acordo" : undefined}
+                                />
+                              )}
+                            </TableCell>
                             <TableCell className="font-semibold">
                               R$ {(cob.amount / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                             </TableCell>

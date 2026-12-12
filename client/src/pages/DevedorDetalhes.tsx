@@ -1,4 +1,5 @@
 import { BtgBoletoParcela } from "@/components/btg/BtgBoletoParcela";
+import { StatusCobranca } from "@/components/cobranca/StatusCobranca";
 import { useAuth } from "@/_core/hooks/useAuth";
 import React from "react";
 import { getDevedorIdentificador } from "@/lib/devedorUtils";
@@ -1405,7 +1406,7 @@ function CobrancasTabela({
                         const temSnapshot = isParcela && cob.snapshotPrincipal != null;
                         return (
                           <React.Fragment key={`${isParcela ? "p" : "c"}-${cob.id}`}>
-                          <TableRow className={isParcela ? "bg-blue-50/40" : ""}>
+                          <TableRow className={isParcela ? "bg-st-acordo/5" : ""}>
                             {podeExcluir && (
                               <TableCell className="w-8">
                                 {!isParcela && (
@@ -1444,12 +1445,11 @@ function CobrancasTabela({
                             <TableCell>{formatarMoeda(breakdown.correcaoMonetaria)}</TableCell>
                             <TableCell className="font-semibold">{formatarMoeda(breakdown.valorTotal)}</TableCell>
                             <TableCell>
-                              <Badge
-                                variant={cob.status === "pago" ? "outline" : cob.status === "atrasado" ? "destructive" : "default"}
-                                className={`text-xs ${isParcela && cob.status === "pendente" ? "bg-blue-100 text-blue-800 border-blue-300" : ""}`}
-                              >
-                                {statusLabel[cob.status] ?? cob.status}
-                              </Badge>
+                              <StatusCobranca
+                                status={cob.status}
+                                label={statusLabel[cob.status] ?? cob.status}
+                                etapa={isParcela && cob.status === "pendente" ? "acordo" : undefined}
+                              />
                             </TableCell>
                             <TableCell>
                               {isParcela
