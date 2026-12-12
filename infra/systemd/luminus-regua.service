@@ -10,7 +10,12 @@ Group=cobranca
 WorkingDirectory=/var/www/cobranca
 Environment=NODE_ENV=production
 EnvironmentFile=/var/www/cobranca/.env
-ExecStart=/usr/bin/flock -n /run/luminus-regua.lock /usr/bin/env pnpm exec tsx scripts/executar-regua.mjs
+# A trava fica numa pasta própria em /run, criada pelo systemd com dono cobranca (o usuário não escreve em /run).
+RuntimeDirectory=luminus-regua
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/flock -n /run/luminus-regua/lock /usr/bin/env pnpm exec tsx scripts/executar-regua.mjs
+# Segurança: uma execução travada é encerrada e não bloqueia as próximas.
+TimeoutStartSec=50min
 StandardOutput=journal
 StandardError=journal
 NoNewPrivileges=true
