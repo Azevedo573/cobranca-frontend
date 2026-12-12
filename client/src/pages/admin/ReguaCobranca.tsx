@@ -17,8 +17,9 @@ import { ReguaExecucaoDialog, TesteEmailEtapaDialog } from "@/components/regua/R
 import {
   Plus, Trash2, Edit, Play, ChevronDown, ChevronUp,
   MessageCircle, Mail, Phone, FileText, Bell,
-  Clock, AlertTriangle, Settings, Shield, History, Target, ListFilter, Send
+  Clock, AlertTriangle, Settings, Shield, History, Target, ListFilter, Send, Sparkles, Receipt
 } from "lucide-react";
+import { REGUAS_PADRAO } from "@shared/reguas-padrao";
 
 // ─── Constantes ────────────────────────────────────────────────────────────────
 
@@ -241,6 +242,20 @@ export default function ReguaCobranca() {
     onError: (e) => toast.error(`Erro ao atualizar: ${e.message}`),
   });
 
+  const criarPadrao = trpc.regua.criarPadrao.useMutation({
+    onSuccess: (r) => {
+      utils.regua.list.invalidate();
+      if (r.criadas.length) toast.success(`${r.criadas.length} régua(s) criada(s) desativada(s). Confira a prévia (▶) e ative quando estiver tudo certo.`);
+      else toast.info("As réguas padrão já existiam.");
+    },
+    onError: (e) => toast.error(`Erro ao criar réguas padrão: ${e.message}`),
+  });
+  const alternarAtiva = trpc.regua.update.useMutation({
+    onSuccess: (_r, v) => { utils.regua.list.invalidate(); toast.success(v.ativa ? "Régua ativada: passa a enviar na execução automática." : "Régua desativada."); },
+    onError: (e) => toast.error(`Erro ao atualizar: ${e.message}`),
+  });
+  const padroesFaltando = reguas ? REGUAS_PADRAO.filter(p => !(reguas as Regua[]).some(r => r.condominioId == null && r.nome === p.nome)) : [];
+
   const deleteRegua = trpc.regua.delete.useMutation({
     onSuccess: () => { utils.regua.list.invalidate(); toast.success("Régua excluída!"); },
     onError: (e) => toast.error(`Erro ao excluir: ${e.message}`),
@@ -452,7 +467,7 @@ export default function ReguaCobranca() {
           ["exigeDebitosAbertos", "Exige débitos originais em aberto"],
           ["exigeAcordoAtivo", "Exige acordo ativo"],
           ["exigeParcelaVencida", "Exige parcela de acordo vencida"],
-          ["exigeBoletoEmitido", "Exige boleto emitido"],
+          ["exigeBoletoEmitido", "Exige boleto emitido (BTG, remessa CNAB enviada ou PDF anexado)"],
           ["exigeProcessoJudicial", "Exige processo judicial / situação ajuizada"],
           ["exigeNegociacaoAndamento", "Exige negociação em andamento"],
         ] as [keyof typeof formRegua.criterios, string][]).map(([key, label]) => (
@@ -523,10 +538,32 @@ export default function ReguaCobranca() {
             Configure réguas flexíveis com abrangência global ou segmentada por condomínio, categoria e finalidade.
           </p>
         </div>
-        <Button onClick={() => { setFormRegua(defaultFormRegua()); setShowCreateRegua(true); }}>
-          <Plus className="w-4 h-4 mr-2" /> Nova Régua
-        </Button>
+        <div className="flex items-center gap-2 flex-wrap">
+          {padroesFaltando.length > 0 && (
+            <Button variant="outline" onClick={() => criarPadrao.mutate({})} disabled={criarPadrao.isPending}
+              title={`Cria: ${padroesFaltando.map(p => p.nome).join(" e ")}`}>
+              <Sparkles className="w-4 h-4 mr-2" /> {criarPadrao.isPending ? "Criando…" : "Criar réguas padrão"}
+            </Button>
+          )}
+          <Button onClick={() => { setFormRegua(defaultFormRegua()); setShowCreateRegua(true); }}>
+            <Plus className="w-4 h-4 mr-2" /> Nova Régua
+          </Button>
+        </div>
       </div>
+
+      {padroesFaltando.length > 0 && (
+        <Card className="border-dashed">
+          <CardContent className="py-4 text-sm space-y-1">
+            <p className="font-medium flex items-center gap-2"><Receipt className="w-4 h-4 text-primary" /> Réguas ligadas ao boleto</p>
+            <p className="text-muted-foreground">
+              <strong>Lembrete de vencimento</strong>: e-mail 10, 5 e 3 dias antes e no dia do vencimento.{" "}
+              <strong>Boleto em atraso</strong>: e-mail 1, 5, 15 e 30 dias depois do vencimento.
+              As duas só falam de boleto emitido (BTG, remessa CNAB enviada ou PDF anexado), levam o link/linha digitável do boleto
+              e param sozinhas quando o boleto é pago ou cancelado. São criadas desativadas: confira a prévia e ative.
+            </p>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Lista de Réguas */}
       {isLoading ? (
@@ -545,6 +582,8 @@ export default function ReguaCobranca() {
             const isExpanded = expandedRegua === regua.id;
             let finalidadesArr: string[] = [];
             try { if (regua.finalidades) finalidadesArr = JSON.parse(regua.finalidades); } catch {}
+            let ligadaAoBoleto = false;
+            try { ligadaAoBoleto = !!regua.criterios && JSON.parse(regua.criterios)?.exigeBoletoEmitido === true; } catch {}
 
             return (
               <Card key={regua.id} className={`transition-all ${(regua.ativa ?? 1) === 0 ? "opacity-60" : ""}`}>
@@ -553,12 +592,17 @@ export default function ReguaCobranca() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <CardTitle className="text-base">{regua.nome}</CardTitle>
-                        <Badge variant={(regua.ativa ?? 1) === 1 ? "default" : "secondary"}>
-                          {(regua.ativa ?? 1) === 1 ? "Ativa" : "Inativa"}
+                        <Badge variant="outline" className={(regua.ativa ?? 1) === 1 ? "bg-emerald-50 text-emerald-700 border-emerald-300" : "bg-slate-100 text-slate-600 border-slate-300"}>
+                          {(regua.ativa ?? 1) === 1 ? "Ativa" : "Desativada"}
                         </Badge>
                         {regua.prioridade ? (
                           <Badge variant="outline" className="text-xs">Prioridade {regua.prioridade}</Badge>
                         ) : null}
+                        {ligadaAoBoleto && (
+                          <Badge variant="outline" className="text-xs text-indigo-700 border-indigo-300" title="Só envia para boleto emitido; para quando o boleto é pago ou cancelado">
+                            <Receipt className="w-3 h-3 mr-1" /> Ligada ao boleto
+                          </Badge>
+                        )}
                       </div>
                       {regua.descricao && <CardDescription className="mt-1">{regua.descricao}</CardDescription>}
 
@@ -584,6 +628,15 @@ export default function ReguaCobranca() {
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
+                      <label className="flex items-center gap-1.5 text-xs text-muted-foreground mr-1" title={(regua.ativa ?? 1) === 1 ? "Desativar régua" : "Ativar régua (passa a enviar na execução automática)"}>
+                        <Switch checked={(regua.ativa ?? 1) === 1} disabled={alternarAtiva.isPending}
+                          aria-label={(regua.ativa ?? 1) === 1 ? "Desativar régua" : "Ativar régua"}
+                          onCheckedChange={v => {
+                            if (v && !confirm(`Ativar "${regua.nome}"? A partir da próxima execução automática os e-mails passam a ser enviados aos devedores. Recomendado: confira antes a prévia (▶).`)) return;
+                            alternarAtiva.mutate({ id: regua.id, ativa: v ? 1 : 0 });
+                          }} />
+                        {(regua.ativa ?? 1) === 1 ? "Ligada" : "Ligar"}
+                      </label>
                       <Button variant="ghost" size="sm" onClick={() => setShowHistorico(regua.id)} title="Histórico">
                         <History className="w-4 h-4" />
                       </Button>
@@ -965,7 +1018,8 @@ export default function ReguaCobranca() {
       {/* ─── Modal Histórico ─── */}
       {executandoRegua != null && (
         <ReguaExecucaoDialog
-          regua={{ id: executandoRegua, nome: (reguas as any[] | undefined)?.find(r => r.id === executandoRegua)?.nome ?? `#${executandoRegua}` }}
+          regua={{ id: executandoRegua, nome: (reguas as any[] | undefined)?.find(r => r.id === executandoRegua)?.nome ?? `#${executandoRegua}`,
+            ativa: ((reguas as any[] | undefined)?.find(r => r.id === executandoRegua)?.ativa ?? 1) === 1 }}
           onClose={() => setExecutandoRegua(null)}
         />
       )}
@@ -1021,7 +1075,7 @@ function HistoricoRegua({ reguaId }: { reguaId: number }) {
             )}
           </div>
           <div className="text-xs text-muted-foreground shrink-0 text-right">
-            <p>{d.diasInadimplencia} dias atraso</p>
+            <p>{d.diasInadimplencia < 0 ? `${-d.diasInadimplencia} dias antes do vencimento` : d.diasInadimplencia === 0 ? "no dia do vencimento" : `${d.diasInadimplencia} dias de atraso`}</p>
             <p>{new Date(d.dataDisparo).toLocaleString("pt-BR")}</p>
           </div>
         </div>

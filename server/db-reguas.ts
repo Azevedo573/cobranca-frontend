@@ -1,11 +1,12 @@
 import { getDb } from "./db";
 import { reguasCobranca, reguaPosicoes, reguaDisparos, cobrancas, devedores, tentativasCobranca, condominios } from "../drizzle/schema";
-import { eq, and, desc, inArray, isNotNull, gte } from "drizzle-orm";
+import { eq, and, desc, inArray, isNotNull, isNull, gte } from "drizzle-orm";
 import {
-  chaveGrupoEnvio, condominiosDaRegua, dentroDaFaixa, destinatariosDoDevedor, diasBloqueioContato, diasDeAtraso, estadoDisparos,
+  boletoPermiteDisparo, chaveGrupoEnvio, condominiosDaRegua, exigeBoletoDaRegua, dentroDaFaixa, destinatariosDoDevedor, diasBloqueioContato, diasDeAtraso, estadoDisparos,
   faixaDiasDaRegua, montarEmailRegua, planejarCobranca, renderizarTexto, statusAlvoDaRegua, STATUS_CONCLUIDOS,
   type DadosMensagem, type PosicaoMotor,
 } from "./regua-motor";
+import { boletosDasCobrancas, type BoletoDaCobranca } from "./regua-boletos";
 
 type TipoCobrancaRegua = "todos" | "condominio" | "salao_jogos" | "churrasqueira" | "cota_extra" | "multa" | "outros";
 type TipoAcao = "whatsapp" | "email" | "sms" | "carta" | "ligacao" | "notificacao_interna";
@@ -220,10 +221,16 @@ export type OpcoesExecucao = {
 export type PreviaDisparo = {
   devedorId: number; devedorNome: string; condominio: string; etapa: string; diasEtapa: number; canal: string;
   destinatarios: string[]; quantidadeDebitos: number; valorTotal: number; situacao: "enviar" | "sem_email" | "bloqueado_contato" | "adiado";
+  /** Situação do boleto de cada débito da mensagem (emitido, expirado, sem_boleto). */
+  boletos?: string[];
 };
 export type ResultadoExecucaoRegua = {
   disparosRealizados: number; disparosIgnorados: number; erros: string[];
   emailsEnviados: number; emailsComErro: number; semEmail: number; bloqueadosContato: number; adiados: number;
+  /** Cobranças que alcançaram uma etapa mas ficaram de fora porque a régua exige boleto emitido e não há boleto. */
+  semBoletoEmitido: number;
+  /** Cobranças retiradas porque o boleto foi pago ou cancelado (inclusive pago entre a leitura e o envio). */
+  boletoPagoOuCancelado: number;
   previa?: PreviaDisparo[];
   /** true quando outra execução (outro processo) já estava rodando esta régua: nada foi feito. */
   emExecucao?: boolean;
@@ -241,10 +248,13 @@ const pausa = (ms: number) => new Promise(r => setTimeout(r, ms));
  * Retorna null, sem executar fn, quando outra execução já detém a trava.
  */
 async function comTravaRegua<T>(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, reguaId: number, fn: () => Promise<T>): Promise<T | null> {
+  return comTravaMysql(db, `regua-cobranca:${reguaId}`, fn);
+}
+
+async function comTravaMysql<T>(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, nome: string, fn: () => Promise<T>): Promise<T | null> {
   const cliente: any = (db as any).$client;
   const pool = typeof cliente?.promise === "function" ? cliente.promise() : cliente;
   const conn = await pool.getConnection();
-  const nome = `regua-cobranca:${reguaId}`;
   try {
     const [linhas] = await conn.query("SELECT GET_LOCK(?, 0) AS ok", [nome]);
     if (Number((linhas as Array<{ ok: unknown }>)[0]?.ok) !== 1) return null;
@@ -263,7 +273,7 @@ export async function executarRegua(reguaId: number, condominioIdOuOpcoes?: numb
   if (!db) return executarReguaSemTrava(reguaId, opcoes);
   const resultado = await comTravaRegua(db, reguaId, () => executarReguaSemTrava(reguaId, opcoes));
   return resultado ?? { disparosRealizados: 0, disparosIgnorados: 0, erros: [], emailsEnviados: 0, emailsComErro: 0, semEmail: 0,
-    bloqueadosContato: 0, adiados: 0, emExecucao: true };
+    bloqueadosContato: 0, adiados: 0, semBoletoEmitido: 0, boletoPagoOuCancelado: 0, emExecucao: true };
 }
 
 async function executarReguaSemTrava(reguaId: number, opcoes: OpcoesExecucao): Promise<ResultadoExecucaoRegua> {
@@ -271,11 +281,12 @@ async function executarReguaSemTrava(reguaId: number, opcoes: OpcoesExecucao): P
   const orcamento = opcoes.orcamentoEmails ?? { restante: maxEmailsPorExecucao() };
   const intervalo = opcoes.intervaloEmailMs ?? intervaloEmailPadrao();
   const r: ResultadoExecucaoRegua = { disparosRealizados: 0, disparosIgnorados: 0, erros: [], emailsEnviados: 0, emailsComErro: 0,
-    semEmail: 0, bloqueadosContato: 0, adiados: 0, ...(simular ? { previa: [] } : {}) };
+    semEmail: 0, bloqueadosContato: 0, adiados: 0, semBoletoEmitido: 0, boletoPagoOuCancelado: 0, ...(simular ? { previa: [] } : {}) };
   const db = await getDb();
   if (!db) return { ...r, erros: ["DB não disponível"] };
   const regua = await getReguaById(reguaId);
-  if (!regua || !regua.ativa) return { ...r, erros: ["Régua não encontrada ou inativa"] };
+  // A prévia (simular) também vale para régua desativada: o escritório confere antes de ativar.
+  if (!regua || (!regua.ativa && !simular)) return { ...r, erros: ["Régua não encontrada ou inativa"] };
 
   const posicoes: PosicaoMotor[] = regua.posicoes.filter((p: { ativa: number | null }) => p.ativa);
   if (posicoes.length === 0) return { ...r, erros: ["Nenhuma posição ativa na régua"] };
@@ -284,6 +295,7 @@ async function executarReguaSemTrava(reguaId: number, opcoes: OpcoesExecucao): P
   if (condominiosAlvo && condominiosAlvo.length === 0) return { ...r, erros: ["Régua sem condomínios selecionados"] };
   const statusAlvo = statusAlvoDaRegua(regua.abrangenciaCategoria);
   const faixa = faixaDiasDaRegua(regua.criterios);
+  const exigeBoleto = exigeBoletoDaRegua(regua.criterios);
 
   const filtros = [inArray(cobrancas.status, statusAlvo), isNotNull(cobrancas.dueDate)];
   if (condominiosAlvo) filtros.push(inArray(cobrancas.condominioId, condominiosAlvo));
@@ -297,6 +309,8 @@ async function executarReguaSemTrava(reguaId: number, opcoes: OpcoesExecucao): P
     return r;
   }
 
+  // Status do boleto de cada cobrança: pago/cancelado param a régua; "exige boleto" pede boleto emitido.
+  const boletos = await boletosDasCobrancas(db, cobrancasAlvo.map(c => c.id));
   const devedorIds = Array.from(new Set(cobrancasAlvo.map(c => c.devedorId)));
   const devedoresMap = new Map((await db.select({ id: devedores.id, name: devedores.name, cpfCnpj: devedores.cpfCnpj,
     unitNumber: devedores.unitNumber, bloco: devedores.bloco, email: devedores.email, email2: devedores.email2, phone: devedores.phone })
@@ -329,6 +343,12 @@ async function executarReguaSemTrava(reguaId: number, opcoes: OpcoesExecucao): P
     if (!dentroDaFaixa(dias, faixa) || !devedoresMap.has(cobranca.devedorId)) continue;
     const plano = planejarCobranca(posicoes, dias, cobranca.id, estado);
     if (!plano.disparar) { r.disparosIgnorados++; continue; }
+    const boleto = boletos.get(cobranca.id);
+    const permitido = boletoPermiteDisparo(boleto?.situacao ?? "sem_boleto", exigeBoleto);
+    if (!permitido.ok) { // nada é gravado: se o boleto for emitido depois, a etapa ainda pode sair
+      if (permitido.motivo === "sem_boleto") r.semBoletoEmitido++; else r.boletoPagoOuCancelado++;
+      continue;
+    }
     if (bloqueados.has(cobranca.devedorId)) { devedoresAdiadosContato.add(cobranca.devedorId); continue; } // tenta de novo quando o intervalo passar
     const item: Item = { cobranca, dias, posicao: plano.disparar };
     plano.superadas.forEach(posicao => superadas.push({ posicao, item: { ...item, posicao } }));
@@ -345,14 +365,19 @@ async function executarReguaSemTrava(reguaId: number, opcoes: OpcoesExecucao): P
     return {
       nome: d.name ?? `${d.bloco ? d.bloco + " - " : ""}Unidade ${d.unitNumber}`, cpfCnpj: d.cpfCnpj, unidade: d.unitNumber, bloco: d.bloco,
       condominio: condNomes.get(itens[0].cobranca.condominioId) ?? "Condomínio",
-      debitos: itens.map(i => ({ valor: i.cobranca.amount, vencimento: i.cobranca.dueDate, referencia: i.cobranca.monthReference || i.cobranca.description, diasAtraso: i.dias })),
+      debitos: itens.map(i => {
+        const b = boletos.get(i.cobranca.id);
+        return { valor: i.cobranca.amount, vencimento: i.cobranca.dueDate, referencia: i.cobranca.monthReference || i.cobranca.description, diasAtraso: i.dias,
+          boletoUrl: b?.boletoUrl ?? null, linhaDigitavel: b?.linhaDigitavel ?? null, pixCopiaCola: b?.pixCopiaCola ?? null };
+      }),
     };
   };
   const previa = (g: { posicao: PosicaoMotor; devedorId: number; itens: Item[] }, situacao: PreviaDisparo["situacao"], destinatarios: string[] = []) => {
     if (!r.previa || r.previa.length >= LIMITE_PREVIA) return;
     const dm = dadosMensagem(g.devedorId, g.itens);
-    r.previa.push({ devedorId: g.devedorId, devedorNome: dm.nome, condominio: dm.condominio, etapa: g.posicao.titulo, diasEtapa: g.posicao.diasInadimplencia,
-      canal: g.posicao.tipoAcao, destinatarios, quantidadeDebitos: g.itens.length, valorTotal: dm.debitos.reduce((s, x) => s + x.valor, 0), situacao });
+    r.previa.push({ devedorId: g.devedorId, devedorNome: dm.nome, condominio: dm.condominio, etapa: renderizarTexto(g.posicao.titulo, dm), diasEtapa: g.posicao.diasInadimplencia,
+      canal: g.posicao.tipoAcao, destinatarios, quantidadeDebitos: g.itens.length, valorTotal: dm.debitos.reduce((s, x) => s + x.valor, 0), situacao,
+      boletos: g.itens.map(i => boletos.get(i.cobranca.id)?.situacao ?? "sem_boleto") });
   };
 
   const registrar = async (posicao: PosicaoMotor, item: Item, status: "pendente" | "enviado" | "erro" | "ignorado", mensagem: string | null, tentativaId: number | null = null) => {
@@ -386,10 +411,30 @@ async function executarReguaSemTrava(reguaId: number, opcoes: OpcoesExecucao): P
   const temWhatsapp = Array.from(grupos.values()).some(g => g.posicao.tipoAcao === "whatsapp");
   const [instanciaWhatsApp] = temWhatsapp ? await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.ativo, 1)).limit(1) : [];
 
+  /**
+   * Revalida o boleto imediatamente antes de enviar: um pagamento confirmado pelo banco (webhook) ou
+   * uma baixa feita enquanto a régua roda tira a cobrança do envio. Atualiza o mapa de boletos.
+   */
+  const aindaCobraveis = async (itens: Item[]): Promise<Item[]> => {
+    const atuais = await boletosDasCobrancas(db, itens.map(i => i.cobranca.id));
+    return itens.filter(i => {
+      const b: BoletoDaCobranca | undefined = atuais.get(i.cobranca.id);
+      const ok = !!b && (statusAlvo as string[]).includes(b.statusCobranca) && boletoPermiteDisparo(b.situacao, exigeBoleto).ok;
+      if (b) boletos.set(i.cobranca.id, b);
+      if (!ok) { r.boletoPagoOuCancelado++; r.disparosIgnorados++; }
+      return ok;
+    });
+  };
+
   let primeiroEmail = true;
   for (const g of Array.from(grupos.values())) {
-    const dm = dadosMensagem(g.devedorId, g.itens);
     try {
+      if (!simular) {
+        g.itens = await aindaCobraveis(g.itens);
+        if (!g.itens.length) continue;
+        g.posicao = g.itens.reduce((p, i) => (i.posicao.diasInadimplencia > p.diasInadimplencia ? i.posicao : p), g.itens[0].posicao);
+      }
+      const dm = dadosMensagem(g.devedorId, g.itens);
       if (g.posicao.tipoAcao === "email") {
         const destinatarios = destinatariosDoDevedor(devedoresMap.get(g.devedorId)!);
         if (!destinatarios.length) { r.semEmail++; previa(g, "sem_email"); continue; }
@@ -460,6 +505,47 @@ async function executarReguaSemTrava(reguaId: number, opcoes: OpcoesExecucao): P
 
   if (!simular) await db.update(reguasCobranca).set({ ultimaExecucao: new Date() }).where(eq(reguasCobranca.id, reguaId));
   return r;
+}
+
+// ===== RÉGUAS PADRÃO (vencimento e atraso do boleto) =====
+
+export type ResultadoReguasPadrao = { criadas: Array<{ id: number; nome: string }>; existentes: Array<{ id: number; nome: string }> };
+
+/**
+ * Cria as réguas padrão que ainda não existem (procura pelo nome entre as réguas globais).
+ * Idempotente e protegida por trava no MySQL contra cliques/execuções simultâneas.
+ * As réguas nascem DESATIVADAS, com e-mail em todas as etapas: nada é enviado até alguém ativar.
+ */
+export async function criarReguasPadrao(): Promise<ResultadoReguasPadrao> {
+  const db = await getDb();
+  if (!db) throw new Error("Banco de dados indisponível");
+  const { REGUAS_PADRAO } = await import("../shared/reguas-padrao");
+  const resultado = await comTravaMysql(db, "regua-cobranca:padrao", async () => {
+    const r: ResultadoReguasPadrao = { criadas: [], existentes: [] };
+    for (const padrao of REGUAS_PADRAO) {
+      const [existente] = await db.select({ id: reguasCobranca.id }).from(reguasCobranca)
+        .where(and(eq(reguasCobranca.nome, padrao.nome), isNull(reguasCobranca.condominioId))).limit(1);
+      if (existente) { r.existentes.push({ id: existente.id, nome: padrao.nome }); continue; }
+      const id = await db.transaction(async (tx) => {
+        const [res] = await tx.insert(reguasCobranca).values({
+          condominioId: null, nome: padrao.nome, descricao: padrao.descricao, tipoCobranca: "todos", ativa: 0,
+          abrangenciaCondominio: "todos", abrangenciaCategoria: "padrao", finalidades: JSON.stringify(["debitos_abertos"]),
+          criterios: JSON.stringify(padrao.criterios), regrasBloqueio: JSON.stringify(padrao.regrasBloqueio),
+          prioridade: padrao.prioridade, intervaloMinimoContatos: 0,
+        });
+        const reguaId = Number(res.insertId);
+        if (!reguaId) throw new Error("Falha ao criar a régua padrão");
+        await tx.insert(reguaPosicoes).values(padrao.posicoes.map((p, i) => ({
+          reguaId, diasInadimplencia: p.diasInadimplencia, tipoAcao: "email" as const, titulo: p.titulo, template: p.template, ordem: i, ativa: 1,
+        })));
+        return reguaId;
+      });
+      r.criadas.push({ id, nome: padrao.nome });
+    }
+    return r;
+  });
+  if (!resultado) throw new Error("As réguas padrão já estão sendo criadas por outra solicitação. Aguarde e atualize a página.");
+  return resultado;
 }
 
 /** Envia um e-mail de teste de uma etapa para um endereço informado, com dados de exemplo. */
