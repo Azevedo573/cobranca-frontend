@@ -56,11 +56,13 @@ import {
   Workflow,
   CalendarDays,
   LifeBuoy,
+  X,
 } from "lucide-react";
 import { Button } from "./ui/button";
+import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "./ui/command";
 import { useSidebarContext } from "./Layout";
 import { useTheme } from "@/contexts/ThemeContext";
-import { useState, useEffect } from "react";
+import { useState, useEffect, Fragment } from "react";
 import { trpc } from "@/lib/trpc";
 import { usePermissions, type Modulo } from "@/hooks/usePermissions";
 
@@ -294,10 +296,13 @@ const dashboardItems: MenuItem[] = [
   { label: "Painel Jurídico", href: "/advogado/dashboard", icon: LayoutDashboard, roles: ["advogado"] },
 ];
 
+/** Busca sem diferenciar maiúsculas e acentos ("juridico" acha "Jurídico"). */
+const normalizar = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
 export default function Sidebar() {
   const { user, logout } = useAuth();
-  const [location] = useLocation();
-  const { collapsed, setCollapsed } = useSidebarContext();
+  const [location, navigate] = useLocation();
+  const { collapsed, setCollapsed, mobile, mobileOpen, setMobileOpen } = useSidebarContext();
   const { theme, toggleTheme } = useTheme();
 
   // Buscar módulos ativos do condomínio do usuário
@@ -333,29 +338,10 @@ export default function Sidebar() {
     }
   });
 
-  // Estado de abertura de sub-grupos aninhados
-  const [openSubGroups, setOpenSubGroups] = useState<Record<string, boolean>>(() => {
-    try {
-      const saved = localStorage.getItem("sidebar-open-subgroups");
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
-
-  const toggleSubGroup = (key: string) => {
-    setOpenSubGroups((prev) => {
-      const next = { ...prev, [key]: !prev[key] };
-      localStorage.setItem("sidebar-open-subgroups", JSON.stringify(next));
-      return next;
-    });
-  };
-
   // Abrir automaticamente o grupo/sub-grupo que contém a rota ativa
   useEffect(() => {
     if (!user) return;
     const autoOpen: Record<string, boolean> = {};
-    const autoOpenSub: Record<string, boolean> = {};
     menuGroups.forEach((group) => {
       const hasActive = group.items.some(
         (item) => location === item.href || location.startsWith(item.href + "/")
@@ -368,7 +354,6 @@ export default function Sidebar() {
           );
           if (sgActive) {
             autoOpen[group.label] = true;
-            autoOpenSub[`${group.label}::${sg.label}`] = true;
           }
         });
       }
@@ -381,16 +366,30 @@ export default function Sidebar() {
         return next;
       });
     }
-    if (Object.keys(autoOpenSub).length > 0) {
-      setOpenSubGroups((prev) => {
-        const next = { ...prev, ...autoOpenSub };
-        localStorage.setItem("sidebar-open-subgroups", JSON.stringify(next));
-        return next;
-      });
-    }
   }, [location, user]);
 
+  // Busca rápida de telas (Ctrl+K / ⌘K)
+  const [buscaAberta, setBuscaAberta] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setBuscaAberta((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   if (!user) return null;
+
+  const itemVisivel = (item: { roles: string[]; rbacModulo?: string }) => {
+    if (!item.roles.includes(user.role)) return false;
+    if ((user.role === "colaborador" || user.role === "advogado") && item.rbacModulo) {
+      return colaboradorPodeVer(item.rbacModulo);
+    }
+    return true;
+  };
 
   const toggleGroup = (label: string) => {
     setOpenGroups((prev) => {
@@ -413,11 +412,36 @@ export default function Sidebar() {
   // Dashboard item para o role atual
   const dashboardItem = dashboardItems.find((d) => d.roles.includes(user.role));
 
+  // Telas que o usuário pode abrir, para a busca rápida
+  const gruposVisiveis = menuGroups
+    .filter((group) => group.roles.includes(user.role))
+    .filter((group) => !group.modulo || modulosEfetivos.includes(group.modulo))
+    .filter((group) => !group.modulo || group.modulo === "juridico" || colaboradorPodeVer(group.modulo));
+  const atalhos = gruposVisiveis
+    .map((group) => {
+      const itens = [
+        ...(group.subGroups ?? [])
+          .filter((sg) => sg.roles.includes(user.role) && (!sg.rbacModulo || itemVisivel({ roles: sg.roles, rbacModulo: sg.rbacModulo })))
+          .flatMap((sg) => sg.items.filter(itemVisivel)),
+        ...group.items.filter(itemVisivel),
+      ];
+      // a mesma rota pode aparecer duas vezes no menu (ex.: chamados)
+      const vistos = new Set<string>();
+      return { label: group.label, itens: itens.filter((i) => (vistos.has(i.href) ? false : (vistos.add(i.href), true))) };
+    })
+    .filter((g) => g.itens.length > 0);
+
+  const abrirTela = (href: string) => {
+    setBuscaAberta(false);
+    navigate(href);
+  };
+
   return (
     <aside
       className={cn(
         "fixed left-0 top-0 h-screen bg-card border-r border-border transition-all duration-300 z-40 flex flex-col",
-        collapsed ? "w-16" : "w-64"
+        collapsed ? "w-16" : "w-64",
+        mobile && (mobileOpen ? "translate-x-0 shadow-xl" : "-translate-x-full invisible")
       )}
     >
       {/* Header */}
@@ -431,10 +455,13 @@ export default function Sidebar() {
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => setCollapsed(!collapsed)}
+          onClick={() => (mobile ? setMobileOpen(false) : setCollapsed(!collapsed))}
           className="ml-auto flex-shrink-0"
+          aria-label={mobile ? "Fechar menu" : collapsed ? "Expandir menu" : "Recolher menu"}
         >
-          {collapsed ? (
+          {mobile ? (
+            <X className="h-4 w-4" />
+          ) : collapsed ? (
             <ChevronRight className="h-4 w-4" />
           ) : (
             <ChevronLeft className="h-4 w-4" />
@@ -442,8 +469,60 @@ export default function Sidebar() {
         </Button>
       </div>
 
+      {/* Busca rápida */}
+      <div className="px-2 pt-3">
+        <button
+          type="button"
+          onClick={() => setBuscaAberta(true)}
+          className={cn(
+            "w-full flex items-center gap-3 rounded-lg border border-border bg-background px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
+            collapsed && "justify-center px-0"
+          )}
+          title="Buscar tela (Ctrl+K)"
+          aria-label="Buscar tela"
+        >
+          <Search className="h-4 w-4 flex-shrink-0" />
+          {!collapsed && (
+            <>
+              <span className="flex-1 text-left">Buscar tela</span>
+              <kbd className="hidden md:inline rounded border border-border px-1.5 text-[11px] font-medium">Ctrl K</kbd>
+            </>
+          )}
+        </button>
+      </div>
+      <CommandDialog
+        open={buscaAberta}
+        onOpenChange={setBuscaAberta}
+        title="Buscar tela"
+        description="Digite o nome da tela que quer abrir"
+        filter={(value, busca) => (normalizar(value).includes(normalizar(busca)) ? 1 : 0)}
+      >
+        <CommandInput placeholder="Digite o nome da tela, por exemplo Acordos" />
+        <CommandList>
+          <CommandEmpty>Nenhuma tela com esse nome.</CommandEmpty>
+          {dashboardItem && (
+            <CommandGroup heading="Início">
+              <CommandItem value={dashboardItem.label} onSelect={() => abrirTela(dashboardItem.href)}>
+                <dashboardItem.icon className="h-4 w-4" />
+                {dashboardItem.label}
+              </CommandItem>
+            </CommandGroup>
+          )}
+          {atalhos.map((g) => (
+            <CommandGroup key={g.label} heading={g.label}>
+              {g.itens.map((item) => (
+                <CommandItem key={item.href + item.label} value={`${g.label} ${item.label}`} onSelect={() => abrirTela(item.href)}>
+                  <item.icon className="h-4 w-4" />
+                  {item.label}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ))}
+        </CommandList>
+      </CommandDialog>
+
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto py-4">
+      <nav className="flex-1 overflow-y-auto py-3">
         <ul className="space-y-0.5 px-2">
 
           {/* Dashboard — item direto sem grupo */}
@@ -456,7 +535,7 @@ export default function Sidebar() {
                   href={dashboardItem.href}
                   className={cn(
                     "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors",
-                    "hover:bg-secondary hover:text-secondary-foreground",
+                    "hover:bg-accent hover:text-accent-foreground",
                     active && "bg-primary text-primary-foreground hover:bg-primary/90",
                     collapsed && "justify-center"
                   )}
@@ -511,8 +590,8 @@ export default function Sidebar() {
                     onClick={() => !collapsed && toggleGroup(group.label)}
                     className={cn(
                       "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors text-left",
-                      "hover:bg-secondary hover:text-secondary-foreground",
-                      groupActive && !isOpen && "text-primary font-semibold dark:text-sky-300",
+                      "hover:bg-accent hover:text-accent-foreground",
+                      groupActive && !isOpen && "text-primary font-semibold",
                       collapsed && "justify-center"
                     )}
                     title={collapsed ? group.label : undefined}
@@ -547,9 +626,7 @@ export default function Sidebar() {
                           return true;
                         })
                         .map((sg) => {
-                          const SgIcon = sg.icon;
                           const sgKey = `${group.label}::${sg.label}`;
-                          const sgOpen = openSubGroups[sgKey] ?? false;
                           const sgVisibleItems = sg.items.filter((item) => {
                             if (!item.roles.includes(user.role)) return false;
                             if ((user.role === "colaborador" || user.role === "advogado") && item.rbacModulo) {
@@ -558,50 +635,32 @@ export default function Sidebar() {
                             return true;
                           });
                           if (sgVisibleItems.length === 0) return null;
-                          const sgActive = sgVisibleItems.some((item) => isItemActive(item.href));
+                          // Dois níveis só: o sub-grupo vira um título de seção dentro do grupo.
                           return (
-                            <li key={sgKey} className="mb-0.5">
-                              <button
-                                onClick={() => toggleSubGroup(sgKey)}
-                                className={cn(
-                                  "w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors text-left",
-                                  "hover:bg-secondary hover:text-secondary-foreground",
-                                  sgActive && !sgOpen && "text-primary font-semibold dark:text-sky-300"
-                                )}
-                              >
-                                <SgIcon className={cn("h-4 w-4 flex-shrink-0", sgActive && "text-primary")} />
-                                <span className="text-sm font-medium flex-1">{sg.label}</span>
-                                <ChevronDown
-                                  className={cn(
-                                    "h-3.5 w-3.5 flex-shrink-0 transition-transform duration-200 text-muted-foreground",
-                                    sgOpen && "rotate-180"
-                                  )}
-                                />
-                              </button>
-                              {sgOpen && (
-                                <ul className="mt-0.5 ml-3 pl-3 border-l border-border space-y-0.5">
-                                  {sgVisibleItems.map((item) => {
-                                    const ItemIcon = item.icon;
-                                    const active = isItemActive(item.href);
-                                    return (
-                                      <li key={item.href}>
-                                        <Link
-                                          href={item.href}
-                                          className={cn(
-                                            "flex items-center gap-2 px-2 py-1.5 rounded-lg transition-colors",
-                                            "hover:bg-secondary hover:text-secondary-foreground",
-                                            active && "bg-primary/10 text-primary font-medium dark:bg-primary/40 dark:text-sky-200"
-                                          )}
-                                        >
-                                          <ItemIcon className="h-3.5 w-3.5 flex-shrink-0" />
-                                          <span className="text-xs">{item.label}</span>
-                                        </Link>
-                                      </li>
-                                    );
-                                  })}
-                                </ul>
-                              )}
-                            </li>
+                            <Fragment key={sgKey}>
+                              <li className="px-2.5 pt-2.5 pb-0.5 text-xs font-medium text-muted-foreground" aria-hidden>
+                                {sg.label}
+                              </li>
+                              {sgVisibleItems.map((item) => {
+                                const ItemIcon = item.icon;
+                                const active = isItemActive(item.href);
+                                return (
+                                  <li key={item.href}>
+                                    <Link
+                                      href={item.href}
+                                      className={cn(
+                                        "flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors",
+                                        "hover:bg-accent hover:text-accent-foreground",
+                                        active && "bg-primary/10 text-primary font-medium"
+                                      )}
+                                    >
+                                      <ItemIcon className="h-4 w-4 flex-shrink-0" />
+                                      <span className="text-sm">{item.label}</span>
+                                    </Link>
+                                  </li>
+                                );
+                              })}
+                            </Fragment>
                           );
                         })
                       }
@@ -615,8 +674,8 @@ export default function Sidebar() {
                               href={item.href}
                               className={cn(
                                 "flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors",
-                                "hover:bg-secondary hover:text-secondary-foreground",
-                                active && "bg-primary/10 text-primary font-medium dark:bg-primary/40 dark:text-sky-200"
+                                "hover:bg-accent hover:text-accent-foreground",
+                                active && "bg-primary/10 text-primary font-medium"
                               )}
                             >
                               <ItemIcon className="h-4 w-4 flex-shrink-0" />

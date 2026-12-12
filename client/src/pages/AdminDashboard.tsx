@@ -109,7 +109,7 @@ export default function AdminDashboard() {
       <main className="container mx-auto px-4 py-6 space-y-6">
 
         {/* ── Dinheiro do mês: o que mais importa para quem cobra ── */}
-        <section aria-labelledby="titulo-mes" className="rounded-xl border bg-card">
+        <section aria-labelledby="titulo-mes" className="overflow-hidden rounded-xl border bg-card">
           <div className="flex items-baseline justify-between gap-2 px-5 pt-4">
             <h2 id="titulo-mes" className="text-base font-semibold">Este mês</h2>
             <Link href="/admin/executivo" className="text-sm text-primary hover:underline">Ver painel executivo</Link>
