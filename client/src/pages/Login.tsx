@@ -46,11 +46,11 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5 flex items-center justify-center p-4">
-      <Card className="w-full max-w-md shadow-2xl border-accent/20">
+    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-secondary/5 flex items-center justify-center p-4">
+      <Card className="w-full max-w-md shadow-2xl border-secondary/20">
         <CardHeader className="space-y-4 text-center pb-8">
-          <div className="mx-auto w-16 h-16 rounded-full bg-accent/10 flex items-center justify-center">
-            <Scale className="w-8 h-8 text-accent" />
+          <div className="mx-auto w-16 h-16 rounded-full bg-secondary/10 flex items-center justify-center">
+            <Scale className="w-8 h-8 text-secondary" />
           </div>
           <div>
             <CardTitle className="text-3xl font-bold text-primary" style={{ fontFamily: "'Playfair Display', serif" }}>

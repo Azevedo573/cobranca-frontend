@@ -282,7 +282,7 @@ export default function DevedorDetalhes() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5">
+    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-secondary/5">
       {/* Header */}
       <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-10">
         <div className="container px-4 py-4">
@@ -765,7 +765,7 @@ export default function DevedorDetalhes() {
                 ) : (
                   <div className="space-y-3">
                     {(atendimentosDevedor as any[]).map((at: any) => (
-                      <div key={at.id} className="border rounded-lg p-4 bg-card hover:bg-accent/30 transition-colors">
+                      <div key={at.id} className="border rounded-lg p-4 bg-card hover:bg-secondary/30 transition-colors">
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-2">
                             <div

@@ -26,7 +26,7 @@ export default function CobradorDashboard() {
   }).length || 0;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5">
+    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-secondary/5">
       {/* Header */}
       <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto px-4 py-4">
@@ -66,7 +66,7 @@ export default function CobradorDashboard() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Tentativas Hoje</CardTitle>
-              <Phone className="h-4 w-4 text-accent" />
+              <Phone className="h-4 w-4 text-secondary" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-primary">{tentativasHoje}</div>
@@ -77,7 +77,7 @@ export default function CobradorDashboard() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Total de Tentativas</CardTitle>
-              <FileText className="h-4 w-4 text-accent" />
+              <FileText className="h-4 w-4 text-secondary" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-primary">{tentativas?.length || 0}</div>
@@ -88,7 +88,7 @@ export default function CobradorDashboard() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Promessas de Pagamento</CardTitle>
-              <CheckCircle className="h-4 w-4 text-accent" />
+              <CheckCircle className="h-4 w-4 text-secondary" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-primary">
@@ -114,7 +114,7 @@ export default function CobradorDashboard() {
                 </Button>
               </Link>
               <Link href="/tentativas/nova">
-                <Button className="w-full justify-start bg-accent hover:bg-accent/90 text-accent-foreground">
+                <Button className="w-full justify-start bg-accent hover:bg-secondary/90 text-secondary-foreground">
                   <Phone className="mr-2 h-4 w-4" />
                   Registrar Tentativa de Cobrança
                 </Button>

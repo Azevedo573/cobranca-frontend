@@ -63,7 +63,7 @@ export default function AdminDashboard() {
     if (!result) return { label: "Pendente", className: "bg-muted text-muted-foreground" };
     const variants: Record<string, { label: string; className: string }> = {
       sem_resposta: { label: "Sem Resposta", className: "bg-gray-500/10 text-gray-500" },
-      promessa_pagamento: { label: "Promessa", className: "bg-accent/10 text-accent" },
+      promessa_pagamento: { label: "Promessa", className: "bg-secondary/10 text-secondary" },
       recusa: { label: "Recusa", className: "bg-destructive/10 text-destructive" },
       outro: { label: "Outro", className: "bg-muted text-muted-foreground" },
       deseja_acordo: { label: "Deseja Acordo", className: "bg-blue-500/10 text-blue-600" },
@@ -91,7 +91,7 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5">
+    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-secondary/5">
       {/* Header */}
       <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto px-4 py-4">
@@ -255,7 +255,7 @@ export default function AdminDashboard() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Total de Condomínios</CardTitle>
-              <Building2 className="h-4 w-4 text-accent" />
+              <Building2 className="h-4 w-4 text-secondary" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-primary">{condominios?.length || 0}</div>
@@ -266,7 +266,7 @@ export default function AdminDashboard() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Tentativas de Cobrança</CardTitle>
-              <Phone className="h-4 w-4 text-accent" />
+              <Phone className="h-4 w-4 text-secondary" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-primary">{kpis.total}</div>
@@ -279,7 +279,7 @@ export default function AdminDashboard() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Promessas de Pagamento</CardTitle>
-              <TrendingUp className="h-4 w-4 text-accent" />
+              <TrendingUp className="h-4 w-4 text-secondary" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-green-600">{kpis.promessas}</div>
@@ -292,7 +292,7 @@ export default function AdminDashboard() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Sem Resposta</CardTitle>
-              <FileText className="h-4 w-4 text-accent" />
+              <FileText className="h-4 w-4 text-secondary" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-orange-500">{kpis.semResposta}</div>
@@ -368,7 +368,7 @@ export default function AdminDashboard() {
                           </p>
                         )}
                         <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
-                          <span className="font-medium text-accent">
+                          <span className="font-medium text-secondary">
                             👤 {colaborador}
                           </span>
                           <span>

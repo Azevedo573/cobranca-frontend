@@ -30,7 +30,7 @@ export default function ForgotPassword() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/10 via-background to-accent/10 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-primary/10 via-background to-secondary/10 flex items-center justify-center p-4">
       <div className="w-full max-w-md space-y-4">
 
         {/* Back link */}
@@ -42,13 +42,13 @@ export default function ForgotPassword() {
           Voltar ao login
         </button>
 
-        <Card className="shadow-2xl border-accent/20">
+        <Card className="shadow-2xl border-secondary/20">
           <CardHeader className="space-y-4 text-center pb-6">
-            <div className="mx-auto w-16 h-16 rounded-full bg-accent/10 flex items-center justify-center">
+            <div className="mx-auto w-16 h-16 rounded-full bg-secondary/10 flex items-center justify-center">
               {submitted ? (
                 <CheckCircle2 className="w-8 h-8 text-green-500" />
               ) : (
-                <KeyRound className="w-8 h-8 text-accent" />
+                <KeyRound className="w-8 h-8 text-secondary" />
               )}
             </div>
             <div>
@@ -89,7 +89,7 @@ export default function ForgotPassword() {
 
                 <Button
                   onClick={() => navigate("/login")}
-                  className="w-full bg-accent hover:bg-accent/90 text-accent-foreground"
+                  className="w-full bg-accent hover:bg-secondary/90 text-secondary-foreground"
                 >
                   Voltar ao login
                 </Button>
@@ -121,7 +121,7 @@ export default function ForgotPassword() {
 
                 <Button
                   type="submit"
-                  className="w-full h-12 bg-accent hover:bg-accent/90 text-accent-foreground text-base font-semibold"
+                  className="w-full h-12 bg-accent hover:bg-secondary/90 text-secondary-foreground text-base font-semibold"
                   disabled={requestMutation.isPending || !identifier.trim()}
                 >
                   {requestMutation.isPending ? (

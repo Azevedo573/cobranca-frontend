@@ -125,7 +125,7 @@ export default function Condominios() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5">
+    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-secondary/5">
       {/* Header */}
       <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto px-4 py-4">
@@ -191,7 +191,7 @@ export default function Condominios() {
                   </div>
                 </div>
                 <Link href="/admin/condominios/novo">
-                  <Button className="bg-accent hover:bg-accent/90 text-accent-foreground">
+                  <Button className="bg-accent hover:bg-secondary/90 text-secondary-foreground">
                     <Plus className="mr-2 h-4 w-4" />
                     Novo Cliente
                   </Button>
@@ -288,7 +288,7 @@ export default function Condominios() {
                 </p>
                 {filtroStatus === "todos" && (
                   <Link href="/admin/condominios/novo">
-                    <Button className="bg-accent hover:bg-accent/90 text-accent-foreground">
+                    <Button className="bg-accent hover:bg-secondary/90 text-secondary-foreground">
                       <Plus className="mr-2 h-4 w-4" />
                       Cadastrar Primeiro Cliente
                     </Button>

@@ -84,8 +84,8 @@ export default function ResetPassword() {
     const isUsed = reason === "TOKEN_USED";
 
     return (
-      <div className="min-h-screen bg-gradient-to-br from-primary/10 via-background to-accent/10 flex items-center justify-center p-4">
-        <Card className="w-full max-w-md shadow-2xl border-accent/20">
+      <div className="min-h-screen bg-gradient-to-br from-primary/10 via-background to-secondary/10 flex items-center justify-center p-4">
+        <Card className="w-full max-w-md shadow-2xl border-secondary/20">
           <CardHeader className="space-y-4 text-center pb-6">
             <div className="mx-auto w-16 h-16 rounded-full bg-red-100 dark:bg-red-950/30 flex items-center justify-center">
               <ShieldAlert className="w-8 h-8 text-red-500" />
@@ -106,7 +106,7 @@ export default function ResetPassword() {
           <CardContent className="space-y-4">
             <Button
               onClick={() => navigate("/esqueci-senha")}
-              className="w-full bg-accent hover:bg-accent/90 text-accent-foreground"
+              className="w-full bg-accent hover:bg-secondary/90 text-secondary-foreground"
             >
               <RefreshCw className="mr-2 h-4 w-4" />
               Solicitar novo link
@@ -127,8 +127,8 @@ export default function ResetPassword() {
   // ── Sucesso ───────────────────────────────────────────────────────────────
   if (done) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-primary/10 via-background to-accent/10 flex items-center justify-center p-4">
-        <Card className="w-full max-w-md shadow-2xl border-accent/20">
+      <div className="min-h-screen bg-gradient-to-br from-primary/10 via-background to-secondary/10 flex items-center justify-center p-4">
+        <Card className="w-full max-w-md shadow-2xl border-secondary/20">
           <CardHeader className="space-y-4 text-center pb-6">
             <div className="mx-auto w-16 h-16 rounded-full bg-green-100 dark:bg-green-950/30 flex items-center justify-center">
               <CheckCircle2 className="w-8 h-8 text-green-500" />
@@ -145,7 +145,7 @@ export default function ResetPassword() {
           <CardContent>
             <Button
               onClick={() => navigate("/login")}
-              className="w-full h-12 bg-accent hover:bg-accent/90 text-accent-foreground text-base font-semibold"
+              className="w-full h-12 bg-accent hover:bg-secondary/90 text-secondary-foreground text-base font-semibold"
             >
               Ir para o login
             </Button>
@@ -157,12 +157,12 @@ export default function ResetPassword() {
 
   // ── Formulário de redefinição ─────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/10 via-background to-accent/10 flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-primary/10 via-background to-secondary/10 flex items-center justify-center p-4">
       <div className="w-full max-w-md space-y-4">
-        <Card className="shadow-2xl border-accent/20">
+        <Card className="shadow-2xl border-secondary/20">
           <CardHeader className="space-y-4 text-center pb-6">
-            <div className="mx-auto w-16 h-16 rounded-full bg-accent/10 flex items-center justify-center">
-              <KeyRound className="w-8 h-8 text-accent" />
+            <div className="mx-auto w-16 h-16 rounded-full bg-secondary/10 flex items-center justify-center">
+              <KeyRound className="w-8 h-8 text-secondary" />
             </div>
             <div>
               <CardTitle
@@ -308,7 +308,7 @@ export default function ResetPassword() {
 
               <Button
                 type="submit"
-                className="w-full h-12 bg-accent hover:bg-accent/90 text-accent-foreground text-base font-semibold"
+                className="w-full h-12 bg-accent hover:bg-secondary/90 text-secondary-foreground text-base font-semibold"
                 disabled={
                   resetMutation.isPending ||
                   !allChecksPassed ||

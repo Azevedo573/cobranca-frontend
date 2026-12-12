@@ -460,7 +460,7 @@ export default function CondominioForm() {
   const isSaving = createMutation.isPending || updateMutation.isPending || darAcessoMutation.isPending || uploadingConvencao || uploadingRegimento || removerDocMutation.isPending;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5">
+    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-secondary/5">
       {/* Header */}
       <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container mx-auto px-4 py-4">
@@ -791,7 +791,7 @@ export default function CondominioForm() {
                     <Button type="button" variant="outline" onClick={() => setLocation("/admin/condominios")} className="flex-1">
                       Cancelar
                     </Button>
-                    <Button type="submit" className="flex-1 bg-accent hover:bg-accent/90 text-accent-foreground" disabled={isSaving}>
+                    <Button type="submit" className="flex-1 bg-accent hover:bg-secondary/90 text-secondary-foreground" disabled={isSaving}>
                       <Save className="mr-2 h-4 w-4" />
                       {isSaving ? "Salvando..." : "Salvar"}
                     </Button>
@@ -1232,7 +1232,7 @@ export default function CondominioForm() {
                     <Button type="button" variant="outline" onClick={() => setLocation("/admin/condominios")} className="flex-1">
                       Cancelar
                     </Button>
-                    <Button type="submit" className="flex-1 bg-accent hover:bg-accent/90 text-accent-foreground" disabled={isSaving}>
+                    <Button type="submit" className="flex-1 bg-accent hover:bg-secondary/90 text-secondary-foreground" disabled={isSaving}>
                       <Save className="mr-2 h-4 w-4" />
                       {isSaving ? "Salvando..." : "Salvar"}
                     </Button>
@@ -1393,7 +1393,7 @@ export default function CondominioForm() {
                     <Button type="button" variant="outline" onClick={() => setLocation("/admin/condominios")} className="flex-1">
                       Cancelar
                     </Button>
-                    <Button type="submit" className="flex-1 bg-accent hover:bg-accent/90 text-accent-foreground" disabled={isSaving}>
+                    <Button type="submit" className="flex-1 bg-accent hover:bg-secondary/90 text-secondary-foreground" disabled={isSaving}>
                       <Save className="mr-2 h-4 w-4" />
                       {isSaving ? "Salvando..." : "Salvar"}
                     </Button>

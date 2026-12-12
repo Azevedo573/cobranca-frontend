@@ -456,7 +456,7 @@ export default function Sidebar() {
                   href={dashboardItem.href}
                   className={cn(
                     "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors",
-                    "hover:bg-accent hover:text-accent-foreground",
+                    "hover:bg-accent hover:text-secondary-foreground",
                     active && "bg-primary text-primary-foreground hover:bg-primary/90",
                     collapsed && "justify-center"
                   )}
@@ -511,7 +511,7 @@ export default function Sidebar() {
                     onClick={() => !collapsed && toggleGroup(group.label)}
                     className={cn(
                       "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors text-left",
-                      "hover:bg-accent hover:text-accent-foreground",
+                      "hover:bg-accent hover:text-secondary-foreground",
                       groupActive && !isOpen && "text-primary font-semibold dark:text-sky-300",
                       collapsed && "justify-center"
                     )}
@@ -565,7 +565,7 @@ export default function Sidebar() {
                                 onClick={() => toggleSubGroup(sgKey)}
                                 className={cn(
                                   "w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors text-left",
-                                  "hover:bg-accent hover:text-accent-foreground",
+                                  "hover:bg-accent hover:text-secondary-foreground",
                                   sgActive && !sgOpen && "text-primary font-semibold dark:text-sky-300"
                                 )}
                               >
@@ -589,7 +589,7 @@ export default function Sidebar() {
                                           href={item.href}
                                           className={cn(
                                             "flex items-center gap-2 px-2 py-1.5 rounded-lg transition-colors",
-                                            "hover:bg-accent hover:text-accent-foreground",
+                                            "hover:bg-accent hover:text-secondary-foreground",
                                             active && "bg-primary/10 text-primary font-medium dark:bg-primary/40 dark:text-sky-200"
                                           )}
                                         >
@@ -615,7 +615,7 @@ export default function Sidebar() {
                               href={item.href}
                               className={cn(
                                 "flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors",
-                                "hover:bg-accent hover:text-accent-foreground",
+                                "hover:bg-accent hover:text-secondary-foreground",
                                 active && "bg-primary/10 text-primary font-medium dark:bg-primary/40 dark:text-sky-200"
                               )}
                             >
@@ -643,7 +643,7 @@ export default function Sidebar() {
           title={theme === "dark" ? "Mudar para Light Mode" : "Mudar para Dark Mode"}
           className={cn(
             "w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-colors text-sm",
-            "hover:bg-accent hover:text-accent-foreground text-muted-foreground",
+            "hover:bg-accent hover:text-secondary-foreground text-muted-foreground",
             collapsed && "justify-center"
           )}
         >

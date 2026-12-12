@@ -37,11 +37,11 @@ export default function SindicoSelecionarCondominio() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5 flex items-center justify-center p-4">
-      <Card className="w-full max-w-lg shadow-2xl border-accent/20">
+    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-secondary/5 flex items-center justify-center p-4">
+      <Card className="w-full max-w-lg shadow-2xl border-secondary/20">
         <CardHeader className="text-center space-y-2">
-          <div className="mx-auto w-14 h-14 rounded-full bg-accent/10 flex items-center justify-center">
-            <Building2 className="w-7 h-7 text-accent" />
+          <div className="mx-auto w-14 h-14 rounded-full bg-secondary/10 flex items-center justify-center">
+            <Building2 className="w-7 h-7 text-secondary" />
           </div>
           <CardTitle className="text-2xl">Escolha o condomínio</CardTitle>
           <CardDescription>
