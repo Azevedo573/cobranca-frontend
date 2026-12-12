@@ -14,6 +14,8 @@ EnvironmentFile=/var/www/cobranca/.env
 RuntimeDirectory=luminus-whatsapp-fila
 RuntimeDirectoryMode=0700
 ExecStart=/usr/bin/flock -n /run/luminus-whatsapp-fila/lock /usr/bin/env pnpm exec tsx scripts/processar-whatsapp-fila.mjs
+# Segurança: uma execução travada é encerrada e não bloqueia as próximas.
+TimeoutStartSec=50min
 StandardOutput=journal
 StandardError=journal
 NoNewPrivileges=true
