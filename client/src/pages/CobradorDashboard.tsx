@@ -32,17 +32,7 @@ export default function CobradorDashboard() {
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-2xl font-bold text-primary">Gomes & Silva</h1>
-              <p className="text-sm text-muted-foreground">Painel do Cobrador</p>
-            </div>
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <p className="text-sm font-medium">{user?.name}</p>
-                <p className="text-xs text-muted-foreground">{user?.role}</p>
-              </div>
-              <Button variant="outline" onClick={() => logout()}>
-                Sair
-              </Button>
+              <h1 className="text-2xl font-bold text-primary">Painel do cobrador</h1>
             </div>
           </div>
         </div>
@@ -114,7 +104,7 @@ export default function CobradorDashboard() {
                 </Button>
               </Link>
               <Link href="/tentativas/nova">
-                <Button className="w-full justify-start bg-accent hover:bg-secondary/90 text-secondary-foreground">
+                <Button className="w-full justify-start bg-secondary hover:bg-secondary/90 text-secondary-foreground">
                   <Phone className="mr-2 h-4 w-4" />
                   Registrar Tentativa de Cobrança
                 </Button>

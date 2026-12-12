@@ -102,15 +102,6 @@ export default function CobrancaDetalhes() {
                 <p className="text-sm text-muted-foreground">{cobranca.description || "Sem descrição"}</p>
               </div>
             </div>
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <p className="text-sm font-medium">{user?.name}</p>
-                <p className="text-xs text-muted-foreground">{user?.role}</p>
-              </div>
-              <Button variant="outline" onClick={() => logout()}>
-                Sair
-              </Button>
-            </div>
           </div>
         </div>
       </header>

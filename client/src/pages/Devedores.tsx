@@ -204,13 +204,6 @@ export default function Devedores() {
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <p className="text-sm font-medium">{user?.name}</p>
-                <p className="text-xs text-muted-foreground">{user?.role}</p>
-              </div>
-              <Button variant="outline" onClick={() => logout()}>Sair</Button>
-            </div>
           </div>
         </div>
       </header>
@@ -285,14 +278,14 @@ export default function Devedores() {
                 {/* Novo */}
                 {visao === "devedores" && can("devedores", "criar") && (
                   <Link href="/devedores/novo">
-                    <Button className="bg-accent hover:bg-secondary/90 text-secondary-foreground">
+                    <Button className="bg-secondary hover:bg-secondary/90 text-secondary-foreground">
                       <Plus className="mr-2 h-4 w-4" />Novo Devedor
                     </Button>
                   </Link>
                 )}
                 {visao === "cobrancas" && can("cobrancas", "criar") && (
                   <Link href="/processos/novo">
-                    <Button className="bg-accent hover:bg-secondary/90 text-secondary-foreground">
+                    <Button className="bg-secondary hover:bg-secondary/90 text-secondary-foreground">
                       <Plus className="mr-2 h-4 w-4" />Nova Dívida
                     </Button>
                   </Link>
@@ -414,7 +407,7 @@ export default function Devedores() {
                   </p>
                   {!searchTerm && (user?.role === "admin" || user?.role === "sindico") && (
                     <Link href="/devedores/novo">
-                      <Button className="bg-accent hover:bg-secondary/90 text-secondary-foreground">
+                      <Button className="bg-secondary hover:bg-secondary/90 text-secondary-foreground">
                         <Plus className="mr-2 h-4 w-4" />Cadastrar Primeiro Devedor
                       </Button>
                     </Link>
@@ -536,7 +529,7 @@ export default function Devedores() {
                   </p>
                   {!searchTerm && (user?.role === "admin" || user?.role === "sindico") && (
                     <Link href="/processos/novo">
-                      <Button className="bg-accent hover:bg-secondary/90 text-secondary-foreground">
+                      <Button className="bg-secondary hover:bg-secondary/90 text-secondary-foreground">
                         <Plus className="mr-2 h-4 w-4" />Cadastrar Primeira Dívida
                       </Button>
                     </Link>

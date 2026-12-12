@@ -302,7 +302,7 @@ export default function Users({ embedded = false }: { embedded?: boolean } = {})
                 </CardDescription>
               </div>
               <Link href="/admin/usuarios/novo">
-                <Button className="bg-accent hover:bg-secondary/90 text-secondary-foreground">
+                <Button className="bg-secondary hover:bg-secondary/90 text-secondary-foreground">
                   <Plus className="mr-2 h-4 w-4" />
                   Novo Usuário
                 </Button>
@@ -461,7 +461,7 @@ export default function Users({ embedded = false }: { embedded?: boolean } = {})
                     : "Comece cadastrando usuários para acessar o sistema."}
                 </p>
                 <Link href="/admin/usuarios/novo">
-                  <Button className="bg-accent hover:bg-secondary/90 text-secondary-foreground">
+                  <Button className="bg-secondary hover:bg-secondary/90 text-secondary-foreground">
                     <Plus className="mr-2 h-4 w-4" />
                     Cadastrar Primeiro Usuário
                   </Button>

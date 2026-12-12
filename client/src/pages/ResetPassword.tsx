@@ -106,7 +106,7 @@ export default function ResetPassword() {
           <CardContent className="space-y-4">
             <Button
               onClick={() => navigate("/esqueci-senha")}
-              className="w-full bg-accent hover:bg-secondary/90 text-secondary-foreground"
+              className="w-full bg-secondary hover:bg-secondary/90 text-secondary-foreground"
             >
               <RefreshCw className="mr-2 h-4 w-4" />
               Solicitar novo link
@@ -145,7 +145,7 @@ export default function ResetPassword() {
           <CardContent>
             <Button
               onClick={() => navigate("/login")}
-              className="w-full h-12 bg-accent hover:bg-secondary/90 text-secondary-foreground text-base font-semibold"
+              className="w-full h-12 bg-secondary hover:bg-secondary/90 text-secondary-foreground text-base font-semibold"
             >
               Ir para o login
             </Button>
@@ -308,7 +308,7 @@ export default function ResetPassword() {
 
               <Button
                 type="submit"
-                className="w-full h-12 bg-accent hover:bg-secondary/90 text-secondary-foreground text-base font-semibold"
+                className="w-full h-12 bg-secondary hover:bg-secondary/90 text-secondary-foreground text-base font-semibold"
                 disabled={
                   resetMutation.isPending ||
                   !allChecksPassed ||

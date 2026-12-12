@@ -160,15 +160,6 @@ export default function CobrancaForm() {
                 <p className="text-sm text-muted-foreground">{isEdit ? "Altere os dados e salve" : "Preencha os dados abaixo"}</p>
               </div>
             </div>
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <p className="text-sm font-medium">{user?.name}</p>
-                <p className="text-xs text-muted-foreground">{user?.role}</p>
-              </div>
-              <Button variant="outline" onClick={() => logout()}>
-                Sair
-              </Button>
-            </div>
           </div>
         </div>
       </header>
@@ -340,7 +331,7 @@ export default function CobrancaForm() {
                 </Button>
                 <Button
                   type="submit"
-                  className="flex-1 bg-accent hover:bg-secondary/90 text-secondary-foreground"
+                  className="flex-1 bg-secondary hover:bg-secondary/90 text-secondary-foreground"
                   disabled={createMutation.isPending || updateMutation.isPending}
                 >
                   <Save className="mr-2 h-4 w-4" />

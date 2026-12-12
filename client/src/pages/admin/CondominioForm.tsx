@@ -476,15 +476,6 @@ export default function CondominioForm() {
                 <p className="text-sm text-muted-foreground">Preencha os dados abaixo</p>
               </div>
             </div>
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <p className="text-sm font-medium">{user?.name}</p>
-                <p className="text-xs text-muted-foreground">{user?.role}</p>
-              </div>
-              <Button variant="outline" onClick={() => logout()}>
-                Sair
-              </Button>
-            </div>
           </div>
         </div>
       </header>
@@ -791,7 +782,7 @@ export default function CondominioForm() {
                     <Button type="button" variant="outline" onClick={() => setLocation("/admin/condominios")} className="flex-1">
                       Cancelar
                     </Button>
-                    <Button type="submit" className="flex-1 bg-accent hover:bg-secondary/90 text-secondary-foreground" disabled={isSaving}>
+                    <Button type="submit" className="flex-1 bg-secondary hover:bg-secondary/90 text-secondary-foreground" disabled={isSaving}>
                       <Save className="mr-2 h-4 w-4" />
                       {isSaving ? "Salvando..." : "Salvar"}
                     </Button>
@@ -1232,7 +1223,7 @@ export default function CondominioForm() {
                     <Button type="button" variant="outline" onClick={() => setLocation("/admin/condominios")} className="flex-1">
                       Cancelar
                     </Button>
-                    <Button type="submit" className="flex-1 bg-accent hover:bg-secondary/90 text-secondary-foreground" disabled={isSaving}>
+                    <Button type="submit" className="flex-1 bg-secondary hover:bg-secondary/90 text-secondary-foreground" disabled={isSaving}>
                       <Save className="mr-2 h-4 w-4" />
                       {isSaving ? "Salvando..." : "Salvar"}
                     </Button>
@@ -1393,7 +1384,7 @@ export default function CondominioForm() {
                     <Button type="button" variant="outline" onClick={() => setLocation("/admin/condominios")} className="flex-1">
                       Cancelar
                     </Button>
-                    <Button type="submit" className="flex-1 bg-accent hover:bg-secondary/90 text-secondary-foreground" disabled={isSaving}>
+                    <Button type="submit" className="flex-1 bg-secondary hover:bg-secondary/90 text-secondary-foreground" disabled={isSaving}>
                       <Save className="mr-2 h-4 w-4" />
                       {isSaving ? "Salvando..." : "Salvar"}
                     </Button>

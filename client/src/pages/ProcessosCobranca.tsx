@@ -172,15 +172,6 @@ export default function ProcessosCobranca() {
                 <p className="text-sm text-muted-foreground">Gestão de cobranças e dívidas em aberto</p>
               </div>
             </div>
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <p className="text-sm font-medium">{user?.name}</p>
-                <p className="text-xs text-muted-foreground">{user?.role}</p>
-              </div>
-              <Button variant="outline" onClick={() => logout()}>
-                Sair
-              </Button>
-            </div>
           </div>
         </div>
       </header>
@@ -223,7 +214,7 @@ export default function ProcessosCobranca() {
                 )}
                 {can("cobrancas", "criar") && (
                   <Link href="/processos/novo">
-                    <Button className="bg-accent hover:bg-secondary/90 text-secondary-foreground">
+                    <Button className="bg-secondary hover:bg-secondary/90 text-secondary-foreground">
                       <Plus className="mr-2 h-4 w-4" />
                       Nova Dívida
                     </Button>
@@ -387,7 +378,7 @@ export default function ProcessosCobranca() {
                 </p>
                 {!searchTerm && (user?.role === "admin" || user?.role === "sindico") && (
                   <Link href="/processos/novo">
-                    <Button className="bg-accent hover:bg-secondary/90 text-secondary-foreground">
+                    <Button className="bg-secondary hover:bg-secondary/90 text-secondary-foreground">
                       <Plus className="mr-2 h-4 w-4" />
                       Cadastrar Primeira Dívida
                     </Button>

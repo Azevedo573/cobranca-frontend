@@ -141,15 +141,6 @@ export default function Condominios() {
                 <p className="text-sm text-muted-foreground">Cadastro e manutenção</p>
               </div>
             </div>
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <p className="text-sm font-medium">{user?.name}</p>
-                <p className="text-xs text-muted-foreground">{user?.role}</p>
-              </div>
-              <Button variant="outline" onClick={() => logout()}>
-                Sair
-              </Button>
-            </div>
           </div>
         </div>
       </header>
@@ -191,7 +182,7 @@ export default function Condominios() {
                   </div>
                 </div>
                 <Link href="/admin/condominios/novo">
-                  <Button className="bg-accent hover:bg-secondary/90 text-secondary-foreground">
+                  <Button className="bg-secondary hover:bg-secondary/90 text-secondary-foreground">
                     <Plus className="mr-2 h-4 w-4" />
                     Novo Cliente
                   </Button>
@@ -288,7 +279,7 @@ export default function Condominios() {
                 </p>
                 {filtroStatus === "todos" && (
                   <Link href="/admin/condominios/novo">
-                    <Button className="bg-accent hover:bg-secondary/90 text-secondary-foreground">
+                    <Button className="bg-secondary hover:bg-secondary/90 text-secondary-foreground">
                       <Plus className="mr-2 h-4 w-4" />
                       Cadastrar Primeiro Cliente
                     </Button>

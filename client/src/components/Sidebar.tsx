@@ -456,7 +456,7 @@ export default function Sidebar() {
                   href={dashboardItem.href}
                   className={cn(
                     "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors",
-                    "hover:bg-accent hover:text-secondary-foreground",
+                    "hover:bg-secondary hover:text-secondary-foreground",
                     active && "bg-primary text-primary-foreground hover:bg-primary/90",
                     collapsed && "justify-center"
                   )}
@@ -511,7 +511,7 @@ export default function Sidebar() {
                     onClick={() => !collapsed && toggleGroup(group.label)}
                     className={cn(
                       "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors text-left",
-                      "hover:bg-accent hover:text-secondary-foreground",
+                      "hover:bg-secondary hover:text-secondary-foreground",
                       groupActive && !isOpen && "text-primary font-semibold dark:text-sky-300",
                       collapsed && "justify-center"
                     )}
@@ -565,7 +565,7 @@ export default function Sidebar() {
                                 onClick={() => toggleSubGroup(sgKey)}
                                 className={cn(
                                   "w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors text-left",
-                                  "hover:bg-accent hover:text-secondary-foreground",
+                                  "hover:bg-secondary hover:text-secondary-foreground",
                                   sgActive && !sgOpen && "text-primary font-semibold dark:text-sky-300"
                                 )}
                               >
@@ -589,7 +589,7 @@ export default function Sidebar() {
                                           href={item.href}
                                           className={cn(
                                             "flex items-center gap-2 px-2 py-1.5 rounded-lg transition-colors",
-                                            "hover:bg-accent hover:text-secondary-foreground",
+                                            "hover:bg-secondary hover:text-secondary-foreground",
                                             active && "bg-primary/10 text-primary font-medium dark:bg-primary/40 dark:text-sky-200"
                                           )}
                                         >
@@ -615,7 +615,7 @@ export default function Sidebar() {
                               href={item.href}
                               className={cn(
                                 "flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors",
-                                "hover:bg-accent hover:text-secondary-foreground",
+                                "hover:bg-secondary hover:text-secondary-foreground",
                                 active && "bg-primary/10 text-primary font-medium dark:bg-primary/40 dark:text-sky-200"
                               )}
                             >
@@ -640,10 +640,10 @@ export default function Sidebar() {
         {/* Botão de tema */}
         <button
           onClick={toggleTheme}
-          title={theme === "dark" ? "Mudar para Light Mode" : "Mudar para Dark Mode"}
+          title={theme === "dark" ? "Mudar para o modo claro" : "Mudar para o modo escuro"}
           className={cn(
             "w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-colors text-sm",
-            "hover:bg-accent hover:text-secondary-foreground text-muted-foreground",
+            "hover:bg-accent hover:text-accent-foreground text-muted-foreground",
             collapsed && "justify-center"
           )}
         >
@@ -654,7 +654,7 @@ export default function Sidebar() {
           )}
           {!collapsed && (
             <span className="font-medium">
-              {theme === "dark" ? "Light Mode" : "Dark Mode"}
+              {theme === "dark" ? "Modo claro" : "Modo escuro"}
             </span>
           )}
         </button>
@@ -669,26 +669,20 @@ export default function Sidebar() {
           {!collapsed && (
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium truncate">{user.name}</p>
-              <span
-                className={cn(
-                  "text-xs px-2 py-0.5 rounded-full font-medium",
-                  user.role === "admin" && "bg-red-500/10 text-red-500",
-                  user.role === "sindico" && "bg-blue-500/10 text-blue-500",
-                  user.role === "cobrador" && "bg-green-500/10 text-green-500",
-                  user.role === "colaborador" && "bg-violet-500/10 text-violet-500"
-                )}
-              >
+              <p className="text-xs text-muted-foreground truncate">
                 {user.role === "admin" && "Administrador"}
                 {user.role === "sindico" && "Síndico"}
                 {user.role === "cobrador" && "Cobrador"}
+                {user.role === "advogado" && "Advogado"}
                 {user.role === "colaborador" && (profileLabel())}
-              </span>
+              </p>
             </div>
           )}
           {!collapsed && (
             <button
               onClick={logout}
               title="Sair"
+              aria-label="Sair"
               className="h-8 w-8 flex items-center justify-center rounded-lg hover:bg-destructive/10 hover:text-destructive transition-colors flex-shrink-0"
             >
               <LogOut className="h-4 w-4" />

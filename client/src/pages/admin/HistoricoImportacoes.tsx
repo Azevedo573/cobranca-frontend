@@ -124,7 +124,7 @@ export default function HistoricoImportacoes() {
           )}
           <Button
             onClick={() => setBaixaDialogOpen(true)}
-            className="bg-accent hover:bg-secondary/90 text-secondary-foreground"
+            className="bg-secondary hover:bg-secondary/90 text-secondary-foreground"
             disabled={!effectiveCondominioId}
           >
             <Upload className="mr-2 h-4 w-4" />

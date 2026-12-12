@@ -113,8 +113,12 @@
     font-family: 'Inter', sans-serif;
     font-feature-settings: 'tnum' 1, 'cv11' 1;
   }
-  h1, h2, h3, h4, h5, h6 {
+  /* Playfair só no título da página; títulos internos ficam na fonte da interface */
+  h1 {
     font-family: 'Playfair Display', serif;
+    font-weight: 600;
+  }
+  h2, h3, h4, h5, h6 {
     font-weight: 600;
   }
   button:not(:disabled),

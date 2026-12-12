@@ -130,15 +130,6 @@ export default function TentativaRapida() {
                 <p className="text-sm text-muted-foreground">Registrar tentativa de cobrança</p>
               </div>
             </div>
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <p className="text-sm font-medium">{user?.name}</p>
-                <p className="text-xs text-muted-foreground">{user?.role}</p>
-              </div>
-              <Button variant="outline" onClick={() => logout()}>
-                Sair
-              </Button>
-            </div>
           </div>
         </div>
       </header>
@@ -316,7 +307,7 @@ export default function TentativaRapida() {
                     <Button
                       type="submit"
                       disabled={createMutation.isPending}
-                      className="flex-1 bg-accent hover:bg-secondary/90 text-secondary-foreground"
+                      className="flex-1 bg-secondary hover:bg-secondary/90 text-secondary-foreground"
                     >
                       {createMutation.isPending ? (
                         <>

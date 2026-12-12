@@ -89,7 +89,7 @@ export default function ForgotPassword() {
 
                 <Button
                   onClick={() => navigate("/login")}
-                  className="w-full bg-accent hover:bg-secondary/90 text-secondary-foreground"
+                  className="w-full bg-secondary hover:bg-secondary/90 text-secondary-foreground"
                 >
                   Voltar ao login
                 </Button>
@@ -121,7 +121,7 @@ export default function ForgotPassword() {
 
                 <Button
                   type="submit"
-                  className="w-full h-12 bg-accent hover:bg-secondary/90 text-secondary-foreground text-base font-semibold"
+                  className="w-full h-12 bg-secondary hover:bg-secondary/90 text-secondary-foreground text-base font-semibold"
                   disabled={requestMutation.isPending || !identifier.trim()}
                 >
                   {requestMutation.isPending ? (

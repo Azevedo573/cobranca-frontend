@@ -25,9 +25,11 @@ export default function AdminDashboard() {
   const [colaboradorId, setColaboradorId] = useState<number | undefined>(undefined);
   const [condominioFiltroId, setCondominioFiltroId] = useState<number | undefined>(undefined);
   const [calendarAberto, setCalendarAberto] = useState<"inicio" | "fim" | null>(null);
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
 
   const { data: condominios, isLoading } = trpc.condominios.list.useQuery();
   const { data: colaboradores } = trpc.tentativas.listarColaboradores.useQuery();
+  const { data: kpisMes, isLoading: loadingKpisMes } = trpc.executivo.kpisEstrategicos.useQuery({ periodo: "mes" });
 
   // Query filtrada (usa a nova procedure)
   const filtroInput = useMemo(() => ({
@@ -90,61 +92,102 @@ export default function AdminDashboard() {
     );
   }
 
+  const fmtBRL = (centavos: number) =>
+    new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(centavos / 100);
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-secondary/5">
-      {/* Header */}
-      <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-primary">Gomes &amp; Silva</h1>
-              <p className="text-sm text-muted-foreground">Painel do Administrador</p>
-            </div>
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <p className="text-sm font-medium">{user?.name}</p>
-                <p className="text-xs text-muted-foreground">{user?.role}</p>
-              </div>
-              <Button variant="outline" onClick={() => logout()}>Sair</Button>
-            </div>
-          </div>
+    <div className="min-h-screen bg-background">
+      <header className="border-b bg-card">
+        <div className="container mx-auto px-4 py-5">
+          <h1 className="text-2xl font-semibold text-foreground">Painel</h1>
+          <p className="text-sm text-muted-foreground">
+            {condominios?.length ?? 0} {condominios?.length === 1 ? "condomínio cadastrado" : "condomínios cadastrados"}
+          </p>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="container mx-auto px-4 py-8 space-y-6">
+      <main className="container mx-auto px-4 py-6 space-y-6">
 
-        {/* ── Painel de Filtros ── */}
-        <Card className="border-primary/20">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Filter className="h-4 w-4 text-primary" />
-              Filtros do Dashboard
-              {temFiltroAtivo && (
-                <Badge className="bg-primary/10 text-primary border-primary/20 ml-2">
-                  Filtro ativo
-                </Badge>
+        {/* ── Dinheiro do mês: o que mais importa para quem cobra ── */}
+        <section aria-labelledby="titulo-mes" className="rounded-xl border bg-card">
+          <div className="flex items-baseline justify-between gap-2 px-5 pt-4">
+            <h2 id="titulo-mes" className="text-base font-semibold">Este mês</h2>
+            <Link href="/admin/executivo" className="text-sm text-primary hover:underline">Ver painel executivo</Link>
+          </div>
+          <dl className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-border">
+            <div className="px-5 py-4">
+              <dt className="text-sm text-muted-foreground">Recuperado</dt>
+              <dd className="mt-1 text-2xl sm:text-3xl font-semibold tabular-nums text-st-acordo">
+                {loadingKpisMes ? "…" : fmtBRL(kpisMes?.valorRecuperado ?? 0)}
+              </dd>
+              {kpisMes && kpisMes.variacaoRecuperacao !== 0 && (
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {kpisMes.variacaoRecuperacao > 0 ? "+" : ""}{kpisMes.variacaoRecuperacao}% sobre o mês anterior
+                </p>
               )}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-wrap gap-3 items-end">
+            </div>
+            <div className="px-5 py-4">
+              <dt className="text-sm text-muted-foreground">Acordos fechados</dt>
+              <dd className="mt-1 text-2xl sm:text-3xl font-semibold tabular-nums">
+                {loadingKpisMes ? "…" : kpisMes?.qtdAcordos ?? 0}
+              </dd>
+              {kpisMes && kpisMes.ticketMedio > 0 && (
+                <p className="text-xs text-muted-foreground mt-0.5">Ticket médio {fmtBRL(kpisMes.ticketMedio)}</p>
+              )}
+            </div>
+            <div className="px-5 py-4">
+              <dt className="text-sm text-muted-foreground">Parcelas de acordo atrasadas</dt>
+              <dd className={cn("mt-1 text-2xl sm:text-3xl font-semibold tabular-nums", (kpisMes?.qtdParcelasAtrasadas ?? 0) > 0 && "text-st-critico")}>
+                {loadingKpisMes ? "…" : fmtBRL(kpisMes?.valorParcelasAtrasadas ?? 0)}
+              </dd>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {kpisMes?.qtdParcelasAtrasadas ?? 0} {(kpisMes?.qtdParcelasAtrasadas ?? 0) === 1 ? "parcela" : "parcelas"}
+              </p>
+            </div>
+            <div className="px-5 py-4">
+              <dt className="text-sm text-muted-foreground">Devedores inadimplentes</dt>
+              <dd className="mt-1 text-2xl sm:text-3xl font-semibold tabular-nums">
+                {loadingKpisMes ? "…" : kpisMes?.totalInadimplentes ?? 0}
+              </dd>
+              {kpisMes && (
+                <p className="text-xs text-muted-foreground mt-0.5">Taxa de recuperação {kpisMes.taxaRecuperacao}%</p>
+              )}
+            </div>
+          </dl>
+        </section>
+
+        {/* ── Contatos: filtros numa barra e números do período ── */}
+        <section aria-labelledby="titulo-contatos" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="titulo-contatos" className="text-base font-semibold">Contatos de cobrança</h2>
+            <Button
+              variant="outline"
+              size="sm"
+              className="sm:hidden"
+              onClick={() => setFiltrosAbertos((v) => !v)}
+              aria-expanded={filtrosAbertos}
+            >
+              <Filter className="mr-1.5 h-3.5 w-3.5" />
+              {temFiltroAtivo ? "Filtros ativos" : "Filtrar"}
+            </Button>
+          </div>
+          <div className={cn("rounded-xl border bg-card p-3", !filtrosAbertos && "hidden sm:block")}>
+            <div className="flex flex-wrap gap-2 items-center">
 
               {/* Data Início */}
-              <div className="flex flex-col gap-1">
-                <span className="text-xs text-muted-foreground font-medium">Data início</span>
+              <div>
                 <Popover open={calendarAberto === "inicio"} onOpenChange={(o) => setCalendarAberto(o ? "inicio" : null)}>
                   <PopoverTrigger asChild>
                     <Button
                       variant="outline"
                       size="sm"
                       className={cn(
-                        "w-36 justify-start text-left font-normal",
+                        "h-9 w-36 justify-start text-left font-normal",
                         !dataInicio && "text-muted-foreground"
                       )}
                     >
                       <CalendarIcon className="mr-2 h-3.5 w-3.5" />
-                      {dataInicio ? format(dataInicio, "dd/MM/yyyy") : "Selecionar"}
+                      {dataInicio ? format(dataInicio, "dd/MM/yyyy") : "Data inicial"}
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0" align="start">
@@ -160,20 +203,19 @@ export default function AdminDashboard() {
               </div>
 
               {/* Data Fim */}
-              <div className="flex flex-col gap-1">
-                <span className="text-xs text-muted-foreground font-medium">Data fim</span>
+              <div>
                 <Popover open={calendarAberto === "fim"} onOpenChange={(o) => setCalendarAberto(o ? "fim" : null)}>
                   <PopoverTrigger asChild>
                     <Button
                       variant="outline"
                       size="sm"
                       className={cn(
-                        "w-36 justify-start text-left font-normal",
+                        "h-9 w-36 justify-start text-left font-normal",
                         !dataFim && "text-muted-foreground"
                       )}
                     >
                       <CalendarIcon className="mr-2 h-3.5 w-3.5" />
-                      {dataFim ? format(dataFim, "dd/MM/yyyy") : "Selecionar"}
+                      {dataFim ? format(dataFim, "dd/MM/yyyy") : "Data final"}
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0" align="start">
@@ -190,8 +232,7 @@ export default function AdminDashboard() {
               </div>
 
               {/* Colaborador */}
-              <div className="flex flex-col gap-1">
-                <span className="text-xs text-muted-foreground font-medium">Colaborador</span>
+              <div>
                 <Select
                   value={colaboradorId ? String(colaboradorId) : "todos"}
                   onValueChange={(v) => setColaboradorId(v === "todos" ? undefined : Number(v))}
@@ -214,8 +255,7 @@ export default function AdminDashboard() {
               </div>
 
               {/* Condomínio */}
-              <div className="flex flex-col gap-1">
-                <span className="text-xs text-muted-foreground font-medium">Condomínio</span>
+              <div>
                 <Select
                   value={condominioFiltroId ? String(condominioFiltroId) : "todos"}
                   onValueChange={(v) => setCondominioFiltroId(v === "todos" ? undefined : Number(v))}
@@ -240,68 +280,32 @@ export default function AdminDashboard() {
                   variant="ghost"
                   size="sm"
                   onClick={limparFiltros}
-                  className="h-9 text-muted-foreground hover:text-destructive self-end"
+                  className="h-9 text-muted-foreground hover:text-destructive"
                 >
                   <X className="mr-1 h-3.5 w-3.5" />
                   Limpar filtros
                 </Button>
               )}
             </div>
-          </CardContent>
-        </Card>
-
-        {/* ── KPIs ── */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total de Condomínios</CardTitle>
-              <Building2 className="h-4 w-4 text-secondary" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-primary">{condominios?.length || 0}</div>
-              <p className="text-xs text-muted-foreground">Cadastrados no sistema</p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Tentativas de Cobrança</CardTitle>
-              <Phone className="h-4 w-4 text-secondary" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-primary">{kpis.total}</div>
-              <p className="text-xs text-muted-foreground">
-                {temFiltroAtivo ? "No período/filtro selecionado" : "Total registrado"}
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Promessas de Pagamento</CardTitle>
-              <TrendingUp className="h-4 w-4 text-secondary" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-green-600">{kpis.promessas}</div>
-              <p className="text-xs text-muted-foreground">
-                {temFiltroAtivo ? "No período/filtro selecionado" : "Total registrado"}
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Sem Resposta</CardTitle>
-              <FileText className="h-4 w-4 text-secondary" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-orange-500">{kpis.semResposta}</div>
-              <p className="text-xs text-muted-foreground">
-                {temFiltroAtivo ? "No período/filtro selecionado" : "Total registrado"}
-              </p>
-            </CardContent>
-          </Card>
-        </div>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="rounded-xl border bg-card px-4 py-3">
+              <p className="text-sm text-muted-foreground">Tentativas</p>
+              <p className="text-2xl font-semibold tabular-nums">{kpis.total}</p>
+            </div>
+            <div className="rounded-xl border bg-card px-4 py-3">
+              <p className="text-sm text-muted-foreground">Promessas</p>
+              <p className="text-2xl font-semibold tabular-nums text-st-acordo">{kpis.promessas}</p>
+            </div>
+            <div className="rounded-xl border bg-card px-4 py-3">
+              <p className="text-sm text-muted-foreground">Sem resposta</p>
+              <p className="text-2xl font-semibold tabular-nums text-st-atraso">{kpis.semResposta}</p>
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {temFiltroAtivo ? "Contando até 100 tentativas do filtro selecionado." : "Contando as 100 tentativas mais recentes."}
+          </p>
+        </section>
 
         {/* ── Tentativas de Cobrança ── */}
         <Card>
