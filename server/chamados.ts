@@ -491,28 +491,6 @@ export async function registrarEnvioAviso(chamadoId: number, descricao: string, 
 
 // ─── Acessos dos síndicos (convite) ─────────────────────────────────────────
 
-export async function listarAcessosSindicos() {
-  const db = await banco();
-  const us = await db.select({
-    id: users.id, name: users.name, email: users.email, isActive: users.isActive, isPrimaryAdmin: users.isPrimaryAdmin,
-    condominioId: users.condominioId, lastSignedIn: users.lastSignedIn, createdAt: users.createdAt,
-  }).from(users).where(and(eq(users.role, "sindico"), eq(users.isDeleted, 0))).orderBy(asc(users.name));
-  if (!us.length) return [];
-  const vinc = await db.select({ userId: userCondominios.userId, condominioId: userCondominios.condominioId, nome: condominios.name })
-    .from(userCondominios).innerJoin(condominios, eq(condominios.id, userCondominios.condominioId))
-    .where(and(inArray(userCondominios.userId, us.map((u) => u.id)), eq(userCondominios.isActive, 1)));
-  const convites = await db.select({ userId: passwordResetTokens.userId, ultimo: sql<Date>`MAX(${passwordResetTokens.createdAt})` })
-    .from(passwordResetTokens)
-    .where(and(inArray(passwordResetTokens.userId, us.map((u) => u.id)), eq(passwordResetTokens.ipAddress, "convite")))
-    .groupBy(passwordResetTokens.userId);
-  return us.map((u) => ({
-    ...u,
-    emailValido: emailReal(u.email),
-    condominios: vinc.filter((v) => v.userId === u.id).map((v) => ({ id: v.condominioId, nome: v.nome })),
-    ultimoConvite: convites.find((c) => c.userId === u.id)?.ultimo ?? null,
-  }));
-}
-
 /** Senha aleatória forte (o síndico define a própria pelo link do convite). */
 export function senhaProvisoria(): string {
   return `${randomBytes(18).toString("base64url")}Aa1!`;
@@ -530,16 +508,6 @@ export async function gerarLinkConvite(userId: number, baseUrl: string): Promise
     userId, tokenHash, expiresAt: new Date(Date.now() + VALIDADE_CONVITE_HORAS * 3_600_000), ipAddress: "convite",
   });
   return `${baseUrl.replace(/\/+$/, "")}/reset-password?token=${raw}`;
-}
-
-export async function usuarioSindicoParaConvite(userId: number) {
-  const db = await banco();
-  const [u] = await db.select({ id: users.id, name: users.name, email: users.email, role: users.role, isActive: users.isActive, isDeleted: users.isDeleted })
-    .from(users).where(eq(users.id, userId)).limit(1);
-  if (!u || u.isDeleted !== 0 || u.role !== "sindico") throw new TRPCError({ code: "NOT_FOUND", message: "Síndico não encontrado." });
-  if (u.isActive !== 1) throw new TRPCError({ code: "BAD_REQUEST", message: "Usuário inativo. Reative antes de enviar o convite." });
-  if (!emailReal(u.email)) throw new TRPCError({ code: "BAD_REQUEST", message: "Este acesso não tem e-mail real cadastrado." });
-  return u as typeof u & { email: string };
 }
 
 export async function nomesCondominiosDoUsuario(userId: number): Promise<string[]> {

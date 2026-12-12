@@ -13,62 +13,15 @@ import { DocumentoCondominioCard } from "@/components/DocumentoCondominioCard";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 import { iniciarProgressoDocumento, atualizarProgressoDocumento, type EstadoProgressoDocumento, type EventoProgressoDocumento } from "@/lib/progressoDocumento";
 import {
-  ArrowLeft, Save, Building2, Receipt, Info, Lock, Crown, Users, ExternalLink,
+  ArrowLeft, Save, Building2, Receipt, Info, Lock, Users, KeyRound,
   Scale, FileText, ToggleLeft, ToggleRight, AlertCircle, Settings2, Gavel,
   MapPin, BookOpen, Briefcase, Loader2, Archive
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useRoute } from "wouter";
 import { toast } from "sonner";
-
-// Componente inline: exibe o admin principal do condomínio e link para gerenciar usuários
-function AdminPrincipalInfo({ condominioId }: { condominioId: number }) {
-  const { data: usersData, isLoading } = trpc.users.listByCondominio.useQuery({ condominioId });
-  const adminPrincipal = usersData?.find(u => u.isPrimaryAdmin === 1);
-  const totalUsers = usersData?.length ?? 0;
-
-  if (isLoading) {
-    return (
-      <div className="rounded-lg border p-4 text-sm text-muted-foreground animate-pulse">
-        Carregando usuários...
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-3">
-      <div className="rounded-lg border p-4 flex items-start gap-3">
-        <Crown className="h-5 w-5 text-amber-500 mt-0.5 shrink-0" />
-        <div className="flex-1 min-w-0">
-          {adminPrincipal ? (
-            <>
-              <p className="font-medium text-sm">{adminPrincipal.name || "Sem nome"}</p>
-              <p className="text-xs text-muted-foreground font-mono">{adminPrincipal.email || "—"}</p>
-              <div className="flex items-center gap-2 mt-1.5">
-                <Badge variant="outline" className="text-xs border-amber-300 text-amber-700 bg-amber-50 dark:bg-amber-950/30">
-                  Admin Principal
-                </Badge>
-                <Badge variant={adminPrincipal.isActive ? "default" : "outline"} className={adminPrincipal.isActive ? "text-xs bg-green-100 text-green-700 border-green-200" : "text-xs"}>
-                  {adminPrincipal.isActive ? "Ativo" : "Inativo"}
-                </Badge>
-              </div>
-            </>
-          ) : (
-            <p className="text-sm text-muted-foreground italic">Nenhum administrador principal definido</p>
-          )}
-        </div>
-        <div className="text-right shrink-0">
-          <p className="text-xs text-muted-foreground">{totalUsers} usuário(s)</p>
-        </div>
-      </div>
-      <a href="/admin/usuarios" className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline">
-        <Users className="h-4 w-4" />
-        Gerenciar usuários deste condomínio
-        <ExternalLink className="h-3 w-3" />
-      </a>
-    </div>
-  );
-}
+import { Checkbox } from "@/components/ui/checkbox";
+import { PortalSindicoTab, mensagemResultado } from "@/components/portal/PortalSindicoTab";
 
 export default function CondominioForm() {
   const { user, logout } = useAuth();
@@ -163,6 +116,7 @@ export default function CondominioForm() {
 
   // Módulos ativos do condomínio
   const [modulosAtivos, setModulosAtivos] = useState<string[]>(["cobranca"]);
+  const [convidarAoSalvar, setConvidarAoSalvar] = useState(true);
 
   const MODULOS_DISPONIVEIS = [
     {
@@ -262,10 +216,22 @@ export default function CondominioForm() {
     }
   }, [condominio]);
 
+  const darAcessoMutation = trpc.portalSindico.darAcesso.useMutation();
   const createMutation = trpc.condominios.create.useMutation({
-    onSuccess: () => {
+    onSuccess: async (criado) => {
       toast.success("Condomínio cadastrado com sucesso!");
       utils.condominios.list.invalidate();
+      const nome = formData.managerName.trim();
+      const email = formData.managerEmail.trim();
+      if (user?.role === "admin" && convidarAoSalvar && criado?.id && nome.length >= 2 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        try {
+          mensagemResultado(await darAcessoMutation.mutateAsync({ condominioId: criado.id, nome, email }), nome);
+        } catch (e: any) {
+          toast.error(`Condomínio salvo, mas o acesso do síndico não foi criado: ${e?.message ?? "erro"}. Use a aba Portal do síndico.`);
+          setLocation(`/admin/condominios/${criado.id}`);
+          return;
+        }
+      }
       setLocation("/admin/condominios");
     },
     onError: (error) => {
@@ -491,7 +457,7 @@ export default function CondominioForm() {
     }
   };
 
-  const isSaving = createMutation.isPending || updateMutation.isPending || uploadingConvencao || uploadingRegimento || removerDocMutation.isPending;
+  const isSaving = createMutation.isPending || updateMutation.isPending || darAcessoMutation.isPending || uploadingConvencao || uploadingRegimento || removerDocMutation.isPending;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5">
@@ -528,7 +494,7 @@ export default function CondominioForm() {
         <form onSubmit={handleSubmit}>
           <Tabs defaultValue="geral" className="space-y-6">
             {/* Tab Navigation */}
-            <TabsList className="grid w-full grid-cols-3 h-12">
+            <TabsList className={`grid w-full h-12 ${user?.role === "admin" ? "grid-cols-4" : "grid-cols-3"}`}>
               <TabsTrigger value="geral" className="flex items-center gap-2 text-sm">
                 <Building2 className="h-4 w-4" />
                 Geral
@@ -541,6 +507,12 @@ export default function CondominioForm() {
                 <Gavel className="h-4 w-4" />
                 Jurídico
               </TabsTrigger>
+              {user?.role === "admin" && (
+                <TabsTrigger value="portal" className="flex items-center gap-2 text-sm">
+                  <KeyRound className="h-4 w-4" />
+                  Portal do síndico
+                </TabsTrigger>
+              )}
             </TabsList>
 
             {/* ─── ABA GERAL ──────────────────────────────────────────────────── */}
@@ -730,93 +702,6 @@ export default function CondominioForm() {
                       </div>
                     </div>
                   </div>
-
-                  {/* Usuário Administrador Principal */}
-                  <div className="border-t pt-6">
-                    <div className="flex items-center gap-2 mb-1">
-                      <Crown className="h-5 w-5 text-amber-500" />
-                      <h3 className="text-base font-semibold">Usuário Administrador Principal</h3>
-                    </div>
-                    <p className="text-sm text-muted-foreground mb-4">
-                      O acesso {formData.tipo === "empresa" ? "à empresa" : "ao condomínio"} é gerenciado pela <strong>tela de usuários</strong>.
-                      Cada {formData.tipo === "empresa" ? "empresa" : "condomínio"} pode ter múltiplos usuários, sendo um deles o administrador principal.
-                    </p>
-                    {isEdit && condominioId ? (
-                      <AdminPrincipalInfo condominioId={condominioId} />
-                    ) : (
-                      <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-4">
-                        <div className="flex items-start gap-3">
-                          <Info className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
-                          <div className="text-sm text-amber-800 dark:text-amber-300">
-                            <strong>{formData.tipo === "empresa" ? "Nova empresa" : "Novo condomínio"}:</strong> após salvar, acesse a{" "}
-                            <strong>tela de Usuários</strong> para cadastrar o administrador principal {formData.tipo === "empresa" ? "desta empresa" : "deste condomínio"}
-                            e definir suas credenciais de acesso.
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Módulos do Condomínio */}
-                  {user?.role === "admin" && (
-                    <div className="border-t pt-6 space-y-4">
-                      <div className="flex items-center gap-2 pb-1 border-b">
-                        <Scale className="h-4 w-4 text-primary" />
-                        <h3 className="font-semibold text-sm">Módulos Contratados</h3>
-                        <span className="text-xs text-muted-foreground ml-1">Ative ou desative os módulos disponíveis para este condomínio</span>
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {MODULOS_DISPONIVEIS.map((modulo) => {
-                          const ativo = modulosAtivos.includes(modulo.id);
-                          const Icon = modulo.icone;
-                          const toggle = () => {
-                            setModulosAtivos(prev =>
-                              ativo ? prev.filter(m => m !== modulo.id) : [...prev, modulo.id]
-                            );
-                          };
-                          return (
-                            <button
-                              key={modulo.id}
-                              type="button"
-                              onClick={toggle}
-                              className={`relative flex items-start gap-3 rounded-xl border-2 p-4 text-left transition-all cursor-pointer ${
-                                ativo
-                                  ? `${modulo.borda} ${modulo.bg} shadow-sm`
-                                  : "border-border bg-muted/30 opacity-60 hover:opacity-80"
-                              }`}
-                            >
-                              <div className={`mt-0.5 rounded-lg p-1.5 ${ativo ? modulo.bg : "bg-muted"}`}>
-                                <Icon className={`h-5 w-5 ${ativo ? modulo.cor : "text-muted-foreground"}`} />
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-2">
-                                  <span className="font-semibold text-sm">{modulo.nome}</span>
-                                  {ativo ? (
-                                    <span className="text-xs font-medium px-1.5 py-0.5 rounded-full bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400">Ativo</span>
-                                  ) : (
-                                    <span className="text-xs font-medium px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">Inativo</span>
-                                  )}
-                                </div>
-                                <p className="text-xs text-muted-foreground mt-0.5">{modulo.descricao}</p>
-                              </div>
-                              <div className="shrink-0 mt-0.5">
-                                {ativo
-                                  ? <ToggleRight className={`h-5 w-5 ${modulo.cor}`} />
-                                  : <ToggleLeft className="h-5 w-5 text-muted-foreground" />
-                                }
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {modulosAtivos.length === 0 && (
-                        <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1">
-                          <Info className="h-3.5 w-3.5" />
-                          Nenhum módulo ativo. O condomínio não terá acesso ao sistema.
-                        </p>
-                      )}
-                    </div>
-                  )}
 
                   {/* Seção de Status / Arquivamento — visível apenas na edição */}
                   {isEdit && (
@@ -1516,6 +1401,99 @@ export default function CondominioForm() {
                 </CardContent>
               </Card>
             </TabsContent>
+
+            {/* ===================== ABA PORTAL DO SÍNDICO ===================== */}
+            {user?.role === "admin" && (
+              <TabsContent value="portal">
+                <Card>
+                  <CardContent className="pt-6 space-y-6">
+                    {isEdit && condominioId ? (
+                      <PortalSindicoTab condominioId={condominioId} responsavel={{ nome: formData.managerName, email: formData.managerEmail }} />
+                    ) : (
+                      <div className="space-y-3">
+                        <h3 className="flex items-center gap-2 text-base font-semibold">
+                          <KeyRound className="h-4 w-4 text-primary" />Acesso do síndico
+                        </h3>
+                        {formData.managerName.trim().length >= 2 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.managerEmail.trim()) ? (
+                          <label className="flex cursor-pointer items-start gap-3 rounded-lg border p-4 text-sm">
+                            <Checkbox checked={convidarAoSalvar} onCheckedChange={(v) => setConvidarAoSalvar(v === true)} className="mt-0.5" />
+                            <span>
+                              Enviar convite de acesso para <strong>{formData.managerName.trim()}</strong> ({formData.managerEmail.trim()}) ao salvar.
+                              <span className="block text-xs text-muted-foreground">O convite chega por e-mail com um link para criar a senha (vale 72 horas).</span>
+                            </span>
+                          </label>
+                        ) : (
+                          <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+                            Preencha o nome e o e-mail do responsável na aba Geral para enviar o convite ao salvar.
+                            Depois de salvo, você também pode dar acesso a outras pessoas por esta aba.
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  {/* Módulos do Condomínio */}
+                  {(
+                    <div className="border-t pt-6 space-y-4">
+                      <div className="flex items-center gap-2 pb-1 border-b">
+                        <Scale className="h-4 w-4 text-primary" />
+                        <h3 className="font-semibold text-sm">Módulos Contratados</h3>
+                        <span className="text-xs text-muted-foreground ml-1">O que aparece no portal além da Central de Chamados, que está sempre disponível</span>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {MODULOS_DISPONIVEIS.map((modulo) => {
+                          const ativo = modulosAtivos.includes(modulo.id);
+                          const Icon = modulo.icone;
+                          const toggle = () => {
+                            setModulosAtivos(prev =>
+                              ativo ? prev.filter(m => m !== modulo.id) : [...prev, modulo.id]
+                            );
+                          };
+                          return (
+                            <button
+                              key={modulo.id}
+                              type="button"
+                              onClick={toggle}
+                              className={`relative flex items-start gap-3 rounded-xl border-2 p-4 text-left transition-all cursor-pointer ${
+                                ativo
+                                  ? `${modulo.borda} ${modulo.bg} shadow-sm`
+                                  : "border-border bg-muted/30 opacity-60 hover:opacity-80"
+                              }`}
+                            >
+                              <div className={`mt-0.5 rounded-lg p-1.5 ${ativo ? modulo.bg : "bg-muted"}`}>
+                                <Icon className={`h-5 w-5 ${ativo ? modulo.cor : "text-muted-foreground"}`} />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-semibold text-sm">{modulo.nome}</span>
+                                  {ativo ? (
+                                    <span className="text-xs font-medium px-1.5 py-0.5 rounded-full bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400">Ativo</span>
+                                  ) : (
+                                    <span className="text-xs font-medium px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">Inativo</span>
+                                  )}
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-0.5">{modulo.descricao}</p>
+                              </div>
+                              <div className="shrink-0 mt-0.5">
+                                {ativo
+                                  ? <ToggleRight className={`h-5 w-5 ${modulo.cor}`} />
+                                  : <ToggleLeft className="h-5 w-5 text-muted-foreground" />
+                                }
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {modulosAtivos.length === 0 && (
+                        <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                          <Info className="h-3.5 w-3.5" />
+                          Nenhum módulo ativo. O síndico verá apenas a Central de Chamados.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            )}
           </Tabs>
         </form>
         <AlertDialog open={!!acaoDocumento} onOpenChange={open => { if (!open) setAcaoDocumento(null); }}>

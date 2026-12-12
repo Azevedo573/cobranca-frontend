@@ -30,7 +30,6 @@ import {
   ShieldCheck,
   Building2,
   Loader2,
-  UserX,
 } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
@@ -64,7 +63,7 @@ export default function Users({ embedded = false }: { embedded?: boolean } = {})
   });
   const [filtroCondominioId, setFiltroCondominioId] = useState<number | null>(null);
   const [filtroBusca, setFiltroBusca] = useState("");
-  const [filtroRole, setFiltroRole] = useState("todos");
+  const [filtroRole, setFiltroRole] = useState("equipe");
   const [filtroStatus, setFiltroStatus] = useState("todos");
 
   const { data: condominios } = trpc.condominios.list.useQuery();
@@ -84,7 +83,7 @@ export default function Users({ embedded = false }: { embedded?: boolean } = {})
     const buscaOk = !filtroBusca ||
       u.name?.toLowerCase().includes(filtroBusca.toLowerCase()) ||
       u.email?.toLowerCase().includes(filtroBusca.toLowerCase());
-    const roleOk = filtroRole === "todos" || u.role === filtroRole;
+    const roleOk = filtroRole === "todos" || (filtroRole === "equipe" ? u.role !== "sindico" : u.role === filtroRole);
     const perfilOk = filtroPerfil === "todos" ||
       (filtroPerfil === "sem" ? !u.profileId : String(u.profileId) === filtroPerfil);
     if (!perfilOk) return false;
@@ -113,17 +112,6 @@ export default function Users({ embedded = false }: { embedded?: boolean } = {})
       if (filtroCondominioId) utils.users.listByCondominio.invalidate({ condominioId: filtroCondominioId, includeDeleted: true });
     },
     onError: (error) => toast.error(error.message || "Erro ao restaurar usuário"),
-  });
-
-  const definirAdminMutation = trpc.users.definirAdminPrincipal.useMutation({
-    onSuccess: () => {
-      toast.success("Administrador principal atualizado!");
-      utils.users.list.invalidate();
-      if (filtroCondominioId) utils.users.listByCondominio.invalidate({ condominioId: filtroCondominioId });
-    },
-    onError: (error) => {
-      toast.error(error.message || "Erro ao definir administrador principal");
-    },
   });
 
   const getRoleBadge = (role: string) => {
@@ -170,7 +158,7 @@ export default function Users({ embedded = false }: { embedded?: boolean } = {})
                   <UsersIcon className="h-6 w-6" />
                   Gerenciar Usuários
                 </h1>
-                <p className="text-sm text-muted-foreground">Controle de acesso e administradores dos condomínios</p>
+                <p className="text-sm text-muted-foreground">Equipe do escritório. Síndicos são gerenciados no cadastro de cada condomínio.</p>
               </div>
             </div>
             <div className="flex items-center gap-4">
@@ -234,10 +222,11 @@ export default function Users({ embedded = false }: { embedded?: boolean } = {})
 
               {/* Filtro por role */}
               <Select value={filtroRole} onValueChange={setFiltroRole}>
-                <SelectTrigger className="w-44">
+                <SelectTrigger className="w-52">
                   <SelectValue placeholder="Todos os cargos" />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="equipe">Equipe do escritório</SelectItem>
                   <SelectItem value="todos">Todos os cargos</SelectItem>
                   <SelectItem value="admin">Administrador</SelectItem>
                   <SelectItem value="sindico">Síndico</SelectItem>
@@ -273,11 +262,11 @@ export default function Users({ embedded = false }: { embedded?: boolean } = {})
               </Select>
 
               {/* Limpar filtros */}
-              {(filtroCondominioId !== null || filtroBusca || filtroRole !== "todos" || filtroStatus !== "todos" || filtroPerfil !== "todos") && (
+              {(filtroCondominioId !== null || filtroBusca || filtroRole !== "equipe" || filtroStatus !== "todos" || filtroPerfil !== "todos") && (
                 <Button variant="ghost" size="sm" onClick={() => {
                   setFiltroCondominioId(null);
                   setFiltroBusca("");
-                  setFiltroRole("todos");
+                  setFiltroRole("equipe");
                   setFiltroStatus("todos");
                   setFiltroPerfil("todos");
                 }}>
@@ -288,6 +277,14 @@ export default function Users({ embedded = false }: { embedded?: boolean } = {})
             </div>
           </CardContent>
         </Card>
+
+        <div className="flex items-start gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm">
+          <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+          <p>
+            O acesso dos síndicos ao portal é dado e retirado no cadastro do condomínio, aba <strong>Portal do síndico</strong>.
+            Esta tela é para a equipe do escritório{filtroRole === "equipe" ? "; para consultar síndicos, escolha “Síndico” ou “Todos os cargos” no filtro de cargo" : ""}.
+          </p>
+        </div>
 
         {/* Tabela de Usuários */}
         <Card>
@@ -338,14 +335,14 @@ export default function Users({ embedded = false }: { embedded?: boolean } = {})
                         <TableCell>
                           <div className="flex items-center gap-2">
                             {u.isPrimaryAdmin === 1 && (
-                              <Crown className="h-4 w-4 text-amber-500 shrink-0" aria-label="Administrador Principal" />
+                              <Crown className="h-4 w-4 text-amber-500 shrink-0" aria-label={u.role === "sindico" ? "Login compartilhado do condomínio (antigo)" : "Administrador Principal"} />
                             )}
                             <span className="font-medium">{u.name || "-"}</span>
                           </div>
                           {u.isPrimaryAdmin === 1 && (
                             <Badge variant="outline" className="mt-1 text-xs border-amber-300 text-amber-700 bg-amber-50 dark:bg-amber-950/30 gap-1">
                               <ShieldCheck className="h-3 w-3" />
-                              Admin Principal
+                              {u.role === "sindico" ? "Login compartilhado (antigo)" : "Admin Principal"}
                             </Badge>
                           )}
                         </TableCell>
@@ -397,28 +394,16 @@ export default function Users({ embedded = false }: { embedded?: boolean } = {})
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-1 flex-wrap">
-                            {/* Botão Definir como Admin Principal */}
-                            {u.isDeleted !== 1 && u.condominioId && u.isPrimaryAdmin !== 1 && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="text-amber-600 hover:text-amber-700 hover:bg-amber-50 text-xs h-8 px-2"
-                                onClick={() => definirAdminMutation.mutate({ userId: u.id, condominioId: u.condominioId! })}
-                                disabled={definirAdminMutation.isPending}
-                                title="Definir como administrador principal"
-                              >
-                                {definirAdminMutation.isPending ? (
-                                  <Loader2 className="h-3 w-3 animate-spin" />
-                                ) : (
-                                  <Crown className="h-3 w-3" />
-                                )}
-                                <span className="ml-1 hidden sm:inline">Admin Principal</span>
-                              </Button>
-                            )}
                             {u.isDeleted === 1 ? (
                               <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => restoreMutation.mutate({ id: u.id })} disabled={restoreMutation.isPending}>
                                 Restaurar
                               </Button>
+                            ) : u.role === "sindico" && u.condominioId ? (
+                              <Link href={`/admin/condominios/${u.condominioId}`}>
+                                <Button variant="outline" size="sm" className="h-8 text-xs" title="O acesso do síndico é gerenciado no cadastro do condomínio, aba Portal do síndico">
+                                  <Building2 className="mr-1 h-3 w-3" />Ver no condomínio
+                                </Button>
+                              </Link>
                             ) : (
                               <Link href={`/admin/usuarios/${u.id}`}>
                                 <Button variant="ghost" size="icon" className="h-8 w-8">
@@ -426,17 +411,17 @@ export default function Users({ embedded = false }: { embedded?: boolean } = {})
                                 </Button>
                               </Link>
                             )}
-                            {u.isDeleted !== 1 && u.id !== user?.id && (
+                            {u.isDeleted !== 1 && u.id !== user?.id && u.role !== "sindico" && (
                               <AlertDialog>
                                 <AlertDialogTrigger asChild>
                                   <Button
                                     variant="ghost"
                                     size="icon"
                                     className="h-8 w-8 text-destructive hover:text-destructive"
-                                    disabled={u.isPrimaryAdmin === 1}
-                                    title={u.isPrimaryAdmin === 1 ? "Defina outro admin principal antes de desativar" : "Desativar usuário"}
+                                                                        disabled={u.isPrimaryAdmin === 1}
+                                    title={u.isPrimaryAdmin === 1 ? "O administrador principal não pode ser desativado" : "Desativar usuário"}
                                   >
-                                    {u.isPrimaryAdmin === 1 ? <UserX className="h-4 w-4 opacity-40" /> : <Trash2 className="h-4 w-4" />}
+                                    <Trash2 className="h-4 w-4" />
                                     <span className="sr-only">Desativar</span>
                                   </Button>
                                 </AlertDialogTrigger>

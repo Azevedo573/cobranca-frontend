@@ -3264,3 +3264,12 @@ Referências: docs/specs/SPEC-documentos-dados-condominio-2026-11-17.md e tasks/
 - [ ] Fase 2: converter chamado jurídico em demanda e vincular a devedor/cobrança
 - [ ] Fase 3: WhatsApp — vincular grupo ↔ condomínio, avisos no grupo e abertura por `#chamado` (hoje a VPS não recebe mensagens de grupos)
 - [ ] Fase 4: indicadores por condomínio e por área
+
+## Portal do síndico unificado (acessos num lugar só)
+- [x] Aba "Portal do síndico" no cadastro do condomínio: quem acessa (situação, último acesso, outros condomínios), dar acesso por nome + e-mail, reenviar convite, remover e reativar
+- [x] Um login por síndico (e-mail pessoal); síndico profissional recebe o condomínio novo no mesmo login e é avisado por e-mail
+- [x] Remover o último condomínio desativa o acesso e invalida convites pendentes; logins compartilhados antigos continuam funcionando, mas não são mais criados
+- [x] Condomínio novo: opção "enviar convite ao responsável ao salvar"; "Módulos contratados" mudou para esta aba
+- [x] Usuários e Perfis mostra a equipe do escritório por padrão; síndicos só para consulta, com atalho para o condomínio; sem botão "Admin Principal"
+- [x] Central de Chamados → "Acessos dos síndicos" virou visão geral (sem cadastro paralelo)
+- [x] Sem migração de banco — `scripts/deploy-portal-sindico-vps.sh`
