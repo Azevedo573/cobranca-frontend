@@ -50,6 +50,31 @@ export function executarReguaEmSegundoPlano(reguaId: number, condominioId: numbe
   return true;
 }
 
+/**
+ * Janela de envio da execução AGENDADA (horário de Brasília): fora dela nada é enviado e a próxima
+ * execução dentro do horário faz o trabalho. Evita e-mail de madrugada (ex.: "seu boleto vence hoje" à 0h).
+ * Ajustável por REGUA_HORA_INICIO / REGUA_HORA_FIM (0–24). A execução manual não é afetada.
+ */
+export function janelaDeEnvio(): { inicio: number; fim: number } {
+  const hora = (v: string | undefined, padrao: number) => {
+    const n = Number(v);
+    return v !== undefined && v !== "" && Number.isInteger(n) && n >= 0 && n <= 24 ? n : padrao;
+  };
+  const inicio = hora(process.env.REGUA_HORA_INICIO, 8);
+  const fim = hora(process.env.REGUA_HORA_FIM, 20);
+  return inicio < fim ? { inicio, fim } : { inicio: 8, fim: 20 };
+}
+
+export function horaEmBrasilia(agora = new Date()): number {
+  return Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Sao_Paulo" }).format(agora));
+}
+
+export function dentroDaJanelaDeEnvio(agora = new Date()): boolean {
+  const { inicio, fim } = janelaDeEnvio();
+  const h = horaEmBrasilia(agora);
+  return h >= inicio && h < fim;
+}
+
 export function normalizarErroRegua(erro: unknown): string {
   const texto = erro instanceof Error ? erro.message : String(erro);
   return texto.replace(/\s+/g, " ").trim().slice(0, 1_000);
@@ -59,12 +84,18 @@ export function normalizarErroRegua(erro: unknown): string {
  * Executa todas as réguas ativas de todos os condomínios.
  * Chamado periodicamente pelo job agendado.
  */
-export async function executarTodasReguas(): Promise<{
+export async function executarTodasReguas(opcoes: { agora?: Date; ignorarJanela?: boolean } = {}): Promise<{
   totalReguas: number;
   totalDisparos: number;
   totalIgnorados: number;
   erros: string[];
+  foraDoHorario?: boolean;
 }> {
+  if (!opcoes.ignorarJanela && !dentroDaJanelaDeEnvio(opcoes.agora)) {
+    const { inicio, fim } = janelaDeEnvio();
+    console.log(`[ReguaJob] Fora do horário de envio (${inicio}h às ${fim}h, Brasília): nada enviado nesta execução.`);
+    return { totalReguas: 0, totalDisparos: 0, totalIgnorados: 0, erros: [], foraDoHorario: true };
+  }
   if (isRunning) {
     console.log("[ReguaJob] Execução anterior ainda em andamento, pulando...");
     return { totalReguas: 0, totalDisparos: 0, totalIgnorados: 0, erros: [] };

@@ -3283,3 +3283,15 @@ Referências: docs/specs/SPEC-documentos-dados-condominio-2026-11-17.md e tasks/
 - [x] Responsável do chamado herda as tarefas de cobrança sem dono; chamado cancelado cancela as tarefas abertas e registra na demanda
 - [x] Demanda com tarefas pendentes sem responsável pode trocar de equipe (antes bloqueava qualquer tarefa)
 - [x] Migração 0112 (tarefasCobranca, chamadoDemandas — só criação) + `scripts/aplicar-migracao-0112-tarefas-chamados.mjs` + `scripts/deploy-chamados-tarefas-vps.sh`
+
+## Réguas ligadas ao status do boleto
+- [x] Réguas padrão: lembrete (D-10, D-5, D-3, D0) e atraso (D+1, D+5, D+15, D+30, até 60 dias), criadas desativadas
+- [x] Situação do boleto (BTG v2, BTG legado, remessa CNAB, PDF anexado): pago/cancelado param a régua
+- [x] Critério "Exige boleto emitido" passa a valer no motor
+- [x] Revalidação do boleto imediatamente antes de cada envio
+- [x] E-mail com link do boleto, linha digitável e Pix; novas variáveis nos modelos
+- [x] Prévia funciona com a régua desativada; switch Ligar/Desligar no card
+- [x] Execução agendada só das 8h às 20h (Brasília)
+- [x] Painel de status (`scripts/status-luminus.sh`) no repositório, exibido ao fim do deploy
+- [ ] Parcelas de acordo ainda não entram nas réguas (só cobranças)
+- [ ] Valor nos e-mails é o original (sem correção)

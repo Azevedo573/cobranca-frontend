@@ -14,8 +14,16 @@ const SITUACAO: Record<string, { label: string; cls: string }> = {
   bloqueado_contato: { label: "Contato recente", cls: "bg-slate-50 text-slate-600 border-slate-200" },
 };
 
+const BOLETO: Record<string, string> = { emitido: "boleto emitido", expirado: "boleto expirado", sem_boleto: "sem boleto" };
+function resumoBoletos(lista: string[]) {
+  const n = new Map<string, number>();
+  lista.forEach(s => n.set(s, (n.get(s) ?? 0) + 1));
+  return Array.from(n, ([s, q]) => `${q > 1 ? `${q} × ` : ""}${BOLETO[s] ?? s}`).join(" · ");
+}
+
 /** Prévia obrigatória antes de enviar: mostra quem receberia cada etapa agora; só então permite enviar. */
-export function ReguaExecucaoDialog({ regua, onClose }: { regua: { id: number; nome: string }; onClose: () => void }) {
+export function ReguaExecucaoDialog({ regua, onClose }: { regua: { id: number; nome: string; ativa?: boolean }; onClose: () => void }) {
+  const inativa = regua.ativa === false;
   const utils = trpc.useUtils();
   const simular = trpc.regua.simular.useMutation();
   const executar = trpc.regua.executar.useMutation({
@@ -34,10 +42,13 @@ export function ReguaExecucaoDialog({ regua, onClose }: { regua: { id: number; n
 
   return (
     <Dialog open onOpenChange={o => !o && onClose()}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-4xl sm:max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Executar régua: {regua.nome}</DialogTitle>
-          <DialogDescription>Prévia do que seria disparado agora. Nada foi enviado ainda.</DialogDescription>
+          <DialogDescription>
+            Prévia do que seria disparado agora. Nada foi enviado ainda.
+            {inativa && <> <strong>Régua desativada:</strong> ative-a na lista para enviar.</>}
+          </DialogDescription>
         </DialogHeader>
         {simular.isPending || !d && !simular.isError ? (
           <div className="flex items-center gap-2 py-10 justify-center text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Calculando prévia…</div>
@@ -45,8 +56,10 @@ export function ReguaExecucaoDialog({ regua, onClose }: { regua: { id: number; n
           <p role="alert" className="text-sm text-destructive">{simular.error.message}</p>
         ) : d && (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {[["E-mails a enviar", d.emailsEnviados], ["Sem e-mail cadastrado", d.semEmail], ["Ficam para a próxima hora", d.adiados], ["Bloqueados (contato recente)", d.bloqueadosContato]].map(([l, v]) => (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {[["E-mails a enviar", d.emailsEnviados], ["Sem e-mail cadastrado", d.semEmail], ["Ficam para a próxima hora", d.adiados],
+                ["Bloqueados (contato recente)", d.bloqueadosContato], ["Sem boleto emitido (não enviados)", d.semBoletoEmitido ?? 0],
+                ["Boleto pago ou cancelado (parados)", d.boletoPagoOuCancelado ?? 0]].map(([l, v]) => (
                 <div key={l as string} className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">{l}</p><p className="text-2xl font-semibold">{v as number}</p></div>
               ))}
             </div>
@@ -74,7 +87,8 @@ export function ReguaExecucaoDialog({ regua, onClose }: { regua: { id: number; n
                         <td className="px-3 py-2"><p className="font-medium">{p.devedorNome}</p><p className="text-xs text-muted-foreground">{p.condominio}</p></td>
                         <td className="px-3 py-2"><p>{p.etapa}</p><p className="text-xs text-muted-foreground">{p.canal} · {p.diasEtapa >= 0 ? `+${p.diasEtapa}` : p.diasEtapa}d</p></td>
                         <td className="px-3 py-2 text-xs">{p.destinatarios.join(", ") || "—"}</td>
-                        <td className="px-3 py-2 text-right">{p.quantidadeDebitos} · {brl(p.valorTotal)}</td>
+                        <td className="px-3 py-2 text-right">{p.quantidadeDebitos} · {brl(p.valorTotal)}
+                          {p.boletos?.length ? <p className="text-xs text-muted-foreground">{resumoBoletos(p.boletos)}</p> : null}</td>
                         <td className="px-3 py-2"><Badge variant="outline" className={SITUACAO[p.situacao]?.cls}>{SITUACAO[p.situacao]?.label ?? p.situacao}</Badge></td>
                       </tr>
                     ))}
@@ -82,7 +96,7 @@ export function ReguaExecucaoDialog({ regua, onClose }: { regua: { id: number; n
                 </table>
               </div>
             )}
-            {aEnviar.length > 0 && (
+            {aEnviar.length > 0 && !inativa && (
               <label className="flex items-start gap-2 text-sm">
                 <input type="checkbox" className="mt-1" checked={confirmado} onChange={e => setConfirmado(e.target.checked)} />
                 <span>Conferi a prévia e confirmo o envio de <strong>{aEnviar.length}</strong> disparo(s){emails ? <>, sendo <strong>{emails}</strong> e-mail(s) reais aos devedores</> : null}.</span>
@@ -92,7 +106,7 @@ export function ReguaExecucaoDialog({ regua, onClose }: { regua: { id: number; n
         )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Fechar</Button>
-          <Button onClick={() => executar.mutate({ reguaId: regua.id })} disabled={!confirmado || !aEnviar.length || executar.isPending}>
+          <Button onClick={() => executar.mutate({ reguaId: regua.id })} disabled={inativa || !confirmado || !aEnviar.length || executar.isPending}>
             {executar.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}Enviar agora
           </Button>
         </DialogFooter>

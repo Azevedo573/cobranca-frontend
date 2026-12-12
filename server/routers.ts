@@ -3391,6 +3391,20 @@ export const appRouter = router({
         return { success: true };
       }),
 
+    // Cria as réguas padrão ligadas ao boleto (lembrete D-10/D-5/D-3/D0 e atraso D+1/D+5/D+15/D+30).
+    // Idempotente; as réguas nascem desativadas.
+    criarPadrao: adminProcedure
+      .input(z.object({}).optional())
+      .mutation(async ({ ctx }) => {
+        const { criarReguasPadrao } = await import("./db-reguas");
+        const resultado = await criarReguasPadrao();
+        if (resultado.criadas.length) {
+          await logAudit(ctx, { action: "create", entity: "regua", entityId: resultado.criadas.map(r => r.id).join(","),
+            afterData: { reguasPadrao: resultado.criadas.map(r => r.nome), ativas: false }, severity: "info" });
+        }
+        return resultado;
+      }),
+
     // Execução manual: roda em segundo plano (o envio de e-mails é cadenciado e pode levar minutos).
     // O resultado aparece no histórico de disparos da régua.
     executar: adminProcedure

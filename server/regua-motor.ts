@@ -74,6 +74,57 @@ export function chaveGrupoEnvio(devedorId: number, posicao: Pick<PosicaoMotor, "
   return `${devedorId}|email|${diasAtraso > 0 ? "vencido" : "a_vencer"}`;
 }
 
+// ─── Situação do boleto ──────────────────────────────────────────────────────
+
+/**
+ * Situação do boleto de uma cobrança, a partir de tudo o que o sistema sabe sobre ele:
+ * emissão BTG v2 (revisão mais recente), campos BTG legados, remessa CNAB e PDF anexado.
+ * - pago: o banco ou a baixa confirmaram o pagamento; a régua nunca envia.
+ * - cancelado: cobrança cancelada ou boleto baixado sem outro boleto válido; a régua nunca envia.
+ * - emitido: existe um boleto registrado que pode ser pago.
+ * - expirado: o boleto existiu mas não pode mais ser pago (precisa de 2ª via).
+ * - sem_boleto: nenhum boleto emitido para a cobrança.
+ */
+export type SituacaoBoleto = "pago" | "cancelado" | "emitido" | "expirado" | "sem_boleto";
+
+export type EntradaSituacaoBoleto = {
+  statusCobranca: string;
+  /** Emissão BTG v2 mais recente (maior revisão) da cobrança. */
+  emissao?: { status: string } | null;
+  btgStatus?: string | null;
+  btgCollectionId?: string | null;
+  statusRemessa?: string | null;
+  nossoNumero?: string | null;
+  temPdfAnexado?: boolean;
+};
+
+const BTG_LEGADO_PAGO = new Set(["PAID", "PAYED", "SETTLED", "LIQUIDATED", "PAGO"]);
+const BTG_LEGADO_CANCELADO = new Set(["CANCELED", "CANCELLED", "CANCELADO", "WRITTEN_OFF"]);
+const BTG_LEGADO_EXPIRADO = new Set(["EXPIRED", "EXPIRADO"]);
+
+export function situacaoDoBoleto(e: EntradaSituacaoBoleto): SituacaoBoleto {
+  const legado = String(e.btgStatus ?? "").trim().toUpperCase();
+  if (e.statusCobranca === "pago" || e.emissao?.status === "paga" || BTG_LEGADO_PAGO.has(legado)) return "pago";
+  if (e.statusCobranca === "cancelado") return "cancelado";
+  const cnabRegistrado = (e.statusRemessa === "enviado" || e.statusRemessa === "retorno_recebido") && !!e.nossoNumero?.trim();
+  if (e.emissao?.status === "emitida" || cnabRegistrado || e.temPdfAnexado) return "emitido";
+  if (e.btgCollectionId && legado && !BTG_LEGADO_CANCELADO.has(legado) && !BTG_LEGADO_EXPIRADO.has(legado)) return "emitido";
+  if (e.emissao?.status === "expirada" || BTG_LEGADO_EXPIRADO.has(legado)) return "expirado";
+  if (e.emissao?.status === "cancelada" || BTG_LEGADO_CANCELADO.has(legado)) return "cancelado";
+  return "sem_boleto";
+}
+
+/** A régua pode falar desta cobrança? Pago e cancelado param tudo; "exige boleto" pede um boleto que existiu. */
+export function boletoPermiteDisparo(situacao: SituacaoBoleto, exigeBoleto: boolean): { ok: boolean; motivo?: "pago" | "cancelado" | "sem_boleto" } {
+  if (situacao === "pago" || situacao === "cancelado") return { ok: false, motivo: situacao };
+  if (exigeBoleto && situacao === "sem_boleto") return { ok: false, motivo: "sem_boleto" };
+  return { ok: true };
+}
+
+export const SITUACAO_BOLETO_LABEL: Record<SituacaoBoleto, string> = {
+  pago: "Boleto pago", cancelado: "Boleto cancelado", emitido: "Boleto emitido", expirado: "Boleto expirado (precisa de 2ª via)", sem_boleto: "Sem boleto emitido",
+};
+
 // ─── Configuração da régua ───────────────────────────────────────────────────
 
 function lerJson<T>(texto: string | null | undefined, padrao: T): T {
@@ -104,6 +155,11 @@ export function faixaDiasDaRegua(criteriosJson: string | null | undefined): { mi
   return { min: n(c.diasAtrasoMin), max: n(c.diasAtrasoMax) };
 }
 
+/** Critério "Exige boleto emitido" da régua. */
+export function exigeBoletoDaRegua(criteriosJson: string | null | undefined): boolean {
+  return lerJson<Record<string, unknown>>(criteriosJson, {}).exigeBoletoEmitido === true;
+}
+
 export function dentroDaFaixa(dias: number, faixa: { min: number | null; max: number | null }) {
   return (faixa.min === null || dias >= faixa.min) && (faixa.max === null || dias <= faixa.max);
 }
@@ -131,7 +187,11 @@ export function destinatariosDoDevedor(dev: { email?: string | null; email2?: st
   return lista.filter((e, i) => lista.findIndex(x => x.toLowerCase() === e.toLowerCase()) === i);
 }
 
-export type DebitoEmail = { valor: number; vencimento: Date | null; referencia?: string | null; diasAtraso: number };
+export type DebitoEmail = {
+  valor: number; vencimento: Date | null; referencia?: string | null; diasAtraso: number;
+  /** Só para boleto que ainda pode ser pago (situação "emitido"). */
+  boletoUrl?: string | null; linhaDigitavel?: string | null; pixCopiaCola?: string | null;
+};
 export type DadosMensagem = {
   nome: string; cpfCnpj?: string | null; unidade: string; bloco?: string | null; condominio: string; debitos: DebitoEmail[];
 };
@@ -145,27 +205,51 @@ function variaveis(d: DadosMensagem): Record<string, string> {
     valor: formatarMoeda(total), vencimento: formatarData(maisAntigo?.vencimento ?? null),
     dias_atraso: String(Math.max(0, ...d.debitos.map(x => x.diasAtraso))),
     condominio: d.condominio, quantidade_debitos: String(d.debitos.length),
+    dias_para_vencer: String(Math.max(0, -Math.max(...d.debitos.map(x => x.diasAtraso)))),
+    link_boleto: d.debitos.map(x => urlSegura(x.boletoUrl)).find(Boolean) ?? "",
+    linha_digitavel: d.debitos.find(x => x.linhaDigitavel)?.linhaDigitavel ?? "",
+    pix_copia_cola: d.debitos.find(x => x.pixCopiaCola)?.pixCopiaCola ?? "",
   };
 }
 
 /** Texto puro (WhatsApp, histórico). {{lista_debitos}} vira uma lista em linhas. */
 export function renderizarTexto(template: string, d: DadosMensagem): string {
   const v = variaveis(d);
-  const lista = d.debitos.map(x => `• ${x.referencia || formatarData(x.vencimento)}: ${formatarMoeda(x.valor)}`).join("\n");
+  const lista = d.debitos.map(x => `• ${x.referencia || formatarData(x.vencimento)}: ${formatarMoeda(x.valor)}`
+    + (x.linhaDigitavel ? `\n  Linha digitável: ${x.linhaDigitavel}` : "") + (x.boletoUrl ? `\n  Boleto: ${x.boletoUrl}` : "")).join("\n");
   return template.replace(/\{\{\s*([a-z_]+)\s*\}\}/gi, (m, nome: string) =>
     nome.toLowerCase() === "lista_debitos" ? lista : v[nome.toLowerCase()] ?? m);
 }
 
+/** Só links http(s) entram no e-mail como link clicável. */
+export function urlSegura(url: string | null | undefined): string | null {
+  const u = (url ?? "").trim();
+  return /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : null;
+}
+
+function celulaBoleto(x: DebitoEmail): string {
+  const partes: string[] = [];
+  const url = urlSegura(x.boletoUrl);
+  if (url) partes.push(`<a href="${escaparHtml(url)}" style="color:#1d4ed8">Abrir boleto</a>`);
+  if (x.linhaDigitavel) partes.push(`<span style="font-family:monospace;font-size:12px">${escaparHtml(x.linhaDigitavel)}</span>`);
+  return partes.join("<br>") || "-";
+}
+
 function tabelaDebitosHtml(d: DadosMensagem): string {
+  const comBoleto = d.debitos.some(x => urlSegura(x.boletoUrl) || x.linhaDigitavel);
+  const td = 'style="padding:6px 10px;border-bottom:1px solid #e5e7eb"';
   const linhas = d.debitos
     .slice().sort((a, b) => (a.vencimento?.getTime() ?? 0) - (b.vencimento?.getTime() ?? 0))
-    .map(x => `<tr><td style="padding:6px 10px;border-bottom:1px solid #e5e7eb">${escaparHtml(x.referencia || "-")}</td>`
-      + `<td style="padding:6px 10px;border-bottom:1px solid #e5e7eb">${formatarData(x.vencimento)}</td>`
-      + `<td style="padding:6px 10px;border-bottom:1px solid #e5e7eb;text-align:right">${formatarMoeda(x.valor)}</td></tr>`).join("");
+    .map(x => `<tr><td ${td}>${escaparHtml(x.referencia || "-")}</td>`
+      + `<td ${td}>${formatarData(x.vencimento)}</td>`
+      + `<td style="padding:6px 10px;border-bottom:1px solid #e5e7eb;text-align:right">${formatarMoeda(x.valor)}</td>`
+      + (comBoleto ? `<td ${td}>${celulaBoleto(x)}</td>` : "") + `</tr>`).join("");
   const total = formatarMoeda(d.debitos.reduce((s, x) => s + x.valor, 0));
-  return `<table style="border-collapse:collapse;width:100%;max-width:560px;font-size:14px;margin:16px 0">`
-    + `<thead><tr style="background:#f3f4f6"><th style="padding:6px 10px;text-align:left">Referência</th><th style="padding:6px 10px;text-align:left">Vencimento</th><th style="padding:6px 10px;text-align:right">Valor</th></tr></thead>`
-    + `<tbody>${linhas}</tbody><tfoot><tr><td colspan="2" style="padding:6px 10px;font-weight:bold">Total</td><td style="padding:6px 10px;text-align:right;font-weight:bold">${total}</td></tr></tfoot></table>`;
+  return `<table style="border-collapse:collapse;width:100%;max-width:${comBoleto ? 720 : 560}px;font-size:14px;margin:16px 0">`
+    + `<thead><tr style="background:#f3f4f6"><th style="padding:6px 10px;text-align:left">Referência</th><th style="padding:6px 10px;text-align:left">Vencimento</th><th style="padding:6px 10px;text-align:right">Valor</th>`
+    + (comBoleto ? `<th style="padding:6px 10px;text-align:left">Boleto</th>` : "") + `</tr></thead>`
+    + `<tbody>${linhas}</tbody><tfoot><tr><td colspan="2" style="padding:6px 10px;font-weight:bold">Total</td><td style="padding:6px 10px;text-align:right;font-weight:bold">${total}</td>`
+    + (comBoleto ? "<td></td>" : "") + `</tr></tfoot></table>`;
 }
 
 /**
