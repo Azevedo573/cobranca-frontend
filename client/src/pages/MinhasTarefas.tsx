@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { Link, Redirect } from "wouter";
+import { usePermissions } from "@/hooks/usePermissions";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,7 +34,29 @@ import {
   type TarefaTrabalho,
 } from "@/components/juridico/trabalho";
 
+/** Tarefas da cobrança com o usuário: atalho no topo da central de trabalho. */
+function AvisoTarefasCobranca() {
+  const { can } = usePermissions();
+  const pode = can("cobrancas", "visualizar");
+  const minhas = trpc.tarefasCobranca.listar.useQuery({ escopo: "minhas", status: "abertas", limit: 1 }, { enabled: pode, refetchInterval: 60_000 });
+  const c = minhas.data?.contagem;
+  if (!pode || !c || (!c.minhas && !c.semResponsavel)) return null;
+  return (
+    <Link href="/cobranca/tarefas" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
+      <span><strong>Tarefas da cobrança:</strong> {c.minhas} com você{c.semResponsavel ? ` · ${c.semResponsavel} na fila` : ""}{c.atrasadas ? ` · ${c.atrasadas} atrasada(s)` : ""}</span>
+      <span className="font-medium">Abrir →</span>
+    </Link>
+  );
+}
+
 export default function MinhasTarefas() {
+  const { user } = useAuth();
+  if (user?.role === "cobrador") return <Redirect to="/cobranca/tarefas" />;
+  if (user?.role === "sindico") return <Redirect to="/chamados" />;
+  return <MinhasTarefasJuridico />;
+}
+
+function MinhasTarefasJuridico() {
   const { user } = useAuth();
   const [aba, setAba] = useState<"minhas" | "equipe">("minhas");
   const [visao, setVisao] = useState<"lista" | "kanban">("lista");
@@ -175,6 +199,7 @@ export default function MinhasTarefas() {
   const carregando = permissoes.isLoading || query.isLoading;
   return (
     <div className="min-h-full bg-muted/40 p-4 md:p-6 space-y-5">
+      <AvisoTarefasCobranca />
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-xl font-bold text-foreground md:text-2xl">

@@ -22,6 +22,7 @@ import {
   AreaBadge, EXTENSOES_ACEITAS, LinkAnexo, ListaArquivos, PrazoBadge, StatusBadge, dataHora, lerArquivos,
   useBaixarAnexo, type ArquivoSelecionado,
 } from "@/components/chamados/comum";
+import { TrabalhoDoChamado } from "@/components/chamados/TrabalhoDoChamado";
 
 export default function ChamadoDetalhe() {
   const { id } = useParams<{ id: string }>();
@@ -209,6 +210,8 @@ export default function ChamadoDetalhe() {
               {c.resolvidoEm && <Linha rotulo="Resolvido em" valor={dataHora(c.resolvidoEm)} />}
             </CardContent>
           </Card>
+
+          {!visaoCondominio && <TrabalhoDoChamado chamadoId={c.id} condominioId={c.condominioId} encerrado={encerrado} />}
 
           {!visaoCondominio && (
             <Card>

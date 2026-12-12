@@ -30,6 +30,11 @@ export function urlBaseDoPedido(req: { headers: Record<string, string | string[]
   return `${proto}://${host}`;
 }
 
+/** URL pública sem pedido HTTP (avisos disparados por outras telas); vazio = e-mail sem botão. */
+export function urlBasePadrao(): string {
+  return (process.env.PUBLIC_URL?.trim() || process.env.VITE_APP_URL?.trim() || "").replace(/\/+$/, "");
+}
+
 export function layoutEmail(titulo: string, corpo: string, botao?: { texto: string; url: string }): string {
   const ano = new Date().getFullYear();
   const cta = botao
@@ -134,4 +139,12 @@ jurídico ou administrativo, enviar documentos e acompanhar cada resposta, além
 ${lista}
 <p>Clique no botão para criar sua senha. O link vale por <strong>${horas} horas</strong> e só pode ser usado uma vez.
 Depois, entre com este e-mail e a senha criada.</p>`, { texto: "Criar minha senha", url });
+}
+
+/** Tarefas de cobrança ou demanda jurídica concluídas: o escritório responde ao condomínio e resolve o chamado. */
+export async function avisarTrabalhoConcluido(c: ChamadoResumo, texto: string, baseUrl: string) {
+  const html = layoutEmail("Trabalho do chamado concluído", `${blocoChamado(c)}${citacao(texto)}
+<p>Responda ao condomínio e marque o chamado como resolvido.</p>`, baseUrl ? { texto: "Abrir chamado", url: link(baseUrl, c.id) } : undefined);
+  const para = c.responsavelId ? [await emailDoUsuario(c.responsavelId)] : [await emailTriagemChamados()];
+  await enviar(c, "trabalho concluído", para, `Pronto para responder — ${rotulo(c)}: ${c.titulo}`, html);
 }

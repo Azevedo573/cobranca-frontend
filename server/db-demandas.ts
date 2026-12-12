@@ -470,10 +470,16 @@ export async function assertEquipeDemandaAtiva(equipeId: number) {
   if (!equipe) throw new TRPCError({ code: "BAD_REQUEST", message: "Equipe inexistente ou inativa" });
 }
 
+/**
+ * Tarefa que prende equipe/condomínio da demanda: já tem responsável ou já saiu de "pendente".
+ * Tarefas pendentes sem responsável (ex.: a tarefa inicial criada pela Central de Chamados) acompanham a troca.
+ */
+const tarefaPrendeContexto = sql`(${tarefasDemanda.responsavelId} IS NOT NULL OR ${tarefasDemanda.status} NOT IN ('pendente', 'cancelada'))`;
+
 export async function assertTrocaEquipeSemTarefas(demandaId: number) {
   const db = await getDb();
   if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "DB unavailable" });
-  const [tarefa] = await db.select({ id: tarefasDemanda.id }).from(tarefasDemanda).where(eq(tarefasDemanda.demandaId, demandaId)).limit(1);
+  const [tarefa] = await db.select({ id: tarefasDemanda.id }).from(tarefasDemanda).where(and(eq(tarefasDemanda.demandaId, demandaId), tarefaPrendeContexto)).limit(1);
   if (tarefa) throw new TRPCError({ code: "CONFLICT", message: "Demandas com tarefas exigem alteração de contexto pelo fluxo dedicado" });
 }
 
@@ -519,7 +525,8 @@ export async function executarDemandasAtomico(operacoes: DemandaOperacao[], acto
   }
   const db = await getDb();
   if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "DB unavailable" });
-  return db.transaction(async tx => {
+  const concluidas: number[] = [];
+  const resultado = await db.transaction(async tx => {
     const ids = operacoes.map(op => op.id).sort((a, b) => a - b);
     const atuais = await tx.select().from(demandas).where(inArray(demandas.id, ids)).orderBy(asc(demandas.id)).for("update");
     for (const op of operacoes) assertEstadoDemandaAtual(atuais.find(row => row.id === op.id), op.esperada);
@@ -527,7 +534,7 @@ export async function executarDemandasAtomico(operacoes: DemandaOperacao[], acto
     for (const op of operacoes) {
       if ((op.data.equipeId !== undefined && op.data.equipeId !== op.esperada.equipeId) ||
           (op.data.condominioId !== undefined && op.data.condominioId !== op.esperada.condominioId)) {
-        const [tarefa] = await tx.select({ id: tarefasDemanda.id }).from(tarefasDemanda).where(eq(tarefasDemanda.demandaId, op.id)).limit(1).for("update");
+        const [tarefa] = await tx.select({ id: tarefasDemanda.id }).from(tarefasDemanda).where(and(eq(tarefasDemanda.demandaId, op.id), tarefaPrendeContexto)).limit(1).for("update");
         if (tarefa) throw new TRPCError({ code: "CONFLICT", message: "Demandas com tarefas exigem alteração de contexto pelo fluxo dedicado" });
       }
     }
@@ -546,6 +553,7 @@ export async function executarDemandasAtomico(operacoes: DemandaOperacao[], acto
       if (coluna?.tipo === "saida") {
         data.status = "concluida";
         data.resolvidoEm = new Date();
+        if (op.esperada.status !== "concluida") concluidas.push(op.id);
       }
       await tx.update(demandas).set(data).where(eq(demandas.id, op.id));
       let tipo: typeof timelineDemanda.$inferInsert.tipo = "outro";
@@ -561,6 +569,12 @@ export async function executarDemandasAtomico(operacoes: DemandaOperacao[], acto
       await tx.insert(timelineDemanda).values({ demandaId: op.id, tipo, descricao, usuarioId: actor.id, usuarioNome: usuario?.name ?? undefined });
     }
   });
+  // Demandas geradas por chamados: avisa o escritório depois do commit, sem afetar a operação.
+  if (concluidas.length) {
+    void import("./chamados-tarefas").then(m => m.aoConcluirDemandas(concluidas))
+      .catch(e => console.error("[Chamados] Falha ao avisar conclusão de demanda:", e?.message ?? e));
+  }
+  return resultado;
 }
 
 export async function contarTarefasAbertasDemanda(demandaId: number) {

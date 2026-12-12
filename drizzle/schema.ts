@@ -2214,6 +2214,45 @@ export const chamados = mysqlTable("chamados", {
 export type Chamado = typeof chamados.$inferSelect;
 export type InsertChamado = typeof chamados.$inferInsert;
 
+// Tarefas da equipe de cobrança (geradas por chamados ou criadas manualmente).
+export const tarefasCobranca = mysqlTable("tarefasCobranca", {
+  id: int("id").autoincrement().primaryKey(),
+  chamadoId: int("chamadoId"),
+  condominioId: int("condominioId").notNull(),
+  devedorId: int("devedorId"),
+  titulo: varchar("titulo", { length: 255 }).notNull(),
+  descricao: text("descricao"),
+  responsavelId: int("responsavelId"),
+  status: mysqlEnum("status", ["pendente", "em_andamento", "concluida", "cancelada"]).default("pendente").notNull(),
+  prioridade: mysqlEnum("prioridade", ["normal", "urgente"]).default("normal").notNull(),
+  prazo: timestamp("prazo"),
+  origem: mysqlEnum("origem", ["chamado", "manual"]).default("manual").notNull(),
+  conclusao: text("conclusao"),
+  concluidaEm: timestamp("concluidaEm"),
+  concluidaPorId: int("concluidaPorId"),
+  criadoPorId: int("criadoPorId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [
+  index("tarefasCobranca_responsavel_status_idx").on(table.responsavelId, table.status),
+  index("tarefasCobranca_condominio_status_idx").on(table.condominioId, table.status),
+  index("tarefasCobranca_chamado_idx").on(table.chamadoId),
+]);
+export type TarefaCobranca = typeof tarefasCobranca.$inferSelect;
+
+// Demandas jurídicas geradas a partir de chamados.
+export const chamadoDemandas = mysqlTable("chamadoDemandas", {
+  id: int("id").autoincrement().primaryKey(),
+  chamadoId: int("chamadoId").notNull(),
+  demandaId: int("demandaId").notNull(),
+  origem: mysqlEnum("origem", ["automatica", "manual"]).default("automatica").notNull(),
+  criadoPorId: int("criadoPorId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("chamadoDemandas_demanda_unique").on(table.demandaId),
+  index("chamadoDemandas_chamado_idx").on(table.chamadoId),
+]);
+
 export const chamadoMensagens = mysqlTable("chamadoMensagens", {
   id: int("id").autoincrement().primaryKey(),
   chamadoId: int("chamadoId").notNull(),
