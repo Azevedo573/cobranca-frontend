@@ -1,245 +1,292 @@
 import { z } from "zod";
-import { protectedProcedure, router } from "../_core/trpc";
-import { getDb } from "../db";
-import { botFluxos, botNos, botSessoes, whatsappConversas, whatsappInstancias } from "../../drizzle/schema";
-import { eq, and, desc } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { router } from "../_core/trpc";
+import { adminProcedure } from "../middleware";
+import { getDb } from "../db";
+import { botFluxos, botNos, botSessoes, whatsappInstancias } from "../../drizzle/schema";
+import { remapearReferencias, saidasDoNo, validarFluxo, type ConteudoNo, type NoFluxo } from "@shared/bot-fluxo";
+import { MODELO_AUTOATENDIMENTO_COBRANCA } from "@shared/bot-modelos";
+import { nosDoBanco } from "../bot-engine";
+import { processarEntradaBot } from "../bot/motor";
+import { criarServicosSimulacao } from "../bot/servicos-simulacao";
 
-// ─── Schemas de validação ─────────────────────────────────────────────────────
+// ─── Validação do conteúdo dos nós ────────────────────────────────────────────
 
-const BotaoSchema = z.object({
-  label: z.string().min(1).max(20),
-  proximoNoId: z.number().nullable(),
+const texto = (max = 4000) => z.string().max(max);
+const idNo = z.number().int().nullable().optional();
+const posicao = z.object({ x: z.number().finite(), y: z.number().finite() }).optional();
+
+const OpcaoSchema = z.object({
+  id: z.string().min(1).max(60),
+  titulo: z.string().min(1).max(80),
+  descricao: texto(200).optional(),
+  tipoAcao: z
+    .enum(["CONTINUAR_NO", "DIRECIONAR_FILA", "DIRECIONAR_ATENDENTE", "ENCERRAR_ATENDIMENTO", "VOLTAR_MENU", "ENVIAR_MENSAGEM", "CRIAR_TAREFA"])
+    .nullable()
+    .optional(),
+  proximoNoId: idNo,
+  filaDestinoId: z.number().int().nullable().optional(),
+  atendenteDestinoId: z.number().int().nullable().optional(),
+  mensagemEncerramento: texto().optional(),
+  mensagemPersonalizada: texto().optional(),
+  tituloTarefa: texto(200).optional(),
 });
 
-const OpcaoListaSchema = z.object({
-  id: z.string(),
-  titulo: z.string().min(1).max(24),
-  descricao: z.string().max(72).optional(),
-  proximoNoId: z.number().nullable(),
-});
-
-const ConteudoNoSchema = z.discriminatedUnion("tipo", [
-  z.object({
-    tipo: z.literal("inicio"),
-    texto: z.string().optional(),
-  }),
-  z.object({
-    tipo: z.literal("mensagem"),
-    texto: z.string().min(1),
-  }),
+export const ConteudoNoSchema = z.discriminatedUnion("tipo", [
+  z.object({ tipo: z.literal("inicio"), texto: texto().optional(), proximoNoId: idNo, posicao }),
+  z.object({ tipo: z.literal("mensagem"), texto: texto().min(1, "Mensagem vazia"), proximoNoId: idNo, posicao }),
   z.object({
     tipo: z.literal("botoes"),
-    texto: z.string().min(1),
-    botoes: z.array(BotaoSchema).min(1).max(3),
+    texto: texto().min(1),
+    botoes: z.array(z.object({ label: z.string().min(1).max(40), proximoNoId: z.number().int().nullable() })).min(1).max(10),
+    posicao,
   }),
   z.object({
     tipo: z.literal("lista_opcoes"),
-    mensagem: z.string().min(1),
-    titulo: z.string().min(1).max(60),
-    labelBotao: z.string().min(1).max(20),
-    opcoes: z.array(OpcaoListaSchema).min(1).max(10),
+    mensagem: texto().min(1, "O menu precisa de uma pergunta"),
+    titulo: z.string().max(60).optional(),
+    labelBotao: z.string().max(20).optional(),
+    opcoes: z.array(OpcaoSchema).min(1, "O menu precisa de opções").max(20),
+    posicao,
   }),
+  z.object({ tipo: z.literal("transferir"), mensagem: texto().optional(), departamentoId: z.number().int().nullable().optional(), filaId: z.number().int().nullable().optional(), posicao }),
+  z.object({ tipo: z.literal("encerrar"), mensagem: texto().optional(), posicao }),
   z.object({
-    tipo: z.literal("transferir"),
-    mensagem: z.string().optional(),
-    departamentoId: z.number().nullable().optional(),
+    tipo: z.literal("identificar_devedor"),
+    usarTelefone: z.boolean().optional(),
+    mensagemCpf: texto().optional(),
+    mensagemUnidade: texto().optional(),
+    mensagemIdentificado: texto().optional(),
+    proximoNoId: idNo,
+    proximoNoIdFalha: idNo,
+    posicao,
   }),
+  z.object({ tipo: z.literal("consultar_debitos"), mensagemSemDebitos: texto().optional(), proximoNoId: idNo, posicao }),
+  z.object({ tipo: z.literal("segunda_via"), mensagemSemBoleto: texto().optional(), proximoNoId: idNo, posicao }),
   z.object({
-    tipo: z.literal("encerrar"),
-    mensagem: z.string().optional(),
+    tipo: z.literal("pedido_acordo"),
+    mensagemPergunta: texto().optional(),
+    mensagemConfirmacao: texto().optional(),
+    proximoNoId: idNo,
+    posicao,
   }),
 ]);
+
+const NoEntradaSchema = z.object({
+  /** Id real (positivo) ou provisório (negativo) para nós novos */
+  id: z.number().int().refine((v) => v !== 0),
+  titulo: z.string().min(1).max(100),
+  ordem: z.number().int().min(0).max(10_000),
+  conteudo: ConteudoNoSchema,
+});
+
+type NoEntrada = z.infer<typeof NoEntradaSchema>;
+type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+
+function paraNoFluxo(n: NoEntrada): NoFluxo {
+  return { id: n.id, tipo: n.conteudo.tipo, titulo: n.titulo, ordem: n.ordem, conteudo: n.conteudo as ConteudoNo };
+}
+
+/**
+ * Grava o fluxo inteiro mantendo os ids dos nós que já existiam (sessões em
+ * andamento continuam válidas). Nós novos chegam com id negativo.
+ * Devolve o mapa id provisório → id real.
+ */
+export async function salvarGrafoFluxo(db: Db, fluxoId: number, nos: NoEntrada[]): Promise<Map<number, number>> {
+  if (nos.filter((n) => n.conteudo.tipo === "inicio").length !== 1) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "O fluxo precisa ter exatamente um passo de Início." });
+  }
+  const ids = nos.map((n) => n.id);
+  if (new Set(ids).size !== ids.length) throw new TRPCError({ code: "BAD_REQUEST", message: "Passos repetidos no fluxo." });
+
+  return db.transaction(async (tx) => {
+    const existentes = await tx.select({ id: botNos.id }).from(botNos).where(eq(botNos.fluxoId, fluxoId));
+    const idsExistentes = new Set(existentes.map((e) => e.id));
+    for (const n of nos) {
+      if (n.id > 0 && !idsExistentes.has(n.id)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: `O passo ${n.id} não pertence a este fluxo. Recarregue a página.` });
+      }
+    }
+
+    const mapa = new Map<number, number | null>();
+    for (const n of nos) {
+      if (n.id < 0) {
+        const [r] = await tx.insert(botNos).values({ fluxoId, tipo: n.conteudo.tipo, titulo: n.titulo, conteudo: { tipo: n.conteudo.tipo }, ordem: n.ordem });
+        mapa.set(n.id, Number((r as any).insertId));
+      } else {
+        mapa.set(n.id, n.id);
+      }
+    }
+    // Referências a passos que não existem mais viram "sem ligação"
+    const finais = new Set(Array.from(mapa.values()));
+    for (const n of nos) {
+      for (const l of saidasDoNo(n.conteudo as ConteudoNo)) {
+        if (l.destinoId != null && !mapa.has(l.destinoId)) mapa.set(l.destinoId, null);
+      }
+    }
+
+    for (const n of nos) {
+      const id = mapa.get(n.id)!;
+      const conteudo = remapearReferencias(n.conteudo as ConteudoNo, mapa);
+      await tx.update(botNos).set({ tipo: n.conteudo.tipo, titulo: n.titulo, conteudo, ordem: n.ordem }).where(eq(botNos.id, id));
+    }
+
+    const remover = existentes.map((e) => e.id).filter((id) => !finais.has(id));
+    if (remover.length) {
+      await tx.delete(botNos).where(inArray(botNos.id, remover));
+      await tx
+        .update(botSessoes)
+        .set({ status: "encerrada", noAtualId: null })
+        .where(and(eq(botSessoes.fluxoId, fluxoId), eq(botSessoes.status, "ativa"), inArray(botSessoes.noAtualId, remover)));
+    }
+    await tx.update(botFluxos).set({ updatedAt: new Date() }).where(eq(botFluxos.id, fluxoId));
+    const resultado = new Map<number, number>();
+    for (const [k, v] of Array.from(mapa.entries())) if (v != null && k < 0) resultado.set(k, v);
+    return resultado;
+  });
+}
 
 // ─── Router ───────────────────────────────────────────────────────────────────
 
 export const fluxosRouter = router({
-  // Listar todos os fluxos
-  listar: protectedProcedure.query(async () => {
+  listar: adminProcedure.query(async () => {
     const db = (await getDb())!;
     const fluxos = await db.select().from(botFluxos).orderBy(desc(botFluxos.createdAt));
-    // Para cada fluxo, contar nós
-    const result = await Promise.all(
-      fluxos.map(async (f) => {
-        const nos = await db.select().from(botNos).where(eq(botNos.fluxoId, f.id));
-        return { ...f, totalNos: nos.length };
-      })
-    );
-    return result;
+    const contagens = await db
+      .select({ fluxoId: botNos.fluxoId, total: sql<number>`COUNT(*)` })
+      .from(botNos)
+      .groupBy(botNos.fluxoId);
+    const porFluxo = new Map(contagens.map((c) => [c.fluxoId, Number(c.total)]));
+    const sessoes = await db
+      .select({ fluxoId: botSessoes.fluxoId, total: sql<number>`COUNT(*)` })
+      .from(botSessoes)
+      .where(eq(botSessoes.status, "ativa"))
+      .groupBy(botSessoes.fluxoId);
+    const ativasPorFluxo = new Map(sessoes.map((c) => [c.fluxoId, Number(c.total)]));
+    return fluxos.map((f) => ({ ...f, ativo: Boolean(f.ativo), totalNos: porFluxo.get(f.id) ?? 0, sessoesAtivas: ativasPorFluxo.get(f.id) ?? 0 }));
   }),
 
-  // Buscar fluxo completo com nós
-  buscar: protectedProcedure
-    .input(z.object({ id: z.number() }))
-    .query(async ({ input }) => {
-      const db = (await getDb())!;
-      const [fluxo] = await db.select().from(botFluxos).where(eq(botFluxos.id, input.id));
-      if (!fluxo) throw new TRPCError({ code: "NOT_FOUND", message: "Fluxo não encontrado" });
-      const nos = await db.select().from(botNos).where(eq(botNos.fluxoId, input.id)).orderBy(botNos.ordem);
-      return { ...fluxo, nos };
-    }),
+  buscar: adminProcedure.input(z.object({ id: z.number().int() })).query(async ({ input }) => {
+    const db = (await getDb())!;
+    const [fluxo] = await db.select().from(botFluxos).where(eq(botFluxos.id, input.id));
+    if (!fluxo) throw new TRPCError({ code: "NOT_FOUND", message: "Fluxo não encontrado" });
+    const linhas = await db.select().from(botNos).where(eq(botNos.fluxoId, input.id)).orderBy(botNos.ordem);
+    const nos = nosDoBanco(linhas);
+    return { ...fluxo, ativo: Boolean(fluxo.ativo), nos, avisos: validarFluxo(nos) };
+  }),
 
-  // Criar fluxo
-  criar: protectedProcedure
-    .input(z.object({
-      nome: z.string().min(1).max(100),
-      descricao: z.string().optional(),
-      instanciaId: z.number().nullable().optional(),
-      gatilho: z.enum(["primeira_mensagem", "palavra_chave"]).default("primeira_mensagem"),
-      palavraChave: z.string().optional(),
-    }))
+  criar: adminProcedure
+    .input(
+      z.object({
+        nome: z.string().min(1).max(100),
+        descricao: z.string().max(2000).optional(),
+        instanciaId: z.number().int().nullable().optional(),
+        gatilho: z.enum(["primeira_mensagem", "palavra_chave"]).default("primeira_mensagem"),
+        palavraChave: z.string().max(100).optional(),
+        modelo: z.enum(["vazio", "autoatendimento_cobranca"]).default("vazio"),
+      }),
+    )
     .mutation(async ({ input }) => {
       const db = (await getDb())!;
       const [result] = await db.insert(botFluxos).values({
         nome: input.nome,
-        descricao: input.descricao || null,
+        descricao: input.descricao || (input.modelo === "autoatendimento_cobranca" ? MODELO_AUTOATENDIMENTO_COBRANCA.descricao : null),
         instanciaId: input.instanciaId || null,
         gatilho: input.gatilho,
         palavraChave: input.palavraChave || null,
-        ativo: true,
+        // Fluxo novo começa desligado: o administrador testa no simulador e liga quando quiser
+        ativo: false,
       });
-      const fluxoId = (result as any).insertId;
-
-      // Criar nó de início automaticamente
-      await db.insert(botNos).values({
-        fluxoId,
-        tipo: "inicio",
-        titulo: "Início",
-        conteudo: { tipo: "inicio", texto: "" },
-        ordem: 0,
-      });
-
+      const fluxoId = Number((result as any).insertId);
+      const nos: NoFluxo[] =
+        input.modelo === "autoatendimento_cobranca"
+          ? MODELO_AUTOATENDIMENTO_COBRANCA.nos
+          : [{ id: -1, tipo: "inicio", titulo: "Início", ordem: 0, conteudo: { tipo: "inicio", texto: "", posicao: { x: 60, y: 160 } } }];
+      await salvarGrafoFluxo(db, fluxoId, nos.map((n) => ({ id: n.id, titulo: n.titulo, ordem: n.ordem, conteudo: n.conteudo as any })));
       return { id: fluxoId };
     }),
 
-  // Atualizar fluxo
-  atualizar: protectedProcedure
-    .input(z.object({
-      id: z.number(),
-      nome: z.string().min(1).max(100).optional(),
-      descricao: z.string().optional(),
-      ativo: z.boolean().optional(),
-      instanciaId: z.number().nullable().optional(),
-      gatilho: z.enum(["primeira_mensagem", "palavra_chave"]).optional(),
-      palavraChave: z.string().optional(),
-    }))
+  atualizar: adminProcedure
+    .input(
+      z.object({
+        id: z.number().int(),
+        nome: z.string().min(1).max(100).optional(),
+        descricao: z.string().max(2000).optional(),
+        ativo: z.boolean().optional(),
+        instanciaId: z.number().int().nullable().optional(),
+        gatilho: z.enum(["primeira_mensagem", "palavra_chave"]).optional(),
+        palavraChave: z.string().max(100).optional(),
+      }),
+    )
     .mutation(async ({ input }) => {
       const db = (await getDb())!;
       const { id, ...data } = input;
+      if (data.ativo === true) {
+        const linhas = await db.select().from(botNos).where(eq(botNos.fluxoId, id));
+        if (!nosDoBanco(linhas).some((n) => n.conteudo.tipo === "inicio")) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "O fluxo não tem passo de Início." });
+        }
+      }
       await db.update(botFluxos).set({ ...data, updatedAt: new Date() }).where(eq(botFluxos.id, id));
-      return { ok: true };
-    }),
-
-  // Excluir fluxo
-  excluir: protectedProcedure
-    .input(z.object({ id: z.number() }))
-    .mutation(async ({ input }) => {
-      const db = (await getDb())!;
-      await db.delete(botNos).where(eq(botNos.fluxoId, input.id));
-      await db.delete(botSessoes).where(eq(botSessoes.fluxoId, input.id));
-      await db.delete(botFluxos).where(eq(botFluxos.id, input.id));
-      return { ok: true };
-    }),
-
-  // ─── Nós ───────────────────────────────────────────────────────────────────
-
-  // Adicionar nó ao fluxo
-  adicionarNo: protectedProcedure
-    .input(z.object({
-      fluxoId: z.number(),
-      tipo: z.enum(["mensagem", "botoes", "lista_opcoes", "transferir", "encerrar"]),
-      titulo: z.string().min(1).max(100),
-      conteudo: z.any(),
-      ordem: z.number().optional(),
-    }))
-    .mutation(async ({ input }) => {
-      const db = (await getDb())!;
-      // Calcular próxima ordem
-      const nos = await db.select().from(botNos).where(eq(botNos.fluxoId, input.fluxoId));
-      const maxOrdem = nos.reduce((max, n) => Math.max(max, n.ordem), 0);
-      const [result] = await db.insert(botNos).values({
-        fluxoId: input.fluxoId,
-        tipo: input.tipo,
-        titulo: input.titulo,
-        conteudo: input.conteudo,
-        ordem: input.ordem ?? maxOrdem + 1,
-      });
-      return { id: (result as any).insertId };
-    }),
-
-  // Atualizar nó
-  atualizarNo: protectedProcedure
-    .input(z.object({
-      id: z.number(),
-      titulo: z.string().min(1).max(100).optional(),
-      conteudo: z.any().optional(),
-      ordem: z.number().optional(),
-    }))
-    .mutation(async ({ input }) => {
-      const db = (await getDb())!;
-      const { id, ...data } = input;
-      await db.update(botNos).set(data).where(eq(botNos.id, id));
-      return { ok: true };
-    }),
-
-  // Excluir nó
-  excluirNo: protectedProcedure
-    .input(z.object({ id: z.number() }))
-    .mutation(async ({ input }) => {
-      const db = (await getDb())!;
-      await db.delete(botNos).where(eq(botNos.id, input.id));
-      return { ok: true };
-    }),
-
-  // Salvar todos os nós de um fluxo de uma vez (usado pelo editor)
-  salvarNos: protectedProcedure
-    .input(z.object({
-      fluxoId: z.number(),
-      nos: z.array(z.object({
-        id: z.number().optional(), // undefined = novo nó
-        tipo: z.enum(["inicio", "mensagem", "botoes", "lista_opcoes", "transferir", "encerrar"]),
-        titulo: z.string().min(1).max(100),
-        conteudo: z.any(),
-        ordem: z.number(),
-      })),
-    }))
-    .mutation(async ({ input }) => {
-      const db = (await getDb())!;
-      // Remover nós existentes (exceto início)
-      const nosExistentes = await db.select().from(botNos).where(eq(botNos.fluxoId, input.fluxoId));
-      const noInicio = nosExistentes.find(n => n.tipo === "inicio");
-
-      // Apagar todos exceto o nó de início
-      for (const no of nosExistentes) {
-        if (no.tipo !== "inicio") {
-          await db.delete(botNos).where(eq(botNos.id, no.id));
-        }
+      if (data.ativo === false) {
+        await db.update(botSessoes).set({ status: "encerrada", noAtualId: null }).where(and(eq(botSessoes.fluxoId, id), eq(botSessoes.status, "ativa")));
       }
-
-      // Inserir/atualizar nós
-      const idsMap: Record<string, number> = {};
-      for (const no of input.nos) {
-        if (no.tipo === "inicio" && noInicio) {
-          await db.update(botNos).set({ titulo: no.titulo, conteudo: no.conteudo, ordem: no.ordem }).where(eq(botNos.id, noInicio.id));
-          idsMap[`_${no.ordem}`] = noInicio.id;
-        } else if (no.tipo !== "inicio") {
-          const [r] = await db.insert(botNos).values({
-            fluxoId: input.fluxoId,
-            tipo: no.tipo,
-            titulo: no.titulo,
-            conteudo: no.conteudo,
-            ordem: no.ordem,
-          });
-          idsMap[`_${no.ordem}`] = (r as any).insertId;
-        }
-      }
-
-      return { ok: true, idsMap };
+      return { ok: true };
     }),
 
-  // Listar instâncias disponíveis para associar ao fluxo
-  listarInstancias: protectedProcedure.query(async () => {
+  excluir: adminProcedure.input(z.object({ id: z.number().int() })).mutation(async ({ input }) => {
     const db = (await getDb())!;
-    return await db.select().from(whatsappInstancias).orderBy(whatsappInstancias.nome);
+    await db.delete(botNos).where(eq(botNos.fluxoId, input.id));
+    await db.delete(botSessoes).where(eq(botSessoes.fluxoId, input.id));
+    await db.delete(botFluxos).where(eq(botFluxos.id, input.id));
+    return { ok: true };
+  }),
+
+  /** Grava todos os passos do editor visual de uma vez. */
+  salvarGrafo: adminProcedure
+    .input(z.object({ fluxoId: z.number().int(), nos: z.array(NoEntradaSchema).min(1).max(200) }))
+    .mutation(async ({ input }) => {
+      const db = (await getDb())!;
+      const [fluxo] = await db.select({ id: botFluxos.id }).from(botFluxos).where(eq(botFluxos.id, input.fluxoId));
+      if (!fluxo) throw new TRPCError({ code: "NOT_FOUND", message: "Fluxo não encontrado" });
+      const mapa = await salvarGrafoFluxo(db, input.fluxoId, input.nos);
+      const linhas = await db.select().from(botNos).where(eq(botNos.fluxoId, input.fluxoId)).orderBy(botNos.ordem);
+      const nos = nosDoBanco(linhas);
+      return { ok: true, nos, avisos: validarFluxo(nos), ids: Object.fromEntries(Array.from(mapa.entries())) as Record<string, number> };
+    }),
+
+  /**
+   * Simulador: roda o motor real com o fluxo do editor (mesmo sem salvar), sem
+   * enviar mensagens nem gravar nada. O estado vai e volta pela tela.
+   */
+  simular: adminProcedure
+    .input(
+      z.object({
+        nos: z.array(NoEntradaSchema).min(1).max(200),
+        estado: z.any().nullable(),
+        texto: z.string().max(2000),
+        reconhecerPeloTelefone: z.boolean().default(false),
+        nomeContato: z.string().max(100).optional(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const efeitos: string[] = [];
+      const r = await processarEntradaBot({
+        nos: input.nos.map(paraNoFluxo),
+        estado: input.estado ?? null,
+        texto: input.texto,
+        servicos: criarServicosSimulacao({ reconhecerPeloTelefone: input.reconhecerPeloTelefone }, efeitos),
+        nomeContato: input.nomeContato ?? "Cliente Teste",
+      });
+      return { saidas: r.saidas.map((s) => s.texto), estado: r.estado, resultado: r.resultado, efeitos };
+    }),
+
+  listarInstancias: adminProcedure.query(async () => {
+    const db = (await getDb())!;
+    return db
+      .select({ id: whatsappInstancias.id, nome: whatsappInstancias.nome, setor: whatsappInstancias.setor, ativo: whatsappInstancias.ativo })
+      .from(whatsappInstancias)
+      .orderBy(whatsappInstancias.nome);
   }),
 });

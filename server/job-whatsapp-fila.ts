@@ -6,7 +6,7 @@
 import { getDb } from "./db";
 import { whatsappFilaEnvio, whatsappInstancias, whatsappConversas, whatsappMensagens } from "../drizzle/schema";
 import { eq, and, lte, inArray, sql } from "drizzle-orm";
-import { sendText, formatPhone } from "./zapi-service";
+import { sendText, formatPhone, variantesTelefone } from "./evolution-service";
 
 const LOG_PREFIX = "[WhatsAppFila]";
 
@@ -172,7 +172,7 @@ export async function processarFilaWhatsApp(): Promise<{
 
     console.log(`${LOG_PREFIX} Instância ${instancia.nome}: processando ${pendentes.length} mensagens (hora: ${countHora}/${limiteHora}, dia: ${countDia}/${limiteDia})`);
 
-    const zapiConfig = {
+    const configWhats = {
       instanceId: instancia.instanceId,
       token: instancia.token,
       clientToken: instancia.clientToken,
@@ -186,7 +186,7 @@ export async function processarFilaWhatsApp(): Promise<{
         .where(eq(whatsappFilaEnvio.id, item.id));
 
       try {
-        const zapiResult = await sendText(zapiConfig, item.telefone, item.mensagem);
+        const envio = await sendText(configWhats, item.telefone, item.mensagem);
 
         // Registrar na conversa WhatsApp
         const [conversaExistente] = await db
@@ -195,7 +195,7 @@ export async function processarFilaWhatsApp(): Promise<{
           .where(
             and(
               eq(whatsappConversas.instanciaId, instancia.id),
-              eq(whatsappConversas.telefone, item.telefone)
+              inArray(whatsappConversas.telefone, variantesTelefone(item.telefone))
             )
           )
           .limit(1);
@@ -220,7 +220,7 @@ export async function processarFilaWhatsApp(): Promise<{
           direction: "out",
           tipo: "text",
           conteudo: item.mensagem,
-          zApiMessageId: zapiResult.messageId,
+          zApiMessageId: envio.messageId,
           status: "enviada",
         });
 
@@ -235,7 +235,7 @@ export async function processarFilaWhatsApp(): Promise<{
           .set({
             status: "enviado",
             enviadoEm: new Date(),
-            messageId: zapiResult.messageId,
+            messageId: envio.messageId,
             tentativas: item.tentativas + 1,
           })
           .where(eq(whatsappFilaEnvio.id, item.id));

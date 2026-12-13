@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { toast } from "sonner";
 import {
   Plus, Pencil, Trash2, Wifi, WifiOff, QrCode,
-  Building2, Scale, Globe, RefreshCw, ExternalLink, Shield, Link,
+  Building2, Scale, Globe, RefreshCw, Shield, Link, LogOut, CheckCircle2,
 } from "lucide-react";
 
 const setorLabel = (s: string) => s === "cobranca" ? "Cobrança" : s === "juridico" ? "Jurídico" : "Geral";
@@ -24,7 +24,7 @@ const setorIcon = (s: string) => {
 
 type Instancia = {
   id: number; nome: string; setor: string;
-  instanceId: string; token: string; clientToken: string; ativo: number;
+  instanceId: string; ativo: number; migrada?: boolean; webhookUrl?: string | null;
   delayMinSegundos?: number; delayMaxSegundos?: number;
   limiteHora?: number; limiteDia?: number;
   horarioInicioEnvio?: string; horarioFimEnvio?: string;
@@ -36,8 +36,8 @@ type Instancia = {
 
 type FormData = {
   id?: number; nome: string; setor: "cobranca" | "juridico" | "geral";
-  instanceId: string; token: string; clientToken: string; ativo: number;
-  // Horário de atendimento (bot)
+  ativo: number;
+  // Horário de atendimento humano
   horarioAtendimentoInicio: string; horarioAtendimentoFim: string;
   diasAtendimento: string;
   mensagemForaHorario: string;
@@ -49,9 +49,9 @@ type FormData = {
 };
 
 const emptyForm: FormData = {
-  nome: "", setor: "cobranca", instanceId: "", token: "", clientToken: "", ativo: 1,
-  horarioAtendimentoInicio: "08:00", horarioAtendimentoFim: "20:00",
-  diasAtendimento: "0,1,2,3,4,5,6",
+  nome: "", setor: "cobranca", ativo: 1,
+  horarioAtendimentoInicio: "08:00", horarioAtendimentoFim: "18:00",
+  diasAtendimento: "1,2,3,4,5",
   mensagemForaHorario: "",
   delayMinSegundos: 8, delayMaxSegundos: 25,
   limiteHora: 20, limiteDia: 150,
@@ -96,7 +96,7 @@ export default function WhatsAppConfig() {
   const handleEditar = (inst: Instancia) => {
     setForm({
       id: inst.id, nome: inst.nome, setor: inst.setor as any,
-      instanceId: inst.instanceId, token: inst.token, clientToken: inst.clientToken, ativo: inst.ativo,
+      ativo: inst.ativo,
       horarioAtendimentoInicio: inst.horarioAtendimentoInicio ?? "08:00",
       horarioAtendimentoFim: inst.horarioAtendimentoFim ?? "20:00",
       diasAtendimento: inst.diasAtendimento ?? "0,1,2,3,4,5,6",
@@ -113,54 +113,20 @@ export default function WhatsAppConfig() {
   };
 
   const handleSalvar = () => {
-    if (!form.nome || !form.instanceId || !form.token || !form.clientToken) {
-      toast.error("Preencha todos os campos obrigatórios.");
+    if (!form.nome.trim()) {
+      toast.error("Informe o nome da instância.");
       return;
     }
     salvarMutation.mutate(form);
   };
 
-  // Componente de status individual
-  const StatusBadge = ({ instanciaId }: { instanciaId: number }) => {
-    const { data, isLoading } = trpc.whatsapp.statusInstancia.useQuery(
-      { instanciaId },
-      { refetchInterval: 20000 }
-    );
-    if (isLoading) return <Badge variant="outline" className="text-xs gap-1"><RefreshCw className="h-3 w-3 animate-spin" />Verificando</Badge>;
-    return data?.connected
-      ? <Badge className="text-xs gap-1 bg-green-500"><Wifi className="h-3 w-3" />Conectado</Badge>
-      : <Badge variant="destructive" className="text-xs gap-1"><WifiOff className="h-3 w-3" />Desconectado</Badge>;
-  };
-
-  // Componente de QR Code
-  const QrCodeModal = ({ instanciaId }: { instanciaId: number }) => {
-    const { data, isLoading, refetch } = trpc.whatsapp.qrCode.useQuery({ instanciaId }, { enabled: true });
-    return (
-      <Dialog open onOpenChange={() => setQrInstanciaId(null)}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Conectar WhatsApp</DialogTitle>
-          </DialogHeader>
-          <div className="flex flex-col items-center gap-4 py-4">
-            {isLoading ? (
-              <div className="w-48 h-48 bg-muted rounded-lg animate-pulse" />
-            ) : data?.qrcode ? (
-              <img src={data.qrcode} alt="QR Code" className="w-48 h-48 rounded-lg border" />
-            ) : (
-              <p className="text-sm text-muted-foreground">QR Code não disponível. A instância pode já estar conectada.</p>
-            )}
-            <p className="text-xs text-muted-foreground text-center">
-              Abra o WhatsApp no celular → Aparelhos conectados → Conectar aparelho → Escaneie o QR Code
-            </p>
-            <Button variant="outline" size="sm" onClick={() => refetch()} className="gap-2">
-              <RefreshCw className="h-3.5 w-3.5" />
-              Atualizar QR Code
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-    );
-  };
+  const desconectarMutation = trpc.whatsapp.desconectarInstancia.useMutation({
+    onSuccess: () => {
+      toast.success("WhatsApp desconectado.");
+      utils.whatsapp.statusInstancia.invalidate();
+    },
+    onError: (err) => toast.error("Erro: " + err.message),
+  });
 
   return (
     <div className="p-6 max-w-4xl mx-auto space-y-6">
@@ -169,7 +135,7 @@ export default function WhatsAppConfig() {
         <div>
           <h1 className="text-2xl font-bold">Configuração WhatsApp</h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Gerencie as instâncias Z-API por setor (Cobrança, Jurídico, etc.)
+            Números de WhatsApp por setor, conectados pela Evolution API instalada na VPS.
           </p>
         </div>
         <Button onClick={() => { setForm(emptyForm); setModalAberto(true); }} className="gap-2">
@@ -181,13 +147,13 @@ export default function WhatsAppConfig() {
       {/* Guia de configuração */}
       <Card className="border-blue-200 bg-blue-50/50 dark:bg-blue-950/20">
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm text-blue-700 dark:text-blue-400">Como obter as credenciais Z-API</CardTitle>
+          <CardTitle className="text-sm text-blue-700 dark:text-blue-400">Como conectar um número</CardTitle>
         </CardHeader>
-        <CardContent className="text-xs text-blue-600 dark:text-blue-300 space-y-1">
-          <p>1. Acesse <a href="https://app.z-api.io" target="_blank" rel="noopener noreferrer" className="underline font-medium inline-flex items-center gap-0.5">app.z-api.io <ExternalLink className="h-3 w-3" /></a> e crie uma instância para cada setor.</p>
-          <p>2. Copie o <strong>Instance ID</strong> e o <strong>Token</strong> da instância criada.</p>
-          <p>3. Copie o <strong>Client Token</strong> em Configurações → Segurança da conta.</p>
-          <p>4. Configure o Webhook para: <code className="bg-blue-100 dark:bg-blue-900 px-1 rounded">https://seu-dominio.manus.space/api/webhook/whatsapp/INSTANCIA_ID</code></p>
+        <CardContent className="text-xs text-blue-700 dark:text-blue-300 space-y-1">
+          <p>1. Crie a instância (ou edite uma existente) com nome, setor e horários.</p>
+          <p>2. Clique em <strong>Conectar</strong>: o sistema cria a instância na Evolution e configura o recebimento de mensagens sozinho.</p>
+          <p>3. No celular: WhatsApp → <strong>Aparelhos conectados</strong> → <strong>Conectar aparelho</strong> → leia o QR Code.</p>
+          <p>Instâncias que eram da Z-API aparecem como <em>não conectadas</em>: basta clicar em Conectar e ler o QR Code. O histórico de conversas é mantido.</p>
         </CardContent>
       </Card>
 
@@ -208,7 +174,7 @@ export default function WhatsAppConfig() {
         </Card>
       ) : (
         <div className="grid gap-4">
-          {(instancias as Instancia[]).map((inst) => (
+          {(instancias as unknown as Instancia[]).map((inst) => (
             <Card key={inst.id}>
               <CardContent className="flex items-center gap-4 p-4">
                 <div className={`w-12 h-12 rounded-full flex items-center justify-center text-white shrink-0 ${setorColor(inst.setor)}`}>
@@ -222,7 +188,9 @@ export default function WhatsAppConfig() {
                     <StatusBadge instanciaId={inst.id} />
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Instance ID: <code className="font-mono">{inst.instanceId}</code>
+                    {inst.migrada
+                      ? <>Instância na Evolution: <code className="font-mono">{inst.instanceId}</code></>
+                      : <>Ainda não conectada à Evolution — clique em <strong>Conectar</strong>.</>}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -230,15 +198,23 @@ export default function WhatsAppConfig() {
                     variant="outline" size="sm" className="gap-1.5"
                     onClick={() => configurarWebhookMutation.mutate({ instanciaId: inst.id })}
                     disabled={configurarWebhookMutation.isPending}
-                    title="Registrar URL de webhook na Z-API para receber mensagens"
+                    title="Reconfigura o recebimento de mensagens (webhook) na Evolution"
                   >
                     {configurarWebhookMutation.isPending ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Link className="h-3.5 w-3.5" />}
                     Webhook
                   </Button>
-                  <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setQrInstanciaId(inst.id)}>
+                  <Button size="sm" className="gap-1.5" onClick={() => setQrInstanciaId(inst.id)}>
                     <QrCode className="h-3.5 w-3.5" />
-                    QR Code
+                    Conectar
                   </Button>
+                  {inst.migrada && (
+                    <Button
+                      variant="ghost" size="icon" className="h-8 w-8" title="Desconectar o WhatsApp deste número"
+                      onClick={() => { if (confirm("Desconectar o WhatsApp desta instância? Será preciso ler o QR Code de novo.")) desconectarMutation.mutate({ instanciaId: inst.id }); }}
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
                   <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEditar(inst)}>
                     <Pencil className="h-3.5 w-3.5" />
                   </Button>
@@ -280,18 +256,6 @@ export default function WhatsAppConfig() {
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label>Instance ID *</Label>
-              <Input placeholder="ex: 3A1B2C3D4E5F" value={form.instanceId} onChange={e => setForm(f => ({ ...f, instanceId: e.target.value }))} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Token *</Label>
-              <Input placeholder="Token da instância" value={form.token} onChange={e => setForm(f => ({ ...f, token: e.target.value }))} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Client Token *</Label>
-              <Input placeholder="Token do cliente Z-API" value={form.clientToken} onChange={e => setForm(f => ({ ...f, clientToken: e.target.value }))} />
-            </div>
-            <div className="space-y-1.5">
               <Label>Status</Label>
               <Select value={String(form.ativo)} onValueChange={v => setForm(f => ({ ...f, ativo: Number(v) }))}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
@@ -306,8 +270,8 @@ export default function WhatsAppConfig() {
             <div className="border rounded-lg p-4 space-y-4 bg-green-50 dark:bg-green-950/20">
               <div className="flex items-center gap-2">
                 <span className="text-lg">🕐</span>
-                <span className="text-sm font-semibold text-green-800 dark:text-green-400">Horário de Atendimento</span>
-                <span className="text-xs text-muted-foreground">Quando o bot responde mensagens recebidas</span>
+                <span className="text-sm font-semibold text-green-800 dark:text-green-400">Horário de atendimento humano</span>
+                <span className="text-xs text-muted-foreground">O bot responde a qualquer hora</span>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
@@ -341,7 +305,7 @@ export default function WhatsAppConfig() {
                     );
                   })}
                 </div>
-                <p className="text-xs text-muted-foreground">O bot só responde nos dias marcados</p>
+                <p className="text-xs text-muted-foreground">Fora destes dias e horários, quem for para a fila recebe a mensagem abaixo e é atendido no próximo expediente.</p>
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Mensagem fora do horário (opcional)</Label>
@@ -352,7 +316,7 @@ export default function WhatsAppConfig() {
                   rows={3}
                   className="resize-none text-sm"
                 />
-                <p className="text-xs text-muted-foreground">Enviada automaticamente quando o cliente escreve fora do horário. Deixe em branco para ignorar.</p>
+                <p className="text-xs text-muted-foreground">Enviada (no máximo uma vez a cada 8 horas) quando a conversa entra na fila fora do horário. Deixe em branco para não enviar.</p>
               </div>
             </div>
 
@@ -433,7 +397,104 @@ export default function WhatsAppConfig() {
       </Dialog>
 
       {/* Modal QR Code */}
-      {qrInstanciaId && <QrCodeModal instanciaId={qrInstanciaId} />}
+      {qrInstanciaId && <ConectarModal instanciaId={qrInstanciaId} onClose={() => { setQrInstanciaId(null); utils.whatsapp.listarInstancias.invalidate(); }} />}
     </div>
+  );
+}
+
+function StatusBadge({ instanciaId }: { instanciaId: number }) {
+  const { data, isLoading } = trpc.whatsapp.statusInstancia.useQuery({ instanciaId }, { refetchInterval: 20000 });
+  if (isLoading) return <Badge variant="outline" className="text-xs gap-1"><RefreshCw className="h-3 w-3 animate-spin" />Verificando</Badge>;
+  if (data?.connected) return <Badge className="text-xs gap-1 bg-green-500"><Wifi className="h-3 w-3" />Conectado</Badge>;
+  if (data?.estado === "connecting") return <Badge variant="outline" className="text-xs gap-1 border-amber-400 text-amber-700"><RefreshCw className="h-3 w-3" />Aguardando QR Code</Badge>;
+  return (
+    <Badge variant="destructive" className="text-xs gap-1" title={(data as any)?.erro ?? undefined}>
+      <WifiOff className="h-3 w-3" />Desconectado
+    </Badge>
+  );
+}
+
+/** Cria/atualiza a instância na Evolution, mostra o QR Code e acompanha a conexão. */
+function ConectarModal({ instanciaId, onClose }: { instanciaId: number; onClose: () => void }) {
+  const utils = trpc.useUtils();
+  const conectar = trpc.whatsapp.conectarInstancia.useMutation();
+  const { data: status } = trpc.whatsapp.statusInstancia.useQuery({ instanciaId }, { refetchInterval: 3000 });
+  const pediu = useRef(false);
+  const conectado = Boolean(status?.connected || conectar.data?.conectado);
+
+  useEffect(() => {
+    if (pediu.current) return;
+    pediu.current = true;
+    conectar.mutate({ instanciaId });
+  }, [instanciaId]);
+
+  const temQr = Boolean(conectar.data?.qrcode);
+  const [semQrDesde] = useState(() => Date.now());
+  const [agora, setAgora] = useState(() => Date.now());
+  // A Evolution gera o QR alguns segundos depois do primeiro pedido: enquanto não vem,
+  // pergunta de novo a cada 4 s. Depois, o QR do WhatsApp expira em ~40 s: renova a cada 35 s.
+  useEffect(() => {
+    if (conectado) return;
+    const t = setInterval(() => {
+      setAgora(Date.now());
+      if (!conectar.isPending) conectar.mutate({ instanciaId });
+    }, temQr ? 35000 : 4000);
+    return () => clearInterval(t);
+  }, [conectado, instanciaId, conectar.isPending, temQr]);
+  const demorando = !conectado && !temQr && !conectar.error && agora - semQrDesde > 60000;
+
+  useEffect(() => {
+    if (conectado) utils.whatsapp.statusInstancia.invalidate();
+  }, [conectado]);
+
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Conectar WhatsApp</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col items-center gap-4 py-4">
+          {conectado ? (
+            <div className="flex flex-col items-center gap-2 text-center">
+              <CheckCircle2 className="h-14 w-14 text-green-500" />
+              <p className="font-medium">WhatsApp conectado!</p>
+              <p className="text-xs text-muted-foreground">As mensagens recebidas já chegam na Central de Atendimento.</p>
+            </div>
+          ) : conectar.isPending && !conectar.data ? (
+            <div className="w-56 h-56 bg-muted rounded-lg animate-pulse" />
+          ) : conectar.error ? (
+            <p className="text-sm text-destructive text-center">{conectar.error.message}</p>
+          ) : conectar.data?.qrcode ? (
+            <img src={conectar.data.qrcode} alt="QR Code para conectar o WhatsApp" className="w-56 h-56 rounded-lg border bg-white p-1" />
+          ) : demorando ? (
+            <p className="text-sm text-amber-700 dark:text-amber-400 text-center">
+              A Evolution ainda não gerou o QR Code. Confira se o serviço está rodando na VPS e se a VPS acessa a internet; depois clique em Gerar novo QR Code.
+            </p>
+          ) : (
+            <div className="w-56 h-56 rounded-lg border bg-muted/40 flex flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+              <RefreshCw className="h-5 w-5 animate-spin" />
+              Gerando QR Code…
+            </div>
+          )}
+          {!conectado && (
+            <>
+              {conectar.data?.pairingCode && (
+                <p className="text-xs text-center">Código de pareamento: <code className="font-mono font-semibold">{conectar.data.pairingCode}</code></p>
+              )}
+              <p className="text-xs text-muted-foreground text-center">
+                No celular: WhatsApp → Aparelhos conectados → Conectar aparelho → leia o QR Code.
+              </p>
+              <Button variant="outline" size="sm" onClick={() => conectar.mutate({ instanciaId })} disabled={conectar.isPending} className="gap-2">
+                <RefreshCw className={`h-3.5 w-3.5 ${conectar.isPending ? "animate-spin" : ""}`} />
+                Gerar novo QR Code
+              </Button>
+            </>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant={conectado ? "default" : "outline"} onClick={onClose}>{conectado ? "Concluir" : "Fechar"}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

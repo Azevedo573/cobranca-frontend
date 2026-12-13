@@ -37,11 +37,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Link } from "wouter";
+import { PainelDevedorAtendimento } from "@/components/atendimento/PainelDevedorAtendimento";
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 type Instancia = {
   id: number; nome: string; setor: string;
-  instanceId: string; token: string; clientToken: string; ativo: number;
+  instanceId: string; token?: string; clientToken?: string; ativo: number;
 };
 
 type Conversa = {
@@ -479,11 +480,15 @@ function PainelDetalhes({ atendimentoId, conversaId, onTransferir, onFinalizar }
           </Select>
         </div>
       </div>
-      <Tabs defaultValue="notas" className="flex-1 flex flex-col overflow-hidden">
+      <Tabs defaultValue="cobranca" className="flex-1 flex flex-col overflow-hidden">
         <TabsList className="mx-3 mt-2 shrink-0">
+          <TabsTrigger value="cobranca" className="flex-1 text-xs gap-1"><FileText className="h-3 w-3" />Cobrança</TabsTrigger>
           <TabsTrigger value="notas" className="flex-1 text-xs gap-1"><StickyNote className="h-3 w-3" />Notas ({notas.length})</TabsTrigger>
           <TabsTrigger value="etiquetas" className="flex-1 text-xs gap-1"><Tag className="h-3 w-3" />Etiquetas</TabsTrigger>
         </TabsList>
+        <TabsContent value="cobranca" className="flex-1 overflow-y-auto mx-3 mt-2">
+          <PainelDevedorAtendimento conversaId={conversaId} />
+        </TabsContent>
         <TabsContent value="notas" className="flex-1 flex flex-col overflow-hidden mx-3 mt-2">
           <ScrollArea className="flex-1">
             <div className="space-y-2 pr-1">
@@ -912,7 +917,7 @@ export default function Atendimento() {
   // Instâncias WhatsApp
   const { data: instancias = [] } = trpc.whatsapp.listarInstancias.useQuery(undefined, { refetchInterval: 30000 });
 
-  // Grupos da aba de grupos — via Z-API (para lista de grupos disponíveis)
+  // Grupos da aba de grupos — via Evolution (para lista de grupos disponíveis)
   const { data: gruposDaInstancia = [], isLoading: loadingGrupos } =
     trpc.whatsapp.listarGrupos.useQuery(
       { instanciaId: instanciaGrupoId ?? 0, pageSize: 200 },
@@ -1117,7 +1122,17 @@ export default function Atendimento() {
     handleEnviarOtimista(conversaId, msgErro.tipo, msgErro.conteudo, msgErro.mediaUrl, msgErro.nomeArquivo, msgErro._tempId);
   }, [atendimentoSelecionado, handleEnviarOtimista]);
 
-  const handleKeyDown = (e: React.KeyboardEvent) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleEnviar(); } };
+  // Mensagens rápidas pelo atalho: digite "/" e parte do atalho ou do título
+  const sugestoesRapidas = texto.startsWith("/") && !texto.includes(" ")
+    ? (mensagensRapidas as any[]).filter((mr) => {
+        const q = texto.slice(1).toLowerCase();
+        return String(mr.atalho ?? "").toLowerCase().replace(/^\//, "").startsWith(q) || String(mr.titulo ?? "").toLowerCase().includes(q);
+      }).slice(0, 6)
+    : [];
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if ((e.key === "Enter" || e.key === "Tab") && sugestoesRapidas.length > 0) { e.preventDefault(); setTexto(sugestoesRapidas[0].conteudo); return; }
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleEnviar(); }
+  };
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -1338,7 +1353,7 @@ export default function Atendimento() {
                       )}
                     </button>
                   ))}
-                  {/* Grupos disponíveis via Z-API que ainda não têm histórico */}
+                  {/* Grupos disponíveis no WhatsApp que ainda não têm histórico */}
                   {gruposFiltrados.filter((g: any) =>
                     !(conversasGrupo as any[]).some((c: any) => c.telefone === g.phone)
                   ).map((grupo: any) => (
@@ -1630,9 +1645,22 @@ export default function Atendimento() {
                 </DropdownMenuContent>
               </DropdownMenu>
 
-              <div className="flex-1 flex items-center gap-2 bg-muted rounded-2xl px-3 py-2">
+              <div className="relative flex-1 flex items-center gap-2 bg-muted rounded-2xl px-3 py-2">
+                {sugestoesRapidas.length > 0 && (
+                  <div className="absolute bottom-full left-0 mb-2 w-full max-w-md rounded-lg border bg-popover shadow-lg p-1 z-20" role="listbox" aria-label="Mensagens rápidas">
+                    {sugestoesRapidas.map((mr: any, i: number) => (
+                      <button key={mr.id} type="button" role="option" aria-selected={i === 0}
+                        className={cn("w-full text-left rounded px-2 py-1.5 text-xs hover:bg-muted", i === 0 && "bg-muted")}
+                        onMouseDown={(ev) => { ev.preventDefault(); setTexto(mr.conteudo); inputRef.current?.focus(); }}>
+                        <span className="font-medium text-primary">{mr.atalho}</span> <span className="text-muted-foreground">{mr.titulo}</span>
+                        <span className="block truncate text-muted-foreground">{mr.conteudo}</span>
+                      </button>
+                    ))}
+                    <p className="px-2 pt-1 text-[10px] text-muted-foreground">Enter ou Tab usa a primeira</p>
+                  </div>
+                )}
                 <Input ref={inputRef} value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={handleKeyDown}
-                  placeholder={arquivoSelecionado ? "Legenda (opcional)..." : "Digite uma mensagem..."}
+                  placeholder={arquivoSelecionado ? "Legenda (opcional)..." : "Digite uma mensagem ou / para mensagens rápidas..."}
                   className="border-0 bg-transparent shadow-none focus-visible:ring-0 p-0 text-sm" />
               </div>
 
@@ -1645,7 +1673,7 @@ export default function Atendimento() {
 
           {/* ── Coluna 4: Detalhes (apenas em atendimentos, não em conversas livres) */}
           {atendimentoSelecionado && (
-            <div className="w-64 border-l flex flex-col shrink-0 bg-muted/10">
+            <div className="w-80 border-l flex flex-col shrink-0 bg-muted/10">
               <PainelDetalhes
                 atendimentoId={atendimentoSelecionado.id}
                 conversaId={atendimentoSelecionado.conversaId}

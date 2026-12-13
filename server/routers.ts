@@ -3,7 +3,7 @@ import { DOCUMENTO_CONDOMINIO_MAX_BASE64 } from "../shared/documentos-condominio
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
-import { adminProcedure, condominioAccessProcedure } from "./middleware";
+import { adminProcedure, condominioAccessProcedure, escritorioProcedure } from "./middleware";
 import { requirePermission } from "./rbac";
 import { assertCobrancaAcessivel } from "./tenant-guard";
 import { z } from "zod";
@@ -11,6 +11,7 @@ import { TRPCError } from "@trpc/server";
 import { getDb } from "./db";
 import { logAudit, auditLoginSuccess, auditLoginFailed, auditLogout } from "./audit";
 import { atendimentoRouter } from "./routers/atendimento";
+import { atendimentoCobrancaRouter } from "./routers/atendimento-cobranca";
 import { chamadosRouter } from "./routers/chamados";
 import { portalSindicoRouter } from "./routers/portal-sindico";
 import { tarefasCobrancaRouter } from "./routers/tarefas-cobranca";
@@ -128,6 +129,7 @@ export const appRouter = router({
 
   system: systemRouter,
   atendimento: atendimentoRouter,
+  atendimentoCobranca: atendimentoCobrancaRouter,
   chamados: chamadosRouter,
   // Números de pendências ao lado das telas no menu lateral
   menu: router({
@@ -6568,38 +6570,37 @@ export const appRouter = router({
       }),
   }),
 
-  // ─── WhatsApp Z-API ──────────────────────────────────────────────────────────
+  // ─── WhatsApp (Evolution API) ────────────────────────────────────────────────
   whatsapp: router({
-    // ── Instâncias ──────────────────────────────────────────────────────────
-    listarInstancias: protectedProcedure.query(async () => {
+    // ── Instâncias (Evolution API) ───────────────────────────────────────────
+    listarInstancias: escritorioProcedure.query(async () => {
       const db = await getDb();
       if (!db) return [];
       const { whatsappInstancias } = await import("../drizzle/schema");
       const { asc } = await import("drizzle-orm");
-      return db.select().from(whatsappInstancias).orderBy(asc(whatsappInstancias.nome));
+      const { instanciaPublica } = await import("./whatsapp-instancias");
+      const linhas = await db.select().from(whatsappInstancias).orderBy(asc(whatsappInstancias.nome));
+      return linhas.map(instanciaPublica);
     }),
 
-    salvarInstancia: protectedProcedure
+    salvarInstancia: adminProcedure
       .input(z.object({
         id: z.number().int().positive().optional(),
-        nome: z.string().min(1),
+        nome: z.string().min(1).max(100),
         setor: z.enum(["cobranca", "juridico", "geral"]),
-        instanceId: z.string().min(1),
-        token: z.string().min(1),
-        clientToken: z.string().min(1),
         ativo: z.number().int().min(0).max(1).default(1),
-        // Horário de atendimento (bot)
-        horarioAtendimentoInicio: z.string().default("00:00"),
-        horarioAtendimentoFim: z.string().default("23:59"),
-        diasAtendimento: z.string().default("0,1,2,3,4,5,6"),
-        mensagemForaHorario: z.string().optional(),
+        // Horário de atendimento humano
+        horarioAtendimentoInicio: z.string().regex(/^\d{2}:\d{2}$/).default("08:00"),
+        horarioAtendimentoFim: z.string().regex(/^\d{2}:\d{2}$/).default("18:00"),
+        diasAtendimento: z.string().default("1,2,3,4,5"),
+        mensagemForaHorario: z.string().max(2000).optional(),
         // Cadência anti-ban (fila proativa)
         delayMinSegundos: z.number().int().min(1).max(300).default(8),
         delayMaxSegundos: z.number().int().min(1).max(600).default(25),
         limiteHora: z.number().int().min(1).max(500).default(20),
         limiteDia: z.number().int().min(1).max(5000).default(150),
-        horarioInicioEnvio: z.string().default("08:00"),
-        horarioFimEnvio: z.string().default("20:00"),
+        horarioInicioEnvio: z.string().regex(/^\d{2}:\d{2}$/).default("08:00"),
+        horarioFimEnvio: z.string().regex(/^\d{2}:\d{2}$/).default("20:00"),
         diasSemana: z.string().default("1,2,3,4,5"),
       }))
       .mutation(async ({ input }) => {
@@ -6607,71 +6608,69 @@ export const appRouter = router({
         if (!db) throw new Error("DB indisponível");
         const { whatsappInstancias } = await import("../drizzle/schema");
         const { eq } = await import("drizzle-orm");
-        const cadenciaFields = {
+        const campos = {
+          nome: input.nome,
+          setor: input.setor,
+          ativo: input.ativo,
           horarioAtendimentoInicio: input.horarioAtendimentoInicio,
           horarioAtendimentoFim: input.horarioAtendimentoFim,
           diasAtendimento: input.diasAtendimento,
           mensagemForaHorario: input.mensagemForaHorario ?? null,
           delayMinSegundos: input.delayMinSegundos,
-          delayMaxSegundos: input.delayMaxSegundos,
+          delayMaxSegundos: Math.max(input.delayMaxSegundos, input.delayMinSegundos),
           limiteHora: input.limiteHora,
           limiteDia: input.limiteDia,
           horarioInicioEnvio: input.horarioInicioEnvio,
           horarioFimEnvio: input.horarioFimEnvio,
           diasSemana: input.diasSemana,
         };
-        // Gerar URL do webhook para esta instância
-        const appUrl = process.env.VITE_APP_ID
-          ? `https://sistemadecobranca.manus.space`
-          : `http://localhost:3000`;
-        const instanciaIdParaWebhook = input.id ?? 0; // será atualizado após insert
-
         if (input.id) {
-          await db.update(whatsappInstancias)
-            .set({ nome: input.nome, setor: input.setor, instanceId: input.instanceId, token: input.token, clientToken: input.clientToken, ativo: input.ativo, ...cadenciaFields })
-            .where(eq(whatsappInstancias.id, input.id));
-          // Configurar webhook na Z-API automaticamente
-          try {
-            const { configurarWebhookRecebimento } = await import("./zapi-service");
-            const webhookUrl = `${appUrl}/api/webhook/whatsapp/${input.id}`;
-            await configurarWebhookRecebimento(
-              { instanceId: input.instanceId, token: input.token, clientToken: input.clientToken },
-              webhookUrl
-            );
-            await db.update(whatsappInstancias)
-              .set({ webhookUrl })
-              .where(eq(whatsappInstancias.id, input.id));
-            console.log(`[WhatsApp] Webhook configurado: ${webhookUrl}`);
-          } catch (e) {
-            console.error("[WhatsApp] Erro ao configurar webhook na Z-API:", e);
-          }
+          await db.update(whatsappInstancias).set(campos).where(eq(whatsappInstancias.id, input.id));
           return { success: true, id: input.id };
-        } else {
-          const [res] = await db.insert(whatsappInstancias).values({
-            nome: input.nome, setor: input.setor, instanceId: input.instanceId,
-            token: input.token, clientToken: input.clientToken, ativo: input.ativo, ...cadenciaFields,
-          });
-          const newId = (res as any).insertId;
-          // Configurar webhook na Z-API automaticamente
-          try {
-            const { configurarWebhookRecebimento } = await import("./zapi-service");
-            const webhookUrl = `${appUrl}/api/webhook/whatsapp/${newId}`;
-            await configurarWebhookRecebimento(
-              { instanceId: input.instanceId, token: input.token, clientToken: input.clientToken },
-              webhookUrl
-            );
-            await db.update(whatsappInstancias)
-              .set({ webhookUrl })
-              .where(eq(whatsappInstancias.id, newId));
-            console.log(`[WhatsApp] Webhook configurado: ${webhookUrl}`);
-          } catch (e) {
-            console.error("[WhatsApp] Erro ao configurar webhook na Z-API:", e);
-          }
-          return { success: true, id: newId };
+        }
+        const { novoSegredo } = await import("./whatsapp-instancias");
+        // A instância na Evolution é criada ao clicar em "Conectar"
+        const [res] = await db.insert(whatsappInstancias).values({ ...campos, instanceId: "pendente", token: "", clientToken: novoSegredo() });
+        return { success: true, id: Number((res as any).insertId) };
+      }),
+
+    /** Cria/atualiza a instância na Evolution (webhook com segredo) e devolve o QR Code. */
+    conectarInstancia: adminProcedure
+      .input(z.object({ instanciaId: z.number().int().positive() }))
+      .mutation(async ({ input, ctx }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB indisponível");
+        const { whatsappInstancias } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        const [inst] = await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.id, input.instanciaId));
+        if (!inst) throw new TRPCError({ code: "NOT_FOUND", message: "Instância não encontrada" });
+        const { conectarInstancia, urlPublicaSistema } = await import("./whatsapp-instancias");
+        try {
+          return await conectarInstancia(db, inst, urlPublicaSistema(ctx.req));
+        } catch (e: any) {
+          throw new TRPCError({ code: "BAD_GATEWAY", message: e?.message ?? "Falha ao falar com a Evolution API" });
         }
       }),
 
-    configurarWebhook: protectedProcedure
+    configurarWebhook: adminProcedure
+      .input(z.object({ instanciaId: z.number().int().positive() }))
+      .mutation(async ({ input, ctx }) => {
+        const db = await getDb();
+        if (!db) throw new Error("DB indisponível");
+        const { whatsappInstancias } = await import("../drizzle/schema");
+        const { eq } = await import("drizzle-orm");
+        const [inst] = await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.id, input.instanciaId));
+        if (!inst) throw new TRPCError({ code: "NOT_FOUND", message: "Instância não encontrada" });
+        const { prepararInstanciaEvolution, urlPublicaSistema } = await import("./whatsapp-instancias");
+        try {
+          const pronta = await prepararInstanciaEvolution(db, inst, urlPublicaSistema(ctx.req));
+          return { success: true, webhookUrl: pronta.webhookUrl };
+        } catch (e: any) {
+          throw new TRPCError({ code: "BAD_GATEWAY", message: e?.message ?? "Falha ao falar com a Evolution API" });
+        }
+      }),
+
+    desconectarInstancia: adminProcedure
       .input(z.object({ instanciaId: z.number().int().positive() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -6679,46 +6678,57 @@ export const appRouter = router({
         const { whatsappInstancias } = await import("../drizzle/schema");
         const { eq } = await import("drizzle-orm");
         const [inst] = await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.id, input.instanciaId));
-        if (!inst) throw new Error("Instância não encontrada");
-        const appUrl = `https://sistemadecobranca.manus.space`;
-        const webhookUrl = `${appUrl}/api/webhook/whatsapp/${input.instanciaId}`;
-        const { configurarWebhookRecebimento } = await import("./zapi-service");
-        await configurarWebhookRecebimento(
-          { instanceId: inst.instanceId, token: inst.token, clientToken: inst.clientToken },
-          webhookUrl
-        );
-        await db.update(whatsappInstancias)
-          .set({ webhookUrl })
-          .where(eq(whatsappInstancias.id, input.instanciaId));
-        console.log(`[WhatsApp] Webhook configurado manualmente: ${webhookUrl}`);
-        return { success: true, webhookUrl };
+        if (!inst) throw new TRPCError({ code: "NOT_FOUND", message: "Instância não encontrada" });
+        const { instanciaMigrada } = await import("./whatsapp-instancias");
+        if (!instanciaMigrada(inst)) return { success: true };
+        const { desconectarInstancia } = await import("./evolution-service");
+        try {
+          await desconectarInstancia({ instanceId: inst.instanceId, token: inst.token });
+        } catch (e: any) {
+          throw new TRPCError({ code: "BAD_GATEWAY", message: e?.message ?? "Falha ao desconectar" });
+        }
+        return { success: true };
       }),
 
-    deletarInstancia: protectedProcedure
+    deletarInstancia: adminProcedure
       .input(z.object({ id: z.number().int().positive() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
         if (!db) throw new Error("DB indisponível");
         const { whatsappInstancias } = await import("../drizzle/schema");
         const { eq } = await import("drizzle-orm");
+        const [inst] = await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.id, input.id));
+        if (inst) {
+          const { instanciaMigrada } = await import("./whatsapp-instancias");
+          if (instanciaMigrada(inst)) {
+            const { apagarInstancia, desconectarInstancia } = await import("./evolution-service");
+            const cfg = { instanceId: inst.instanceId, token: inst.token };
+            await desconectarInstancia(cfg).catch(() => undefined);
+            await apagarInstancia(cfg).catch((e) => console.error("[WhatsApp] Erro ao apagar instância na Evolution:", e?.message));
+          }
+        }
         await db.delete(whatsappInstancias).where(eq(whatsappInstancias.id, input.id));
         return { success: true };
       }),
 
-    statusInstancia: protectedProcedure
+    statusInstancia: escritorioProcedure
       .input(z.object({ instanciaId: z.number().int().positive() }))
       .query(async ({ input }) => {
         const db = await getDb();
-        if (!db) return { connected: false, smartphoneConnected: false, session: "disconnected" };
+        if (!db) return { connected: false, smartphoneConnected: false, session: "disconnected", estado: "desconhecido" };
         const { whatsappInstancias } = await import("../drizzle/schema");
         const { eq } = await import("drizzle-orm");
         const [inst] = await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.id, input.instanciaId));
-        if (!inst) throw new Error("Instância não encontrada");
-        const { getInstanceStatus } = await import("./zapi-service");
-        return getInstanceStatus({ instanceId: inst.instanceId, token: inst.token, clientToken: inst.clientToken });
+        if (!inst) throw new TRPCError({ code: "NOT_FOUND", message: "Instância não encontrada" });
+        const { instanciaMigrada } = await import("./whatsapp-instancias");
+        if (!instanciaMigrada(inst)) {
+          return { connected: false, smartphoneConnected: false, session: "nao_conectada", estado: "desconhecido", erro: "Ainda não conectada à Evolution: clique em Conectar e leia o QR Code." };
+        }
+        const { getInstanceStatus } = await import("./evolution-service");
+        return getInstanceStatus({ instanceId: inst.instanceId, token: inst.token });
       }),
 
-    qrCode: protectedProcedure
+    qrCode: adminProcedure
       .input(z.object({ instanciaId: z.number().int().positive() }))
       .query(async ({ input }) => {
         const db = await getDb();
@@ -6726,13 +6736,19 @@ export const appRouter = router({
         const { whatsappInstancias } = await import("../drizzle/schema");
         const { eq } = await import("drizzle-orm");
         const [inst] = await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.id, input.instanciaId));
-        if (!inst) throw new Error("Instância não encontrada");
-        const { getQRCode } = await import("./zapi-service");
-        return getQRCode({ instanceId: inst.instanceId, token: inst.token, clientToken: inst.clientToken });
+        if (!inst) throw new TRPCError({ code: "NOT_FOUND", message: "Instância não encontrada" });
+        const { instanciaMigrada } = await import("./whatsapp-instancias");
+        if (!instanciaMigrada(inst)) return { qrcode: null, pairingCode: null, conectado: false };
+        const { getQRCode } = await import("./evolution-service");
+        try {
+          return await getQRCode({ instanceId: inst.instanceId, token: inst.token });
+        } catch (e: any) {
+          throw new TRPCError({ code: "BAD_GATEWAY", message: e?.message ?? "Falha ao gerar QR Code" });
+        }
       }),
 
     // ── Conversas ────────────────────────────────────────────────────────────
-    listarConversas: protectedProcedure
+    listarConversas: escritorioProcedure
       .input(z.object({
         instanciaId: z.number().int().positive().optional(),
         busca: z.string().optional(),
@@ -6761,7 +6777,7 @@ export const appRouter = router({
         return rows;
       }),
 
-    listarConversasSemAtendimento: protectedProcedure
+    listarConversasSemAtendimento: escritorioProcedure
       .input(z.object({
         instanciaId: z.number().int().positive().optional(),
         busca: z.string().optional(),
@@ -6812,7 +6828,7 @@ export const appRouter = router({
         return rows;
       }),
 
-    buscarOuCriarConversa: protectedProcedure
+    buscarOuCriarConversa: escritorioProcedure
       .input(z.object({
         instanciaId: z.number().int().positive(),
         telefone: z.string().min(8),
@@ -6824,7 +6840,7 @@ export const appRouter = router({
         if (!db) throw new Error("DB indisponível");
         const { whatsappConversas } = await import("../drizzle/schema");
         const { eq, and } = await import("drizzle-orm");
-        const { formatPhone } = await import("./zapi-service");
+        const { formatPhone } = await import("./evolution-service");
         const telefone = formatPhone(input.telefone);
         const [existing] = await db.select().from(whatsappConversas)
           .where(and(eq(whatsappConversas.instanciaId, input.instanciaId), eq(whatsappConversas.telefone, telefone)));
@@ -6841,7 +6857,7 @@ export const appRouter = router({
         return nova;
       }),
 
-    criarConversa: protectedProcedure
+    criarConversa: escritorioProcedure
       .input(z.object({
         instanciaId: z.number().int().positive(),
         telefone: z.string().min(8),
@@ -6853,7 +6869,7 @@ export const appRouter = router({
         if (!db) throw new Error("DB indisponível");
         const { whatsappConversas } = await import("../drizzle/schema");
         const { eq, and } = await import("drizzle-orm");
-        const { formatPhone } = await import("./zapi-service");
+        const { formatPhone } = await import("./evolution-service");
         const telefoneFormatado = formatPhone(input.telefone);
         // Verificar se já existe conversa com esse número nessa instância
         const [existente] = await db.select().from(whatsappConversas)
@@ -6875,7 +6891,7 @@ export const appRouter = router({
         return nova;
       }),
 
-    vincularDevedor: protectedProcedure
+    vincularDevedor: escritorioProcedure
       .input(z.object({ conversaId: z.number().int().positive(), devedorId: z.number().int().positive().nullable() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -6887,7 +6903,7 @@ export const appRouter = router({
       }),
 
     // ── Mensagens ────────────────────────────────────────────────────────────
-    listarMensagens: protectedProcedure
+    listarMensagens: escritorioProcedure
       .input(z.object({
         conversaId: z.number().int().positive(),
         limit: z.number().int().min(1).max(200).default(50),
@@ -6899,33 +6915,31 @@ export const appRouter = router({
         const { eq, desc } = await import("drizzle-orm");
         const rows = await db.select().from(whatsappMensagens)
           .where(eq(whatsappMensagens.conversaId, input.conversaId))
-          .orderBy(desc(whatsappMensagens.createdAt))
+          .orderBy(desc(whatsappMensagens.createdAt), desc(whatsappMensagens.id))
           .limit(input.limit);
         return rows.reverse();
       }),
 
     // ─── Upload de mídia para S3 e retorno de URL pública ──────────────────────
-    uploadMidia: protectedProcedure
+    uploadMidia: escritorioProcedure
       .input(z.object({
-        base64: z.string(),          // conteudo base64 sem prefixo data:...
-        mimeType: z.string(),        // ex: "image/jpeg", "application/pdf", "audio/ogg"
-        nomeArquivo: z.string(),     // ex: "foto.jpg"
+        base64: z.string().max(90_000_000), // conteudo base64 sem prefixo data:...
+        mimeType: z.string().max(120),      // ex: "image/jpeg", "application/pdf", "audio/ogg"
+        nomeArquivo: z.string().max(255),   // ex: "foto.jpg"
       }))
       .mutation(async ({ input }) => {
-        const { storagePut } = await import("./storage");
-        const buffer = Buffer.from(input.base64, "base64");
-        const ext = input.nomeArquivo.split(".").pop() ?? "bin";
-        const key = `whatsapp-media/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-        const { url } = await storagePut(key, buffer, input.mimeType);
-        return { url, key };
+        // Guardado no disco da VPS; a Evolution recebe o arquivo em base64 no envio.
+        const { salvarMidiaBase64 } = await import("./whatsapp-midia");
+        const { url, arquivo } = await salvarMidiaBase64(input.base64, input.mimeType, input.nomeArquivo);
+        return { url, key: arquivo };
       }),
 
-    enviarMensagem: protectedProcedure
+    enviarMensagem: escritorioProcedure
       .input(z.object({
         conversaId: z.number().int().positive(),
         tipo: z.enum(["text", "document", "image", "audio"]).default("text"),
         conteudo: z.string().optional(),
-        mediaUrl: z.string().url().optional(),
+        mediaUrl: z.string().max(2000).refine((u) => /^https:\/\//i.test(u) || u.startsWith("/api/whatsapp/midia/"), "Endereço de mídia inválido").optional(),
         nomeArquivo: z.string().optional(),
       }))
       .mutation(async ({ input, ctx }) => {
@@ -6933,7 +6947,7 @@ export const appRouter = router({
         if (!db) throw new Error("DB indisponível");
         const { whatsappConversas, whatsappInstancias, whatsappMensagens } = await import("../drizzle/schema");
         const { eq } = await import("drizzle-orm");
-        const { sendText, sendDocument, sendImage, sendAudio, formatPhone } = await import("./zapi-service");
+        const { sendText, sendDocument, sendImage, sendAudio, formatPhone } = await import("./evolution-service");
 
         const [conversa] = await db.select().from(whatsappConversas).where(eq(whatsappConversas.id, input.conversaId));
         if (!conversa) throw new Error("Conversa não encontrada");
@@ -6941,19 +6955,19 @@ export const appRouter = router({
         const [inst] = await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.id, conversa.instanciaId));
         if (!inst) throw new Error("Instância não encontrada");
 
-        const zapiConfig = { instanceId: inst.instanceId, token: inst.token, clientToken: inst.clientToken };
+        const configWhats = { instanceId: inst.instanceId, token: inst.token, clientToken: inst.clientToken };
         const phone = formatPhone(conversa.telefone);
 
-        let zapiResult: { zaapId: string; messageId: string };
+        let envio: { zaapId: string; messageId: string };
         if (input.tipo === "document" && input.mediaUrl) {
-          zapiResult = await sendDocument(zapiConfig, phone, input.mediaUrl, input.nomeArquivo ?? "documento.pdf", input.conteudo);
+          envio = await sendDocument(configWhats, phone, input.mediaUrl, input.nomeArquivo ?? "documento.pdf", input.conteudo);
         } else if (input.tipo === "image" && input.mediaUrl) {
-          zapiResult = await sendImage(zapiConfig, phone, input.mediaUrl, input.conteudo);
+          envio = await sendImage(configWhats, phone, input.mediaUrl, input.conteudo);
         } else if (input.tipo === "audio" && input.mediaUrl) {
-          zapiResult = await sendAudio(zapiConfig, phone, input.mediaUrl);
+          envio = await sendAudio(configWhats, phone, input.mediaUrl);
         } else {
           if (!input.conteudo) throw new Error("Conteúdo obrigatório para mensagem de texto");
-          zapiResult = await sendText(zapiConfig, phone, input.conteudo);
+          envio = await sendText(configWhats, phone, input.conteudo);
         }
 
         // Salvar mensagem no banco
@@ -6966,7 +6980,7 @@ export const appRouter = router({
           mediaUrl: input.mediaUrl,
           nomeArquivo: input.nomeArquivo,
           status: "enviada",
-          zApiMessageId: zapiResult.messageId,
+          zApiMessageId: envio.messageId,
           enviadoPorId: ctx.user.id,
         });
 
@@ -6976,10 +6990,10 @@ export const appRouter = router({
           ultimaMensagemEm: new Date(),
         }).where(eq(whatsappConversas.id, input.conversaId));
 
-        return { success: true, messageId: zapiResult.messageId };
+        return { success: true, messageId: envio.messageId };
       }),
 
-    marcarLida: protectedProcedure
+    marcarLida: escritorioProcedure
       .input(z.object({ conversaId: z.number().int().positive() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -6991,7 +7005,7 @@ export const appRouter = router({
       }),
 
     // ─── Monitoramento da Fila de Envio ────────────────────────────────────────
-    estatisticasFila: protectedProcedure.query(async () => {
+    estatisticasFila: escritorioProcedure.query(async () => {
       const db = await getDb();
       if (!db) throw new Error("DB indisponível");
       const { whatsappFilaEnvio } = await import("../drizzle/schema");
@@ -7020,7 +7034,7 @@ export const appRouter = router({
       };
     }),
 
-    listarFila: protectedProcedure
+    listarFila: escritorioProcedure
       .input(z.object({
         status: z.enum(["aguardando", "enviando", "enviado", "erro", "cancelado", "todos"]).default("todos"),
         pagina: z.number().int().min(1).default(1),
@@ -7042,7 +7056,7 @@ export const appRouter = router({
         return { items, total: Number(total), pagina: input.pagina, porPagina: input.porPagina };
       }),
 
-    reprocessarErros: protectedProcedure.mutation(async () => {
+    reprocessarErros: escritorioProcedure.mutation(async () => {
       const db = await getDb();
       if (!db) throw new Error("DB indisponível");
       const { whatsappFilaEnvio } = await import("../drizzle/schema");
@@ -7053,7 +7067,7 @@ export const appRouter = router({
       return { success: true };
     }),
 
-    cancelarAguardando: protectedProcedure.mutation(async () => {
+    cancelarAguardando: escritorioProcedure.mutation(async () => {
       const db = await getDb();
       if (!db) throw new Error("DB indisponível");
       const { whatsappFilaEnvio } = await import("../drizzle/schema");
@@ -7064,7 +7078,7 @@ export const appRouter = router({
       return { success: true };
     }),
 
-    cancelarItem: protectedProcedure
+    cancelarItem: escritorioProcedure
       .input(z.object({ id: z.number().int().positive() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -7078,7 +7092,7 @@ export const appRouter = router({
       }),
 
     // ─── Grupos ──────────────────────────────────────────────────────────────────
-    listarGrupos: protectedProcedure
+    listarGrupos: escritorioProcedure
       .input(z.object({
         instanciaId: z.number().int().positive(),
         page: z.number().int().min(1).default(1),
@@ -7091,7 +7105,7 @@ export const appRouter = router({
         const { eq } = await import("drizzle-orm");
         const [inst] = await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.id, input.instanciaId));
         if (!inst) throw new Error("Instância não encontrada");
-        const { getGroups } = await import("./zapi-service");
+        const { getGroups } = await import("./evolution-service");
         return getGroups(
           { instanceId: inst.instanceId, token: inst.token, clientToken: inst.clientToken },
           input.page,
@@ -7099,7 +7113,7 @@ export const appRouter = router({
         );
       }),
 
-    metadadosGrupo: protectedProcedure
+    metadadosGrupo: escritorioProcedure
       .input(z.object({
         instanciaId: z.number().int().positive(),
         groupPhone: z.string().min(1),
@@ -7111,14 +7125,14 @@ export const appRouter = router({
         const { eq } = await import("drizzle-orm");
         const [inst] = await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.id, input.instanciaId));
         if (!inst) throw new Error("Instância não encontrada");
-        const { getGroupMetadata } = await import("./zapi-service");
+        const { getGroupMetadata } = await import("./evolution-service");
         return getGroupMetadata(
           { instanceId: inst.instanceId, token: inst.token, clientToken: inst.clientToken },
           input.groupPhone
         );
       }),
 
-    criarGrupo: protectedProcedure
+    criarGrupo: escritorioProcedure
       .input(z.object({
         instanciaId: z.number().int().positive(),
         groupName: z.string().min(1).max(100),
@@ -7132,7 +7146,7 @@ export const appRouter = router({
         const { eq } = await import("drizzle-orm");
         const [inst] = await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.id, input.instanciaId));
         if (!inst) throw new Error("Instância não encontrada");
-        const { createGroup } = await import("./zapi-service");
+        const { createGroup } = await import("./evolution-service");
         return createGroup(
           { instanceId: inst.instanceId, token: inst.token, clientToken: inst.clientToken },
           input.groupName,
@@ -7141,7 +7155,7 @@ export const appRouter = router({
         );
       }),
 
-    enviarMensagemGrupo: protectedProcedure
+    enviarMensagemGrupo: escritorioProcedure
       .input(z.object({
         instanciaId: z.number().int().positive(),
         groupPhone: z.string().min(1),
@@ -7155,8 +7169,8 @@ export const appRouter = router({
         const [inst] = await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.id, input.instanciaId));
         if (!inst) throw new Error("Instância não encontrada");
 
-        // Enviar via Z-API
-        const { sendTextToGroup } = await import("./zapi-service");
+        // Enviar via Evolution API
+        const { sendTextToGroup } = await import("./evolution-service");
         const resultado = await sendTextToGroup(
           { instanceId: inst.instanceId, token: inst.token, clientToken: inst.clientToken },
           input.groupPhone,
@@ -7218,7 +7232,7 @@ export const appRouter = router({
         return resultado;
       }),
 
-    adicionarParticipante: protectedProcedure
+    adicionarParticipante: escritorioProcedure
       .input(z.object({
         instanciaId: z.number().int().positive(),
         groupPhone: z.string().min(1),
@@ -7231,7 +7245,7 @@ export const appRouter = router({
         const { eq } = await import("drizzle-orm");
         const [inst] = await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.id, input.instanciaId));
         if (!inst) throw new Error("Instância não encontrada");
-        const { addParticipants } = await import("./zapi-service");
+        const { addParticipants } = await import("./evolution-service");
         return addParticipants(
           { instanceId: inst.instanceId, token: inst.token, clientToken: inst.clientToken },
           input.groupPhone,
@@ -7239,7 +7253,7 @@ export const appRouter = router({
         );
       }),
 
-    removerParticipante: protectedProcedure
+    removerParticipante: escritorioProcedure
       .input(z.object({
         instanciaId: z.number().int().positive(),
         groupPhone: z.string().min(1),
@@ -7252,7 +7266,7 @@ export const appRouter = router({
         const { eq } = await import("drizzle-orm");
         const [inst] = await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.id, input.instanciaId));
         if (!inst) throw new Error("Instância não encontrada");
-        const { removeParticipants } = await import("./zapi-service");
+        const { removeParticipants } = await import("./evolution-service");
         return removeParticipants(
           { instanceId: inst.instanceId, token: inst.token, clientToken: inst.clientToken },
           input.groupPhone,
@@ -7260,7 +7274,7 @@ export const appRouter = router({
         );
       }),
 
-    atualizarNome: protectedProcedure
+    atualizarNome: escritorioProcedure
       .input(z.object({
         instanciaId: z.number().int().positive(),
         groupPhone: z.string().min(1),
@@ -7273,7 +7287,7 @@ export const appRouter = router({
         const { eq } = await import("drizzle-orm");
         const [inst] = await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.id, input.instanciaId));
         if (!inst) throw new Error("Instância não encontrada");
-        const { updateGroupName } = await import("./zapi-service");
+        const { updateGroupName } = await import("./evolution-service");
         return updateGroupName(
           { instanceId: inst.instanceId, token: inst.token, clientToken: inst.clientToken },
           input.groupPhone,
@@ -7281,7 +7295,7 @@ export const appRouter = router({
         );
       }),
 
-    atualizarDescricao: protectedProcedure
+    atualizarDescricao: escritorioProcedure
       .input(z.object({
         instanciaId: z.number().int().positive(),
         groupPhone: z.string().min(1),
@@ -7294,7 +7308,7 @@ export const appRouter = router({
         const { eq } = await import("drizzle-orm");
         const [inst] = await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.id, input.instanciaId));
         if (!inst) throw new Error("Instância não encontrada");
-        const { updateGroupDescription } = await import("./zapi-service");
+        const { updateGroupDescription } = await import("./evolution-service");
         return updateGroupDescription(
           { instanceId: inst.instanceId, token: inst.token, clientToken: inst.clientToken },
           input.groupPhone,
@@ -7302,7 +7316,7 @@ export const appRouter = router({
         );
       }),
 
-    obterLinkConvite: protectedProcedure
+    obterLinkConvite: escritorioProcedure
       .input(z.object({
         instanciaId: z.number().int().positive(),
         groupPhone: z.string().min(1),
@@ -7314,14 +7328,14 @@ export const appRouter = router({
         const { eq } = await import("drizzle-orm");
         const [inst] = await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.id, input.instanciaId));
         if (!inst) throw new Error("Instância não encontrada");
-        const { getGroupInviteLink } = await import("./zapi-service");
+        const { getGroupInviteLink } = await import("./evolution-service");
         return getGroupInviteLink(
           { instanceId: inst.instanceId, token: inst.token, clientToken: inst.clientToken },
           input.groupPhone
         );
       }),
 
-    promoverAdmin: protectedProcedure
+    promoverAdmin: escritorioProcedure
       .input(z.object({
         instanciaId: z.number().int().positive(),
         groupPhone: z.string().min(1),
@@ -7334,7 +7348,7 @@ export const appRouter = router({
         const { eq } = await import("drizzle-orm");
         const [inst] = await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.id, input.instanciaId));
         if (!inst) throw new Error("Instância não encontrada");
-        const { promoteToAdmin } = await import("./zapi-service");
+        const { promoteToAdmin } = await import("./evolution-service");
         return promoteToAdmin(
           { instanceId: inst.instanceId, token: inst.token, clientToken: inst.clientToken },
           input.groupPhone,
@@ -7342,7 +7356,7 @@ export const appRouter = router({
         );
       }),
 
-    removerAdmin: protectedProcedure
+    removerAdmin: escritorioProcedure
       .input(z.object({
         instanciaId: z.number().int().positive(),
         groupPhone: z.string().min(1),
@@ -7355,7 +7369,7 @@ export const appRouter = router({
         const { eq } = await import("drizzle-orm");
         const [inst] = await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.id, input.instanciaId));
         if (!inst) throw new Error("Instância não encontrada");
-        const { removeAdmin } = await import("./zapi-service");
+        const { removeAdmin } = await import("./evolution-service");
         return removeAdmin(
           { instanceId: inst.instanceId, token: inst.token, clientToken: inst.clientToken },
           input.groupPhone,
@@ -7363,7 +7377,7 @@ export const appRouter = router({
         );
       }),
 
-    sairDoGrupo: protectedProcedure
+    sairDoGrupo: escritorioProcedure
       .input(z.object({
         instanciaId: z.number().int().positive(),
         groupPhone: z.string().min(1),
@@ -7375,7 +7389,7 @@ export const appRouter = router({
         const { eq } = await import("drizzle-orm");
         const [inst] = await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.id, input.instanciaId));
         if (!inst) throw new Error("Instância não encontrada");
-        const { leaveGroup } = await import("./zapi-service");
+        const { leaveGroup } = await import("./evolution-service");
         return leaveGroup(
           { instanceId: inst.instanceId, token: inst.token, clientToken: inst.clientToken },
           input.groupPhone
@@ -7383,7 +7397,7 @@ export const appRouter = router({
       }),
 
     // ─── Conversas de grupo salvas no banco ───────────────────────────────────
-    listarConversasGrupo: protectedProcedure
+    listarConversasGrupo: escritorioProcedure
       .input(z.object({
         instanciaId: z.number().int().positive(),
         busca: z.string().optional(),
@@ -7400,7 +7414,7 @@ export const appRouter = router({
           .orderBy(desc(whatsappConversas.ultimaMensagemEm));
       }),
 
-    listarMensagensGrupo: protectedProcedure
+    listarMensagensGrupo: escritorioProcedure
       .input(z.object({
         conversaId: z.number().int().positive(),
         limit: z.number().int().min(1).max(200).default(80),
@@ -7412,12 +7426,12 @@ export const appRouter = router({
         const { eq, desc } = await import("drizzle-orm");
         const rows = await db.select().from(whatsappMensagens)
           .where(eq(whatsappMensagens.conversaId, input.conversaId))
-          .orderBy(desc(whatsappMensagens.createdAt))
+          .orderBy(desc(whatsappMensagens.createdAt), desc(whatsappMensagens.id))
           .limit(input.limit);
         return rows.reverse();
       }),
 
-    marcarGrupoLido: protectedProcedure
+    marcarGrupoLido: escritorioProcedure
       .input(z.object({ conversaId: z.number().int().positive() }))
       .mutation(async ({ input }) => {
         const db = await getDb();
@@ -7428,7 +7442,7 @@ export const appRouter = router({
       }),
 
     /** Busca (ou cria) conversa de grupo pelo telefone e retorna mensagens */
-    getMensagensGrupoPorTelefone: protectedProcedure
+    getMensagensGrupoPorTelefone: escritorioProcedure
       .input(z.object({
         instanciaId: z.number().int().positive(),
         telefone: z.string().min(1),
@@ -7483,7 +7497,7 @@ export const appRouter = router({
 
         const rows = await db.select().from(whatsappMensagens)
           .where(eq(whatsappMensagens.conversaId, conversa.id))
-          .orderBy(desc(whatsappMensagens.createdAt))
+          .orderBy(desc(whatsappMensagens.createdAt), desc(whatsappMensagens.id))
           .limit(input.limit);
 
         return { conversaId: conversa.id, mensagens: rows.reverse() };

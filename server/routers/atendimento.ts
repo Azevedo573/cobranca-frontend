@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { router, protectedProcedure } from "../_core/trpc";
+import { router } from "../_core/trpc";
+import { escritorioProcedure } from "../middleware";
 import { getDb } from "../db";
 import {
   atendimentoDepartamentos,
@@ -41,14 +42,14 @@ export const atendimentoRouter = router({
 
   // ── Departamentos ──────────────────────────────────────────────────────────
 
-  listarDepartamentos: protectedProcedure.query(async () => {
+  listarDepartamentos: escritorioProcedure.query(async () => {
     const db = (await getDb())!;
     return db.select().from(atendimentoDepartamentos)
       .where(eq(atendimentoDepartamentos.ativo, 1))
       .orderBy(asc(atendimentoDepartamentos.nome));
   }),
 
-  criarDepartamento: protectedProcedure
+  criarDepartamento: escritorioProcedure
     .input(z.object({
       nome: z.string().min(2),
       descricao: z.string().optional(),
@@ -64,7 +65,7 @@ export const atendimentoRouter = router({
       return { id: (result as any).insertId };
     }),
 
-  atualizarDepartamento: protectedProcedure
+  atualizarDepartamento: escritorioProcedure
     .input(z.object({
       id: z.number(),
       nome: z.string().min(2).optional(),
@@ -85,7 +86,7 @@ export const atendimentoRouter = router({
 
   // ── Operadores ─────────────────────────────────────────────────────────────
 
-  listarOperadores: protectedProcedure
+  listarOperadores: escritorioProcedure
     .input(z.object({ departamentoId: z.number().optional() }).optional())
     .query(async ({ input }) => {
     const db = (await getDb())!;
@@ -110,7 +111,7 @@ export const atendimentoRouter = router({
       return rows;
     }),
 
-  atualizarStatusOperador: protectedProcedure
+  atualizarStatusOperador: escritorioProcedure
     .input(z.object({
       status: z.enum(["online", "offline", "ausente", "ocupado"]),
       motivo: z.string().optional(),
@@ -146,7 +147,7 @@ export const atendimentoRouter = router({
       return { ok: true, status: input.status };
     }),
 
-  meuStatusOperador: protectedProcedure.query(async ({ ctx }) => {
+  meuStatusOperador: escritorioProcedure.query(async ({ ctx }) => {
     const db = (await getDb())!;
     const [op] = await db.select().from(atendimentoOperadores)
       .where(eq(atendimentoOperadores.userId, ctx.user.id))
@@ -154,7 +155,7 @@ export const atendimentoRouter = router({
     return op ?? null;
   }),
 
-  vincularOperadorDepartamento: protectedProcedure
+  vincularOperadorDepartamento: escritorioProcedure
     .input(z.object({
       userId: z.number(),
       departamentoId: z.number(),
@@ -181,14 +182,14 @@ export const atendimentoRouter = router({
 
   // ── Etiquetas ──────────────────────────────────────────────────────────────
 
-  listarEtiquetas: protectedProcedure.query(async () => {
+  listarEtiquetas: escritorioProcedure.query(async () => {
     const db = (await getDb())!;
     return db.select().from(atendimentoEtiquetas)
       .where(eq(atendimentoEtiquetas.ativo, 1))
       .orderBy(asc(atendimentoEtiquetas.nome));
   }),
 
-  criarEtiqueta: protectedProcedure
+  criarEtiqueta: escritorioProcedure
     .input(z.object({
       nome: z.string().min(1),
       cor: z.string().default("#22c55e"),
@@ -202,7 +203,7 @@ export const atendimentoRouter = router({
 
   // ── Mensagens Rápidas ──────────────────────────────────────────────────────
 
-  listarMensagensRapidas: protectedProcedure
+  listarMensagensRapidas: escritorioProcedure
     .input(z.object({
       departamentoId: z.number().optional(),
       busca: z.string().optional(),
@@ -229,7 +230,7 @@ export const atendimentoRouter = router({
       return rows;
     }),
 
-  criarMensagemRapida: protectedProcedure
+  criarMensagemRapida: escritorioProcedure
     .input(z.object({
       titulo: z.string().min(1),
       atalho: z.string().min(1),
@@ -245,7 +246,7 @@ export const atendimentoRouter = router({
       return { id: (result as any).insertId };
     }),
 
-  atualizarMensagemRapida: protectedProcedure
+  atualizarMensagemRapida: escritorioProcedure
     .input(z.object({
       id: z.number(),
       titulo: z.string().optional(),
@@ -264,7 +265,7 @@ export const atendimentoRouter = router({
   // ── Atendimentos ───────────────────────────────────────────────────────────
 
   // Criar ou recuperar atendimento para uma conversa
-  abrirAtendimento: protectedProcedure
+  abrirAtendimento: escritorioProcedure
     .input(z.object({
       conversaId: z.number(),
       departamentoId: z.number().optional(),
@@ -344,7 +345,7 @@ export const atendimentoRouter = router({
     }),
 
   // Fila de atendimento (aguardando)
-  filaAtendimento: protectedProcedure
+  filaAtendimento: escritorioProcedure
     .input(z.object({ departamentoId: z.number().optional() }).optional())
     .query(async ({ input }) => {
     const db = (await getDb())!;
@@ -383,7 +384,7 @@ export const atendimentoRouter = router({
     }),
 
   // Atendimentos em modo automático (bot respondendo)
-  automaticosAtendimento: protectedProcedure.query(async () => {
+  automaticosAtendimento: escritorioProcedure.query(async () => {
     const db = (await getDb())!;
     const rows = await db
       .select({
@@ -418,7 +419,7 @@ export const atendimentoRouter = router({
   }),
 
   // Meus atendimentos ativos (do operador logado)
-  meusAtendimentos: protectedProcedure.query(async ({ ctx }) => {
+  meusAtendimentos: escritorioProcedure.query(async ({ ctx }) => {
     const db = (await getDb())!;
     const rows = await db
       .select({
@@ -458,7 +459,7 @@ export const atendimentoRouter = router({
   }),
 
   // Assumir atendimento da fila
-  assumirAtendimento: protectedProcedure
+  assumirAtendimento: escritorioProcedure
     .input(z.object({ atendimentoId: z.number() }))
     .mutation(async ({ ctx, input }) => {
     const db = (await getDb())!;
@@ -484,7 +485,7 @@ export const atendimentoRouter = router({
     }),
 
   // Transferir atendimento
-  transferirAtendimento: protectedProcedure
+  transferirAtendimento: escritorioProcedure
     .input(z.object({
       atendimentoId: z.number(),
       paraOperadorId: z.number().optional(),
@@ -533,7 +534,7 @@ export const atendimentoRouter = router({
     }),
 
   // Finalizar atendimento
-  finalizarAtendimento: protectedProcedure
+  finalizarAtendimento: escritorioProcedure
     .input(z.object({
       atendimentoId: z.number(),
       motivo: z.string().optional(),
@@ -572,7 +573,7 @@ export const atendimentoRouter = router({
     }),
 
   // Atualizar prioridade
-  atualizarPrioridade: protectedProcedure
+  atualizarPrioridade: escritorioProcedure
     .input(z.object({
       atendimentoId: z.number(),
       prioridade: z.enum(["baixa", "normal", "alta", "urgente"]),
@@ -586,7 +587,7 @@ export const atendimentoRouter = router({
     }),
 
   // Buscar atendimento por conversa
-  atendimentoPorConversa: protectedProcedure
+  atendimentoPorConversa: escritorioProcedure
     .input(z.object({ conversaId: z.number() }))
     .query(async ({ input }) => {
     const db = (await getDb())!;
@@ -631,7 +632,7 @@ export const atendimentoRouter = router({
 
   // ── Etiquetas em atendimentos ──────────────────────────────────────────────
 
-  aplicarEtiqueta: protectedProcedure
+  aplicarEtiqueta: escritorioProcedure
     .input(z.object({ atendimentoId: z.number(), etiquetaId: z.number() }))
     .mutation(async ({ ctx, input }) => {
     const db = (await getDb())!;
@@ -650,7 +651,7 @@ export const atendimentoRouter = router({
       return { ok: true };
     }),
 
-  removerEtiqueta: protectedProcedure
+  removerEtiqueta: escritorioProcedure
     .input(z.object({ atendimentoId: z.number(), etiquetaId: z.number() }))
     .mutation(async ({ input }) => {
     const db = (await getDb())!;
@@ -662,7 +663,7 @@ export const atendimentoRouter = router({
       return { ok: true };
     }),
 
-  etiquetasDoAtendimento: protectedProcedure
+  etiquetasDoAtendimento: escritorioProcedure
     .input(z.object({ atendimentoId: z.number() }))
     .query(async ({ input }) => {
     const db = (await getDb())!;
@@ -679,7 +680,7 @@ export const atendimentoRouter = router({
 
   // ── Notas internas ─────────────────────────────────────────────────────────
 
-  listarNotas: protectedProcedure
+  listarNotas: escritorioProcedure
     .input(z.object({ atendimentoId: z.number() }))
     .query(async ({ input }) => {
     const db = (await getDb())!;
@@ -698,7 +699,7 @@ export const atendimentoRouter = router({
         .orderBy(asc(atendimentoNotas.createdAt));
     }),
 
-  criarNota: protectedProcedure
+  criarNota: escritorioProcedure
     .input(z.object({
       atendimentoId: z.number(),
       conteudo: z.string().min(1),
@@ -712,7 +713,7 @@ export const atendimentoRouter = router({
       return { id: (result as any).insertId };
     }),
 
-  editarNota: protectedProcedure
+  editarNota: escritorioProcedure
     .input(z.object({ id: z.number(), conteudo: z.string().min(1) }))
     .mutation(async ({ ctx, input }) => {
     const db = (await getDb())!;
@@ -725,7 +726,7 @@ export const atendimentoRouter = router({
       return { ok: true };
     }),
 
-  excluirNota: protectedProcedure
+  excluirNota: escritorioProcedure
     .input(z.object({ id: z.number() }))
     .mutation(async ({ ctx, input }) => {
     const db = (await getDb())!;
@@ -739,7 +740,7 @@ export const atendimentoRouter = router({
 
   // ── Avaliações ─────────────────────────────────────────────────────────────
 
-  registrarAvaliacao: protectedProcedure
+  registrarAvaliacao: escritorioProcedure
     .input(z.object({
       atendimentoId: z.number(),
       nota: z.number().min(1).max(5),
@@ -753,7 +754,7 @@ export const atendimentoRouter = router({
 
   // ── Supervisão em tempo real ───────────────────────────────────────────────
 
-  painelSupervisao: protectedProcedure.query(async () => {
+  painelSupervisao: escritorioProcedure.query(async () => {
     const db = (await getDb())!;
     // Operadores com status
     const operadores = await db
@@ -818,7 +819,7 @@ export const atendimentoRouter = router({
 
   // ── Histórico consolidado ──────────────────────────────────────────────────
 
-  historicoAtendimentos: protectedProcedure
+  historicoAtendimentos: escritorioProcedure
     .input(z.object({
       devedorId: z.number().optional(),
       telefone: z.string().optional(),
@@ -866,7 +867,7 @@ export const atendimentoRouter = router({
 
   // Inicia um atendimento a partir do perfil do devedor
   // Busca ou cria a conversa WhatsApp e cria um atendimento em_atendimento vinculado
-  iniciarAtendimentoDevedor: protectedProcedure
+  iniciarAtendimentoDevedor: escritorioProcedure
     .input(z.object({
       devedorId: z.number(),
       instanciaId: z.number(),
@@ -967,7 +968,7 @@ export const atendimentoRouter = router({
     }),
 
   // Lista histórico de atendimentos de um devedor específico
-  listarAtendimentosDevedor: protectedProcedure
+  listarAtendimentosDevedor: escritorioProcedure
     .input(z.object({ devedorId: z.number() }))
     .query(async ({ input }) => {
       const db = (await getDb())!;
@@ -1001,7 +1002,7 @@ export const atendimentoRouter = router({
     }),
 
   // Verificar e marcar SLAs violados (chamado periodicamente)
-  verificarSlas: protectedProcedure.mutation(async () => {
+  verificarSlas: escritorioProcedure.mutation(async () => {
     const db = (await getDb())!;
     const agora = new Date();
     await db.update(atendimentos)

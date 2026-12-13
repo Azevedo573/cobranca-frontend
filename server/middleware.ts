@@ -31,3 +31,16 @@ export const condominioAccessProcedure = protectedProcedure.use(async ({ ctx, ne
 
   return next({ ctx: { ...ctx, user: userComEscopo } });
 });
+
+/**
+ * Rotas internas do escritório (WhatsApp, atendimento, bot): qualquer usuário
+ * logado, menos o síndico — ele usa o portal próprio e não pode ver conversas.
+ */
+export const escritorioProcedure = protectedProcedure.use(async ({ ctx, next }) => {
+  const { getCurrentAuthorizationUser } = await import("./_core/auth-helper");
+  const user = await getCurrentAuthorizationUser(ctx.user);
+  if (!user || user.role === "sindico") {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Acesso restrito à equipe do escritório." });
+  }
+  return next({ ctx: { ...ctx, user } });
+});
