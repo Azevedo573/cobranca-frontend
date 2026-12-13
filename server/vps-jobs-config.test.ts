@@ -16,8 +16,8 @@ describe("configuração de jobs exclusivos da VPS", () => {
     const whatsapp = readFileSync(resolve(raiz, "infra/systemd/luminus-whatsapp-fila.service"), "utf8");
     expect(regua).toContain("User=cobranca");
     expect(regua).toContain("EnvironmentFile=/var/www/cobranca/.env");
-    expect(regua).toContain("/usr/bin/flock -n /run/luminus-regua.lock");
-    expect(whatsapp).toContain("/usr/bin/flock -n /run/luminus-whatsapp-fila.lock");
+    expect(regua).toContain("/usr/bin/flock -n /run/luminus-regua/lock");
+    expect(whatsapp).toContain("/usr/bin/flock -n /run/luminus-whatsapp-fila/lock");
   });
 
   it("fornece instalador sem segredos embutidos", () => {

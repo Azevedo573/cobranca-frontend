@@ -106,3 +106,6 @@ temp/
 *.sqlite
 *.sqlite3
 .project-config.json
+
+# Mídias do WhatsApp gravadas localmente (fora da VPS)
+storage/

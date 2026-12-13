@@ -108,7 +108,14 @@ export async function evolutionRequest<T = any>(
     }
   }
   if (!response.ok) {
-    throw new EvolutionError(`Evolution ${method} ${path}: ${extrairMensagemErro(dados, response.status)}`, response.status);
+    const motivo = extrairMensagemErro(dados, response.status);
+    if (/connection closed|not connected|connection failure/i.test(motivo)) {
+      throw new EvolutionError(
+        "WhatsApp desconectado: conecte o número em Configurar Instâncias (botão Conectar e QR Code).",
+        response.status,
+      );
+    }
+    throw new EvolutionError(`Evolution ${method} ${path}: ${motivo}`, response.status);
   }
   return dados as T;
 }

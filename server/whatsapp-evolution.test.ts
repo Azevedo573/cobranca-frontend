@@ -170,6 +170,12 @@ describe("chamadas à Evolution", () => {
     await expect(sendText({ instanceId: "luminus-1", token: "t" }, "552100000000", "x")).rejects.toThrow(/não existe no WhatsApp/);
   });
 
+  it("número desconectado vira orientação para conectar", async () => {
+    process.env.EVOLUTION_API_KEY = "chave";
+    stubFetch({ status: 500, error: "Internal Server Error", response: { message: "Connection Closed" } }, 500);
+    await expect(sendText({ instanceId: "luminus-1", token: "" }, "5521999998888", "x")).rejects.toThrow(/WhatsApp desconectado/);
+  });
+
   it("sem chave configurada usa o token da instância; sem nada, erro claro", async () => {
     delete process.env.EVOLUTION_API_KEY;
     const fn = stubFetch({ key: { id: "1" } });

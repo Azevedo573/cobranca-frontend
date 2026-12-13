@@ -65,6 +65,26 @@ const fs=require("fs");const e=require("dotenv").parse(fs.readFileSync(".env","u
   L("  na fila (sem dono):",await n("SELECT COUNT(*) FROM tarefasCobranca WHERE status IN (?,?) AND responsavelId IS NULL",["pendente","em_andamento"]));
   L("  atrasadas:",await n("SELECT COUNT(*) FROM tarefasCobranca WHERE status IN (?,?) AND prazo<NOW()",["pendente","em_andamento"]));
   L("Demandas geradas p/ chamados:",await n("SELECT COUNT(*) FROM chamadoDemandas"));
+  console.log(" WHATSAPP");
+  if(!e.EVOLUTION_API_KEY) L("Evolution API:","não configurada (Z-API antiga)");
+  else {
+    const url=(e.EVOLUTION_API_URL||"http://127.0.0.1:8080").replace(/\/+$/,"");
+    try{
+      const r=await fetch(url+"/instance/fetchInstances",{headers:{apikey:e.EVOLUTION_API_KEY},signal:AbortSignal.timeout(8000)});
+      if(r.status!==200) throw Error("HTTP "+r.status);
+      const lista=await r.json();
+      const nossas=(await q("SELECT nome,instanceId FROM whatsappInstancias WHERE ativo=1"))||[];
+      const estado=new Map(lista.map(i=>[i.name,i.connectionStatus]));
+      L("Evolution API:","no ar");
+      if(!nossas.length) L("Números:","nenhum cadastrado");
+      for(const i of nossas){const st=estado.get(i.instanceId);L(("  "+i.nome).slice(0,31)+":",st==="open"?"conectado":st?"DESCONECTADO (ler QR Code)":"não conectado ainda");}
+    }catch{L("Evolution API:","FORA DO AR (cd /opt/evolution && docker compose ps)");}
+  }
+  L("Mensagens recebidas (24 h):",await n("SELECT COUNT(*) FROM whatsappMensagens WHERE direction=? AND createdAt>=NOW()-INTERVAL 1 DAY",["in"]));
+  L("Envios com erro (24 h):",await n("SELECT COUNT(*) FROM whatsappMensagens WHERE direction=? AND status=? AND createdAt>=NOW()-INTERVAL 1 DAY",["out","erro"]));
+  L("Atendimentos na fila:",await n("SELECT COUNT(*) FROM atendimentos WHERE status=?",["aguardando"]));
+  L("  em atendimento:",await n("SELECT COUNT(*) FROM atendimentos WHERE status=?",["em_atendimento"]));
+  L("Bot (fluxos ligados):",await n("SELECT COUNT(*) FROM botFluxos WHERE ativo=1"));
   await c.end();
 })().catch(()=>console.log("  Falha ao ler o banco (nenhum segredo exibido)"));
 '

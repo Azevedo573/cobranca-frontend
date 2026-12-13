@@ -428,12 +428,20 @@ function ConectarModal({ instanciaId, onClose }: { instanciaId: number; onClose:
     conectar.mutate({ instanciaId });
   }, [instanciaId]);
 
-  // O QR Code do WhatsApp expira em cerca de 40 segundos: renova enquanto não conecta
+  const temQr = Boolean(conectar.data?.qrcode);
+  const [semQrDesde] = useState(() => Date.now());
+  const [agora, setAgora] = useState(() => Date.now());
+  // A Evolution gera o QR alguns segundos depois do primeiro pedido: enquanto não vem,
+  // pergunta de novo a cada 4 s. Depois, o QR do WhatsApp expira em ~40 s: renova a cada 35 s.
   useEffect(() => {
     if (conectado) return;
-    const t = setInterval(() => { if (!conectar.isPending) conectar.mutate({ instanciaId }); }, 35000);
+    const t = setInterval(() => {
+      setAgora(Date.now());
+      if (!conectar.isPending) conectar.mutate({ instanciaId });
+    }, temQr ? 35000 : 4000);
     return () => clearInterval(t);
-  }, [conectado, instanciaId, conectar.isPending]);
+  }, [conectado, instanciaId, conectar.isPending, temQr]);
+  const demorando = !conectado && !temQr && !conectar.error && agora - semQrDesde > 60000;
 
   useEffect(() => {
     if (conectado) utils.whatsapp.statusInstancia.invalidate();
@@ -458,8 +466,15 @@ function ConectarModal({ instanciaId, onClose }: { instanciaId: number; onClose:
             <p className="text-sm text-destructive text-center">{conectar.error.message}</p>
           ) : conectar.data?.qrcode ? (
             <img src={conectar.data.qrcode} alt="QR Code para conectar o WhatsApp" className="w-56 h-56 rounded-lg border bg-white p-1" />
+          ) : demorando ? (
+            <p className="text-sm text-amber-700 dark:text-amber-400 text-center">
+              A Evolution ainda não gerou o QR Code. Confira se o serviço está rodando na VPS e se a VPS acessa a internet; depois clique em Gerar novo QR Code.
+            </p>
           ) : (
-            <p className="text-sm text-muted-foreground text-center">Gerando QR Code…</p>
+            <div className="w-56 h-56 rounded-lg border bg-muted/40 flex flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+              <RefreshCw className="h-5 w-5 animate-spin" />
+              Gerando QR Code…
+            </div>
           )}
           {!conectado && (
             <>
