@@ -129,6 +129,13 @@ export const appRouter = router({
   system: systemRouter,
   atendimento: atendimentoRouter,
   chamados: chamadosRouter,
+  // Números de pendências ao lado das telas no menu lateral
+  menu: router({
+    contadores: protectedProcedure.query(async ({ ctx }) => {
+      const { getContadoresMenu } = await import("./menu-contadores");
+      return getContadoresMenu(ctx.user);
+    }),
+  }),
   portalSindico: portalSindicoRouter,
   tarefasCobranca: tarefasCobrancaRouter,
   fluxos: fluxosRouter,
