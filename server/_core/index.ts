@@ -67,9 +67,13 @@ async function startServer() {
   app.get("/api/scheduled/doerj/termos", doerjTermosHandler);
   app.post("/api/scheduled/doerj", doerjHandler);
   registrarJobPJe(app);
-  // Webhook Z-API — recebe mensagens WhatsApp
-  const { webhookWhatsappHandler } = await import("../webhook-whatsapp");
-  app.post("/api/webhook/whatsapp/:instanciaId", webhookWhatsappHandler);
+  // Webhook da Evolution API — recebe mensagens WhatsApp (segredo por instância na URL)
+  const { webhookWhatsappHandler, webhookWhatsappLegadoHandler } = await import("../webhook-whatsapp");
+  app.post("/api/webhook/whatsapp/:instanciaId/:segredo", webhookWhatsappHandler);
+  app.post("/api/webhook/whatsapp/:instanciaId", webhookWhatsappLegadoHandler);
+  // Mídias do WhatsApp guardadas na VPS (exige login)
+  const { midiaWhatsappHandler } = await import("../whatsapp-midia");
+  app.get("/api/whatsapp/midia/:arquivo", midiaWhatsappHandler);
   // Webhook BTG Pactual — recebe eventos de cobrança (paid, expired, cancelled)
   const { webhookBtgHandler } = await import("../webhook-btg");
   app.post("/api/webhook/btg/:condominioId", webhookBtgHandler);

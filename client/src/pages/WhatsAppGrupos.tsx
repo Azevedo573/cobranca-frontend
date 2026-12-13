@@ -203,7 +203,7 @@ export default function WhatsAppGrupos() {
             </div>
             <div>
               <h1 className="text-xl font-semibold">Grupos WhatsApp</h1>
-              <p className="text-sm text-muted-foreground">Gerencie grupos via Z-API</p>
+              <p className="text-sm text-muted-foreground">Gerencie os grupos do WhatsApp</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -264,7 +264,7 @@ export default function WhatsAppGrupos() {
               </div>
               <p className="text-lg font-medium">Selecione uma instância</p>
               <p className="text-sm text-muted-foreground">
-                Escolha uma instância Z-API para gerenciar seus grupos.
+                Escolha uma instância de WhatsApp para gerenciar seus grupos.
               </p>
             </div>
           </div>
@@ -508,7 +508,7 @@ export default function WhatsAppGrupos() {
                                   variant="outline"
                                   size="icon"
                                   onClick={() => {
-                                    navigator.clipboard.writeText(linkConvite.invitationLink);
+                                    navigator.clipboard.writeText(linkConvite.invitationLink ?? "");
                                     toast.success("Link copiado!");
                                   }}
                                 >

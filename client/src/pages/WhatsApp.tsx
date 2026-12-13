@@ -29,7 +29,7 @@ import { cn } from "@/lib/utils";
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 type Instancia = {
   id: number; nome: string; setor: string;
-  instanceId: string; token: string; clientToken: string; ativo: number;
+  instanceId: string; token?: string; clientToken?: string; ativo: number;
 };
 
 type Conversa = {
@@ -863,7 +863,7 @@ export default function WhatsApp() {
             <Link href="/configuracoes/whatsapp">
               <Button className="mt-4 gap-2" variant="outline">
                 <Settings className="h-4 w-4" />
-                Configurar instâncias Z-API
+                Configurar instâncias de WhatsApp
               </Button>
             </Link>
           )}

@@ -1,384 +1,343 @@
 import type { Request, Response } from "express";
+import crypto from "node:crypto";
+import { and, desc, eq, gt, inArray } from "drizzle-orm";
+import { atendimentos, whatsappConversas, whatsappInstancias, whatsappMensagens } from "../drizzle/schema";
 import { getDb } from "./db";
-import {
-  whatsappConversas,
-  whatsappMensagens,
-  whatsappInstancias,
-  atendimentos,
-} from "../drizzle/schema";
-import { eq, and, or } from "drizzle-orm";
-import { formatPhone } from "./zapi-service";
 import { processarMensagemBot } from "./bot-engine";
+import { getGroupMetadata, variantesTelefone } from "./evolution-service";
+import { lerMensagemEvolution, lerStatusEvolution, nomeEvento, type MensagemRecebida } from "./whatsapp-entrada";
+import { configDaInstancia, enviarTextoRegistrado } from "./whatsapp-envio";
+import { salvarMidiaBase64 } from "./whatsapp-midia";
 
 /**
- * Webhook Z-API — recebe mensagens e atualizações de status
- * URL: POST /api/webhook/whatsapp/:instanciaId
+ * Webhook da Evolution API — recebe mensagens e atualizações de status.
+ * URL: POST /api/webhook/whatsapp/:instanciaId/:segredo
  *
- * Ao receber uma mensagem de um contato externo:
- *  1. Busca ou cria a conversa
- *  2. Salva a mensagem
- *  3. Se houver fluxo de bot ativo para a instância, processa pelo motor do bot
- *  4. Se não houver bot (ou bot finalizou), cria atendimento na fila
+ * O segredo é gerado pelo sistema ao conectar a instância (coluna clientToken) e
+ * também vai no cabeçalho x-luminus-webhook. Sem segredo válido, nada é gravado.
+ *
+ * Ao receber uma mensagem de um contato:
+ *  1. Busca ou cria a conversa e grava a mensagem (mídia vai para o disco da VPS)
+ *  2. Grupos: só grava (bot e fila não atuam em grupos)
+ *  3. Conversa com atendente ou na fila: só grava (o bot não recomeça o menu)
+ *  4. Senão, o bot responde (a qualquer hora). Quando transfere — ou não há fluxo
+ *     ativo — a conversa entra na fila; fora do horário de atendimento humano o
+ *     cliente recebe a mensagem de fora do horário.
  */
 
-function gerarProtocolo(): string {
-  const now = new Date();
-  const ano = now.getFullYear();
-  const rand = Math.floor(Math.random() * 99999).toString().padStart(5, "0");
+type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+type Instancia = typeof whatsappInstancias.$inferSelect;
+type Conversa = typeof whatsappConversas.$inferSelect;
+
+export function gerarProtocolo(): string {
+  const ano = new Date().getFullYear();
+  const rand = crypto.randomInt(0, 100000).toString().padStart(5, "0");
   return `ATD-${ano}-${rand}`;
 }
 
-function calcularSlaLimite(slaMinutos: number): Date {
-  const d = new Date();
-  d.setMinutes(d.getMinutes() + slaMinutos);
-  return d;
+export function segredoConfere(esperado: string | null | undefined, recebido: string | null | undefined): boolean {
+  if (!esperado || !recebido || esperado.length < 16) return false;
+  const a = Buffer.from(esperado);
+  const b = Buffer.from(recebido);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+// ─── Deduplicação e fila por conversa ─────────────────────────────────────────
+
+const idsRecentes = new Set<string>();
+const ordemIds: string[] = [];
+export function jaProcessada(id: string): boolean {
+  if (!id) return false;
+  if (idsRecentes.has(id)) return true;
+  idsRecentes.add(id);
+  ordemIds.push(id);
+  if (ordemIds.length > 5000) idsRecentes.delete(ordemIds.shift()!);
+  return false;
+}
+
+const filas = new Map<string, Promise<unknown>>();
+/** Processa uma mensagem por vez em cada conversa (evita respostas cruzadas do bot). */
+export function emSequencia<T>(chave: string, fn: () => Promise<T>): Promise<T> {
+  const anterior = filas.get(chave) ?? Promise.resolve();
+  const atual = anterior.catch(() => undefined).then(fn);
+  const marcador = atual.catch(() => undefined);
+  filas.set(chave, marcador);
+  marcador.then(() => {
+    if (filas.get(chave) === marcador) filas.delete(chave);
+  });
+  return atual;
+}
+
+// ─── Horário ──────────────────────────────────────────────────────────────────
+
+export function dentroDoHorario(
+  inst: Pick<Instancia, "horarioAtendimentoInicio" | "horarioAtendimentoFim" | "diasAtendimento">,
+  agora = new Date(),
+): boolean {
+  const inicio = inst.horarioAtendimentoInicio || "00:00";
+  const fim = inst.horarioAtendimentoFim || "23:59";
+  const dias = (inst.diasAtendimento || "0,1,2,3,4,5,6").split(",").map((d) => d.trim());
+  const partes = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Sao_Paulo",
+    hour: "2-digit",
+    minute: "2-digit",
+    weekday: "short",
+    hour12: false,
+  }).formatToParts(agora);
+  const get = (t: string) => partes.find((p) => p.type === t)?.value ?? "";
+  const hora = `${get("hour").replace("24", "00")}:${get("minute")}`;
+  const dia = String(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday")));
+  return dias.includes(dia) && hora >= inicio && hora <= fim;
+}
+
+// ─── Handler ─────────────────────────────────────────────────────────────────
+
+/** Rota antiga (Z-API, sem segredo): desativada. */
+export function webhookWhatsappLegadoHandler(_req: Request, res: Response) {
+  res.status(410).json({ ok: false, erro: "Webhook antigo desativado. Reconecte a instância em Configurações > WhatsApp." });
 }
 
 export async function webhookWhatsappHandler(req: Request, res: Response) {
-  // Responde imediatamente para não bloquear a Z-API
+  const instanciaId = Number.parseInt(String(req.params.instanciaId), 10);
+  const db = await getDb();
+  if (!db || !Number.isFinite(instanciaId)) return res.status(404).end();
+
+  const [instancia] = await db.select().from(whatsappInstancias).where(eq(whatsappInstancias.id, instanciaId));
+  const segredo = String(req.params.segredo ?? req.header("x-luminus-webhook") ?? "");
+  if (!instancia || !segredoConfere(instancia.clientToken, segredo)) return res.status(401).end();
+
+  const payload = req.body ?? {};
+  if (payload.instance && payload.instance !== instancia.instanceId) return res.status(401).end();
+
   res.status(200).json({ ok: true });
 
   try {
-    const instanciaId = parseInt(req.params.instanciaId);
-    if (isNaN(instanciaId)) return;
-
-    const db = await getDb();
-    if (!db) return;
-
-    const payload = req.body;
-    if (!payload) return;
-
-    // ── Atualização de status de mensagem ──────────────────────────────────────
-    if (payload.type === "DeliveryCallback" || payload.type === "ReadCallback") {
-      if (payload.messageId) {
-        const novoStatus = payload.type === "ReadCallback" ? "lida" : "entregue";
-        await db
-          .update(whatsappMensagens)
-          .set({ status: novoStatus })
-          .where(eq(whatsappMensagens.zApiMessageId, payload.messageId));
-      }
+    const evento = nomeEvento(payload.event);
+    if (evento === "messages.update") {
+      const itens = Array.isArray(payload.data) ? payload.data : [payload.data];
+      for (const item of itens) await atualizarStatus(db, item);
       return;
     }
-
-    // ── Processar mensagem recebida ────────────────────────────────────────────
-    if (payload.type !== "ReceivedCallback") return;
-    if (payload.fromMe) return; // ignorar eco de mensagens enviadas por nós
-
-    const rawPhone = payload.phone ?? payload.chatId ?? "";
-    const phone = formatPhone(rawPhone);
-    if (!phone) return;
-
-    // Detectar se é mensagem de grupo (chatId termina em @g.us ou phone contém -group)
-    const isGroup = rawPhone.includes("@g.us") || rawPhone.includes("-group") || phone.includes("-group");
-
-    const senderName: string = payload.senderName ?? payload.pushName ?? null;
-    const groupName: string | null = isGroup ? (payload.chatName ?? payload.senderName ?? null) : null;
-
-    // ── Buscar instância para obter token ─────────────────────────────────────
-    const [instancia] = await db
-      .select()
-      .from(whatsappInstancias)
-      .where(eq(whatsappInstancias.id, instanciaId));
-
-    // ── Buscar ou criar conversa ───────────────────────────────────────────────
-    let [conversa] = await db
-      .select()
-      .from(whatsappConversas)
-      .where(
-        and(
-          eq(whatsappConversas.instanciaId, instanciaId),
-          eq(whatsappConversas.telefone, phone)
-        )
-      );
-
-    if (!conversa) {
-      const [insertResult] = await db.insert(whatsappConversas).values({
-        instanciaId,
-        telefone: phone,
-        nomeContato: isGroup ? null : senderName,
-        nomeGrupo: groupName,
-        isGroup: isGroup ? 1 : 0,
-        status: "aberta",
-        naoLidas: 1,
-      });
-      const [nova] = await db
-        .select()
-        .from(whatsappConversas)
-        .where(eq(whatsappConversas.id, (insertResult as any).insertId));
-      conversa = nova;
-    } else {
-      await db
-        .update(whatsappConversas)
-        .set({
-          nomeContato: isGroup ? conversa.nomeContato : (senderName || conversa.nomeContato),
-          nomeGrupo: isGroup ? (groupName || conversa.nomeGrupo) : conversa.nomeGrupo,
-          naoLidas: (conversa.naoLidas ?? 0) + 1,
-          ultimaMensagemEm: new Date(),
-        })
-        .where(eq(whatsappConversas.id, conversa.id));
-    }
-
-    if (!conversa) return;
-
-    // ── Determinar tipo e conteúdo da mensagem ────────────────────────────────
-    let tipo: "text" | "image" | "document" | "audio" | "video" | "sticker" = "text";
-    let conteudo: string | null = null;         // conteúdo salvo na mensagem (exibido ao usuário)
-    let textoBotEngine: string | null = null;   // texto enviado ao bot-engine (pode ser selectedRowId)
-    let mediaUrl: string | null = null;
-    let nomeArquivo: string | null = null;
-
-    // DEBUG: logar payload completo para tipos especiais
-    if (!payload.text?.message) {
-      console.log("[Webhook DEBUG] Payload tipo especial:", JSON.stringify(payload).substring(0, 500));
-    }
-
-    if (payload.text?.message) {
-      tipo = "text";
-      conteudo = payload.text.message;
-    } else if (payload.listResponseMessage) {
-      // Resposta de lista interativa (Z-API): campo title = texto da opção selecionada
-      tipo = "text";
-      const listTitle = payload.listResponseMessage.title ?? payload.listResponseMessage.message ?? null;
-      const selectedRowId = payload.listResponseMessage.selectedRowId ?? null;
-      // Exibir o título legível na conversa (ex: "Cobrança")
-      conteudo = listTitle ?? selectedRowId;
-      // Enviar selectedRowId ao bot-engine para identificar a opção com precisão
-      textoBotEngine = selectedRowId ?? listTitle;
-      console.log(`[Webhook] Lista interativa recebida: selectedRowId="${selectedRowId}", title="${listTitle}", exibido="${conteudo}", bot="${textoBotEngine}"`);
-    
-    } else if (payload.buttonResponseMessage) {
-      // Resposta de botão interativo (Z-API)
-      tipo = "text";
-      conteudo = payload.buttonResponseMessage.buttonText ?? payload.buttonResponseMessage.message ?? null;
-    } else if (payload.image) {
-      tipo = "image";
-      mediaUrl = payload.image.imageUrl ?? null;
-      conteudo = payload.image.caption ?? null;
-    } else if (payload.document) {
-      tipo = "document";
-      mediaUrl = payload.document.documentUrl ?? null;
-      nomeArquivo = payload.document.fileName ?? "documento";
-      conteudo = payload.document.caption ?? null;
-    } else if (payload.audio) {
-      tipo = "audio";
-      mediaUrl = payload.audio.audioUrl ?? null;
-    } else if (payload.video) {
-      tipo = "video";
-      mediaUrl = payload.video.videoUrl ?? null;
-      conteudo = payload.video.caption ?? null;
-    } else if (payload.sticker) {
-      tipo = "sticker";
-      mediaUrl = payload.sticker.stickerUrl ?? null;
-    } else {
-      return; // tipo desconhecido
-    }
-
-    // ── Salvar mensagem ────────────────────────────────────────────────────────
-    await db.insert(whatsappMensagens).values({
-      conversaId: conversa.id,
-      instanciaId,
-      direction: "in",
-      tipo,
-      conteudo,
-      mediaUrl,
-      nomeArquivo,
-      status: "entregue",
-      zApiMessageId: payload.messageId ?? null,
-    });
-
-    // ── Atualizar última mensagem da conversa ─────────────────────────────────
-    await db
-      .update(whatsappConversas)
-      .set({
-        ultimaMensagem: conteudo ?? nomeArquivo ?? `[${tipo}]`,
-        ultimaMensagemEm: new Date(),
-      })
-      .where(eq(whatsappConversas.id, conversa.id));
-
-    // ── Verificar se há operador humano ativo (em_atendimento) ──────────────
-    // Regra: bot só é bloqueado quando há operador HUMANO ativo (em_atendimento).
-    // Se o atendimento está aguardando ou transferido, o bot ainda pode responder.
-    const [atendimentoHumano] = await db
-      .select({ id: atendimentos.id })
-      .from(atendimentos)
-      .where(
-        and(
-          eq(atendimentos.conversaId, conversa.id),
-          eq(atendimentos.status, "em_atendimento")
-        )
-      )
-      .limit(1);
-
-    if (atendimentoHumano) {
-      // Operador humano está atendendo — não processar bot
-      console.log(`[Webhook] Operador humano ativo para conversa ${conversa.id} — bot ignorado`);
+    if (evento === "connection.update") {
+      console.log(`[WhatsApp] Instância ${instancia.nome}: conexão ${payload.data?.state ?? "?"}`);
       return;
     }
+    if (evento !== "messages.upsert") return;
 
-    // ── Verificar horário de atendimento ─────────────────────────────────────
-    if (instancia) {
-      const horarioInicio = (instancia as any).horarioAtendimentoInicio ?? "00:00";
-      const horarioFim = (instancia as any).horarioAtendimentoFim ?? "23:59";
-      const diasAtendimento = (instancia as any).diasAtendimento ?? "0,1,2,3,4,5,6";
-      const mensagemForaHorario = (instancia as any).mensagemForaHorario ?? null;
-
-      // Usar fuso horário de Brasília (America/Sao_Paulo) para comparação de horário
-      const agora = new Date();
-      const fusoOptions: Intl.DateTimeFormatOptions = { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hour12: false };
-      const horaAtual = new Intl.DateTimeFormat("pt-BR", fusoOptions).format(agora).replace(":", ":"); // HH:MM
-      const diaOptions: Intl.DateTimeFormatOptions = { timeZone: "America/Sao_Paulo", weekday: "short" };
-      // Obter dia da semana no fuso de Brasília (0=dom, 1=seg, ..., 6=sab)
-      const dataEmBrasilia = new Date(agora.toLocaleString("en-US", { timeZone: "America/Sao_Paulo" }));
-      const diaSemana = String(dataEmBrasilia.getDay());
-      const diasPermitidos = diasAtendimento.split(",").map((d: string) => d.trim());
-
-      const dentroHorario = horaAtual >= horarioInicio && horaAtual <= horarioFim;
-      const diaPermitido = diasPermitidos.includes(diaSemana);
-
-      if (!dentroHorario || !diaPermitido) {
-        console.log(`[Webhook] Fora do horário de atendimento (${horarioInicio}–${horarioFim}, dias=${diasAtendimento}). Hora atual (BRT): ${horaAtual}, dia: ${diaSemana}`);
-        // Enviar mensagem de fora do horário apenas se não foi enviada nas últimas 8 horas
-        if (mensagemForaHorario && mensagemForaHorario.trim()) {
-          try {
-            const { gt } = await import("drizzle-orm");
-            const oitoHorasAtras = new Date(Date.now() - 8 * 60 * 60 * 1000);
-            const [ultimaAusencia] = await db
-              .select({ id: whatsappMensagens.id })
-              .from(whatsappMensagens)
-              .where(
-                and(
-                  eq(whatsappMensagens.conversaId, conversa.id),
-                  eq(whatsappMensagens.direction, "out"),
-                  eq(whatsappMensagens.conteudo, mensagemForaHorario),
-                  gt(whatsappMensagens.createdAt, oitoHorasAtras)
-                )
-              )
-              .limit(1);
-
-            if (!ultimaAusencia) {
-              const { sendText } = await import("./zapi-service");
-              await sendText(
-                { token: instancia.token, instanceId: instancia.instanceId, clientToken: instancia.clientToken },
-                phone,
-                mensagemForaHorario
-              );
-              // Salvar a mensagem de ausência no banco para controle
-              await db.insert(whatsappMensagens).values({
-                conversaId: conversa.id,
-                instanciaId,
-                direction: "out",
-                tipo: "text",
-                conteudo: mensagemForaHorario,
-                status: "enviada",
-              });
-              console.log(`[Webhook] Mensagem de ausência enviada para ${phone}`);
-            } else {
-              console.log(`[Webhook] Mensagem de ausência já enviada nas últimas 8h para ${phone} — ignorando`);
-            }
-          } catch (e) {
-            console.error("[Webhook] Erro ao enviar mensagem fora do horário:", e);
-          }
-        }
-        return;
-      }
-    }
-
-    // ── Tentar processar pelo motor do bot ────────────────────────────────────
-    let botDepartamentoId: number | null = null;
-    let botAtendenteId: number | null = null;
-    if (instancia) {
-      const botResultado = await processarMensagemBot({
-        instanciaId,
-        conversaId: conversa.id,
-        telefone: phone,
-        texto: textoBotEngine ?? conteudo ?? "",
-        instanceToken: instancia.token,
-        instanceId: instancia.instanceId,
-        clientToken: instancia.clientToken,
-      });
-
-      if (botResultado === "automatico") {
-        // Bot está respondendo automaticamente — criar/manter atendimento como 'automatico'
-        const [atendAuto] = await db
-          .select({ id: atendimentos.id })
-          .from(atendimentos)
-          .where(and(eq(atendimentos.conversaId, conversa.id), eq(atendimentos.status, "automatico")))
-          .limit(1);
-        if (!atendAuto) {
-          const protocolo = gerarProtocolo();
-          await db.insert(atendimentos).values({
-            conversaId: conversa.id,
-            protocolo,
-            status: "automatico",
-            prioridade: "normal",
-            iniciadoEm: new Date(),
-          });
-          console.log(`[Webhook] Atendimento automático criado: ${protocolo} para conversa ${conversa.id}`);
-        }
-        return;
-      }
-
-      if (botResultado && typeof botResultado === "object" && botResultado.tipo === "transferir") {
-        // Bot transferiu para fila humana — mudar atendimento automatico para aguardando
-        botDepartamentoId = botResultado.departamentoId ?? null;
-        botAtendenteId = botResultado.atendenteId ?? null;
-        await db
-          .update(atendimentos)
-          .set({
-            status: "aguardando",
-            departamentoId: botDepartamentoId ?? undefined,
-            operadorId: botAtendenteId ?? undefined,
-            updatedAt: new Date(),
-          })
-          .where(and(eq(atendimentos.conversaId, conversa.id), eq(atendimentos.status, "automatico")));
-        console.log(`[Webhook] Atendimento automático transferido para fila humana: conversa ${conversa.id}, departamento=${botDepartamentoId}, atendente=${botAtendenteId}`);
-        // Cair no bloco abaixo para garantir que existe atendimento na fila
-      }
-      // botResultado === "sem_fluxo": não há fluxo ativo → criar atendimento normal na fila
-    }
-
-    // ── Grupos não entram na fila de atendimento ─────────────────────────────
-    if (isGroup) {
-      console.log(`[Webhook] Mensagem de grupo recebida para conversa ${conversa?.id} — não criar atendimento`);
-      return;
-    }
-
-    // ── Criar atendimento na fila se não houver um aguardando/transferido ─────
-    const [atendimentoExistente] = await db
-      .select({ id: atendimentos.id })
-      .from(atendimentos)
-      .where(
-        and(
-          eq(atendimentos.conversaId, conversa.id),
-          or(
-            eq(atendimentos.status, "aguardando"),
-            eq(atendimentos.status, "transferido"),
-          )
-        )
-      )
-      .limit(1);
-
-    if (!atendimentoExistente) {
-      const slaMinutos = 60;
-      const protocolo = gerarProtocolo();
-      const slaLimite = calcularSlaLimite(slaMinutos);
-
-      await db.insert(atendimentos).values({
-        conversaId: conversa.id,
-        protocolo,
-        status: "aguardando",
-        prioridade: "normal",
-        slaLimite,
-        iniciadoEm: new Date(),
-        departamentoId: botDepartamentoId ?? undefined,
-        operadorId: botAtendenteId ?? undefined,
-      });
-
-      console.log(`[Webhook] Novo atendimento criado na fila: ${protocolo} para conversa ${conversa.id} (${phone}), departamento=${botDepartamentoId}`);
-    } else {
-      console.log(`[Webhook] Atendimento já existe na fila para conversa ${conversa.id} — não duplicar`);
+    const itens = Array.isArray(payload.data) ? payload.data : [payload.data];
+    for (const item of itens) {
+      const msg = lerMensagemEvolution(item);
+      if (!msg || msg.fromMe) continue;
+      if (jaProcessada(`${instanciaId}:${msg.messageId}`)) continue;
+      await emSequencia(`${instanciaId}:${msg.telefone}`, () => processarRecebida(db, instancia, msg));
     }
   } catch (err) {
     console.error("[Webhook WhatsApp] Erro:", err);
+  }
+}
+
+async function atualizarStatus(db: Db, data: unknown) {
+  const st = lerStatusEvolution(data);
+  if (!st) return;
+  const permitidosAntes = st.status === "entregue" ? ["enviada"] : st.status === "lida" ? ["enviada", "entregue"] : ["enviada"];
+  await db
+    .update(whatsappMensagens)
+    .set({ status: st.status })
+    .where(and(eq(whatsappMensagens.zApiMessageId, st.messageId), inArray(whatsappMensagens.status, permitidosAntes as any)));
+}
+
+async function buscarOuCriarConversa(db: Db, instancia: Instancia, msg: MensagemRecebida): Promise<Conversa | null> {
+  const telefones = msg.isGroup ? [msg.telefone] : variantesTelefone(msg.telefone);
+  const [existente] = await db
+    .select()
+    .from(whatsappConversas)
+    .where(and(eq(whatsappConversas.instanciaId, instancia.id), inArray(whatsappConversas.telefone, telefones)))
+    .orderBy(desc(whatsappConversas.ultimaMensagemEm))
+    .limit(1);
+  if (existente) {
+    await db
+      .update(whatsappConversas)
+      .set({
+        nomeContato: msg.isGroup ? existente.nomeContato : msg.nomeRemetente || existente.nomeContato,
+        naoLidas: (existente.naoLidas ?? 0) + 1,
+        ultimaMensagemEm: new Date(),
+        status: existente.status === "fechada" ? "aberta" : existente.status,
+      })
+      .where(eq(whatsappConversas.id, existente.id));
+    return existente;
+  }
+
+  let nomeGrupo: string | null = null;
+  if (msg.isGroup) {
+    try {
+      nomeGrupo = (await getGroupMetadata(configDaInstancia(instancia), msg.telefone)).subject || null;
+    } catch {
+      nomeGrupo = null;
+    }
+  }
+  const [r] = await db.insert(whatsappConversas).values({
+    instanciaId: instancia.id,
+    telefone: msg.telefone,
+    nomeContato: msg.isGroup ? null : msg.nomeRemetente,
+    nomeGrupo,
+    isGroup: msg.isGroup ? 1 : 0,
+    status: "aberta",
+    naoLidas: 1,
+    ultimaMensagemEm: new Date(),
+  });
+  const [nova] = await db.select().from(whatsappConversas).where(eq(whatsappConversas.id, (r as any).insertId));
+  return nova ?? null;
+}
+
+async function processarRecebida(db: Db, instancia: Instancia, msg: MensagemRecebida) {
+  const conversa = await buscarOuCriarConversa(db, instancia, msg);
+  if (!conversa) return;
+
+  let mediaUrl: string | null = null;
+  if (msg.mediaBase64) {
+    try {
+      mediaUrl = (await salvarMidiaBase64(msg.mediaBase64, msg.mimetype, msg.nomeArquivo)).url;
+    } catch (e) {
+      console.error("[Webhook WhatsApp] Não foi possível salvar a mídia:", (e as Error).message);
+    }
+  }
+
+  const autorGrupo = msg.isGroup && msg.nomeRemetente ? `${msg.nomeRemetente}: ` : "";
+  await db.insert(whatsappMensagens).values({
+    conversaId: conversa.id,
+    instanciaId: instancia.id,
+    direction: "in",
+    tipo: msg.tipo,
+    conteudo: msg.conteudo ? autorGrupo + msg.conteudo : msg.isGroup && autorGrupo ? autorGrupo.trim() : msg.conteudo,
+    mediaUrl,
+    nomeArquivo: msg.nomeArquivo,
+    status: "entregue",
+    zApiMessageId: msg.messageId || null,
+  });
+  await db
+    .update(whatsappConversas)
+    .set({ ultimaMensagem: (autorGrupo + (msg.conteudo ?? msg.nomeArquivo ?? `[${msg.tipo}]`)).slice(0, 500), ultimaMensagemEm: new Date() })
+    .where(eq(whatsappConversas.id, conversa.id));
+
+  // Grupos: só histórico
+  if (msg.isGroup) return;
+
+  // Já com atendente ou na fila: o bot não interfere
+  const [atendAberto] = await db
+    .select()
+    .from(atendimentos)
+    .where(and(eq(atendimentos.conversaId, conversa.id), inArray(atendimentos.status, ["em_atendimento", "aguardando", "transferido"])))
+    .orderBy(desc(atendimentos.id))
+    .limit(1);
+  if (atendAberto) return;
+
+  const canal = {
+    enviarTexto: (texto: string) => enviarTextoRegistrado(db, { instancia, conversa, texto }).then(() => undefined),
+  };
+
+  const textoBot = msg.textoBot ?? msg.conteudo ?? (msg.tipo !== "text" ? `[${msg.tipo}]` : "");
+  const resultado = await processarMensagemBot({
+    conversaId: conversa.id,
+    instanciaId: instancia.id,
+    telefone: msg.telefone,
+    texto: textoBot,
+    nomeContato: msg.nomeRemetente ?? conversa.nomeContato,
+    canal,
+  });
+
+  // conversa.devedorId pode ter sido preenchido pelo bot agora
+  const [convAtual] = await db.select({ devedorId: whatsappConversas.devedorId }).from(whatsappConversas).where(eq(whatsappConversas.id, conversa.id));
+  const devedorId = convAtual?.devedorId ?? null;
+
+  const [automatico] = await db
+    .select()
+    .from(atendimentos)
+    .where(and(eq(atendimentos.conversaId, conversa.id), eq(atendimentos.status, "automatico")))
+    .orderBy(desc(atendimentos.id))
+    .limit(1);
+
+  if (resultado === "automatico") {
+    if (!automatico) {
+      await db.insert(atendimentos).values({
+        conversaId: conversa.id,
+        protocolo: gerarProtocolo(),
+        status: "automatico",
+        prioridade: "normal",
+        devedorId: devedorId ?? undefined,
+        iniciadoEm: new Date(),
+      });
+    }
+    return;
+  }
+
+  if (typeof resultado === "object" && resultado.tipo === "encerrado") {
+    const fim = { status: "resolvido" as const, resolvidoEm: new Date(), motivoFechamento: `Encerrado pelo bot: ${resultado.motivo}`.slice(0, 500) };
+    if (automatico) await db.update(atendimentos).set(fim).where(eq(atendimentos.id, automatico.id));
+    else
+      await db.insert(atendimentos).values({
+        conversaId: conversa.id,
+        protocolo: gerarProtocolo(),
+        prioridade: "normal",
+        devedorId: devedorId ?? undefined,
+        iniciadoEm: new Date(),
+        ...fim,
+      });
+    return;
+  }
+
+  // Transferência do bot ou sem fluxo: vai para a fila
+  const departamentoId = typeof resultado === "object" && resultado.tipo === "transferir" ? resultado.departamentoId : null;
+  const operadorId = typeof resultado === "object" && resultado.tipo === "transferir" ? resultado.atendenteId : null;
+  const slaLimite = new Date(Date.now() + 60 * 60_000);
+  if (automatico) {
+    await db
+      .update(atendimentos)
+      .set({
+        status: "aguardando",
+        departamentoId: departamentoId ?? undefined,
+        operadorId: operadorId ?? undefined,
+        devedorId: automatico.devedorId ?? devedorId ?? undefined,
+        slaLimite,
+      })
+      .where(eq(atendimentos.id, automatico.id));
+  } else {
+    await db.insert(atendimentos).values({
+      conversaId: conversa.id,
+      protocolo: gerarProtocolo(),
+      status: "aguardando",
+      prioridade: "normal",
+      slaLimite,
+      iniciadoEm: new Date(),
+      departamentoId: departamentoId ?? undefined,
+      operadorId: operadorId ?? undefined,
+      devedorId: devedorId ?? undefined,
+    });
+  }
+
+  if (!dentroDoHorario(instancia)) await avisarForaDoHorario(db, instancia, conversa);
+}
+
+/** Mensagem de fora do horário, no máximo uma vez a cada 8 horas por conversa. */
+async function avisarForaDoHorario(db: Db, instancia: Instancia, conversa: Conversa) {
+  const texto = instancia.mensagemForaHorario?.trim();
+  if (!texto) return;
+  const oitoHorasAtras = new Date(Date.now() - 8 * 60 * 60 * 1000);
+  const [recente] = await db
+    .select({ id: whatsappMensagens.id })
+    .from(whatsappMensagens)
+    .where(
+      and(
+        eq(whatsappMensagens.conversaId, conversa.id),
+        eq(whatsappMensagens.direction, "out"),
+        eq(whatsappMensagens.conteudo, texto),
+        gt(whatsappMensagens.createdAt, oitoHorasAtras),
+      ),
+    )
+    .limit(1);
+  if (recente) return;
+  try {
+    await enviarTextoRegistrado(db, { instancia, conversa, texto });
+  } catch (e) {
+    console.error("[Webhook WhatsApp] Erro ao enviar mensagem de fora do horário:", (e as Error).message);
   }
 }

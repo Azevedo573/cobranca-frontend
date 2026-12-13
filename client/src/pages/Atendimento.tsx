@@ -41,7 +41,7 @@ import { Link } from "wouter";
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 type Instancia = {
   id: number; nome: string; setor: string;
-  instanceId: string; token: string; clientToken: string; ativo: number;
+  instanceId: string; token?: string; clientToken?: string; ativo: number;
 };
 
 type Conversa = {
@@ -912,7 +912,7 @@ export default function Atendimento() {
   // Instâncias WhatsApp
   const { data: instancias = [] } = trpc.whatsapp.listarInstancias.useQuery(undefined, { refetchInterval: 30000 });
 
-  // Grupos da aba de grupos — via Z-API (para lista de grupos disponíveis)
+  // Grupos da aba de grupos — via Evolution (para lista de grupos disponíveis)
   const { data: gruposDaInstancia = [], isLoading: loadingGrupos } =
     trpc.whatsapp.listarGrupos.useQuery(
       { instanciaId: instanciaGrupoId ?? 0, pageSize: 200 },
@@ -1338,7 +1338,7 @@ export default function Atendimento() {
                       )}
                     </button>
                   ))}
-                  {/* Grupos disponíveis via Z-API que ainda não têm histórico */}
+                  {/* Grupos disponíveis no WhatsApp que ainda não têm histórico */}
                   {gruposFiltrados.filter((g: any) =>
                     !(conversasGrupo as any[]).some((c: any) => c.telefone === g.phone)
                   ).map((grupo: any) => (

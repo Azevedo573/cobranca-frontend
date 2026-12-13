@@ -482,7 +482,7 @@ async function executarReguaSemTrava(reguaId: number, opcoes: OpcoesExecucao): P
           else {
             try {
               const { enfileirarMensagemWhatsApp } = await import("./job-whatsapp-fila");
-              const { formatPhone } = await import("./zapi-service");
+              const { formatPhone } = await import("./evolution-service");
               await enfileirarMensagemWhatsApp({ instanciaId: instanciaWhatsApp.id, telefone: formatPhone(telefone), mensagem: mensagem ?? g.posicao.titulo,
                 reguaId: regua.id, posicaoId: g.posicao.id, cobrancaId: item.cobranca.id, devedorId: g.devedorId });
               status = "enviado"; // enfileirado: o job da fila envia com cadência
