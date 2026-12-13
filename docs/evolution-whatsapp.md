@@ -30,7 +30,8 @@ Faça fora do horário de atendimento: entre o deploy e a leitura do QR Code,
 mensagens recebidas não entram no sistema (continuam no celular).
 
 1. **Instalar a Evolution** (o código antigo continua no ar):
-   `instalar-evolution-vps.sh`. Ele instala o Docker se faltar, sobe a Evolution,
+   `instalar-evolution-vps.sh`. Ele instala o Docker se faltar (Ubuntu/Debian ou
+   AlmaLinux/Rocky, pelo repositório oficial da Docker), sobe a Evolution,
    testa se ela alcança o site (para o webhook) e grava as chaves no `.env`.
    Pode ser repetido sem duplicar nada.
 2. **Deploy desta versão**: `deploy-evolution-bot-vps.sh <commit>`. Ele confere se a
