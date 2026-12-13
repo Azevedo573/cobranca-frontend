@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { formatPhone, montarMenuNumerado, variantesTelefone, sendText, getGroups, getQRCode, EvolutionError } from "./evolution-service";
+import { formatPhone, montarMenuNumerado, variantesTelefone, sendText, getGroups, getQRCode, EvolutionError, baixarMidiaRecebida, configurarWebhookInstancia } from "./evolution-service";
 import { lerMensagemEvolution, lerStatusEvolution, nomeEvento } from "./whatsapp-entrada";
 import { dentroDoHorario, emSequencia, jaProcessada, segredoConfere } from "./webhook-whatsapp";
 import { arquivoLocalDaUrl, extensaoPara, nomeArquivoSeguro, urlMidiaValida } from "./whatsapp-midia";
@@ -194,6 +194,39 @@ describe("chamadas à Evolution", () => {
     expect(await getQRCode({ instanceId: "luminus-1", token: "" })).toEqual({ qrcode: "data:image/png;base64,AAA", pairingCode: null, conectado: false });
     stubFetch({ instance: { instanceName: "luminus-1", state: "open" } });
     expect((await getQRCode({ instanceId: "luminus-1", token: "" })).conectado).toBe(true);
+  });
+
+  it("mídia recebida é baixada da Evolution local, não vem no webhook", async () => {
+    process.env.EVOLUTION_API_KEY = "chave";
+    const entrada = lerMensagemEvolution({
+      key: { remoteJid: "5521999998888@s.whatsapp.net", fromMe: false, id: "IMG1" },
+      message: { imageMessage: { caption: "comprovante", mimetype: "image/jpeg", fileLength: "52000" } },
+    })!;
+    expect(entrada.mediaBase64).toBeNull();
+    expect(entrada.tamanhoMidia).toBe(52000);
+    expect((entrada.midiaOriginal as any).key.id).toBe("IMG1");
+
+    const fn = stubFetch({ mediaType: "imageMessage", fileName: "IMG1.jpeg", mimetype: "image/jpeg", base64: "AAAA" }, 201);
+    expect(await baixarMidiaRecebida({ instanceId: "luminus-1", token: "" }, entrada.midiaOriginal!)).toEqual({
+      base64: "AAAA",
+      mimetype: "image/jpeg",
+      nomeArquivo: "IMG1.jpeg",
+    });
+    const [url, init] = fn.mock.calls[0] as any;
+    expect(String(url)).toMatch(/\/chat\/getBase64FromMediaMessage\/luminus-1$/);
+    expect(JSON.parse(init.body)).toMatchObject({ message: { key: { id: "IMG1" } }, convertToMp4: false });
+
+    stubFetch({});
+    await expect(baixarMidiaRecebida({ instanceId: "luminus-1", token: "" }, entrada.midiaOriginal!)).rejects.toBeInstanceOf(EvolutionError);
+  });
+
+  it("webhook configurado com segredo no cabeçalho e sem mídia no corpo", async () => {
+    process.env.EVOLUTION_API_KEY = "chave";
+    const fn = stubFetch({});
+    await configurarWebhookInstancia({ instanceId: "luminus-1", token: "" }, { url: "https://x/api/webhook/whatsapp/1/s", segredo: "s" });
+    const corpo = JSON.parse((fn.mock.calls[0] as any)[1].body);
+    expect(corpo.webhook).toMatchObject({ enabled: true, base64: false, headers: { "x-luminus-webhook": "s" } });
+    expect(corpo.webhook.events).toContain("MESSAGES_UPSERT");
   });
 
   it("menu numerado", () => {

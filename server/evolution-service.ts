@@ -73,13 +73,13 @@ const TEMPO_LIMITE_MS = 30_000;
 export async function evolutionRequest<T = any>(
   method: "GET" | "POST" | "PUT" | "DELETE",
   path: string,
-  options: { body?: unknown; config?: Pick<InstanciaConfig, "token"> | null; query?: Record<string, string> } = {},
+  options: { body?: unknown; config?: Pick<InstanciaConfig, "token"> | null; query?: Record<string, string>; tempoLimiteMs?: number } = {},
 ): Promise<T> {
   const url = new URL(evolutionBaseUrl() + path);
   for (const [k, v] of Object.entries(options.query ?? {})) url.searchParams.set(k, v);
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TEMPO_LIMITE_MS);
+  const timer = setTimeout(() => controller.abort(), options.tempoLimiteMs ?? TEMPO_LIMITE_MS);
   let response: Response;
   try {
     response = await fetch(url, {
@@ -114,6 +114,28 @@ export async function evolutionRequest<T = any>(
 }
 
 const inst = (config: InstanciaConfig) => encodeURIComponent(config.instanceId);
+
+/**
+ * Baixa (já descriptografada) a mídia de uma mensagem recebida.
+ * `original` é o { key, message } que veio no webhook messages.upsert.
+ */
+export async function baixarMidiaRecebida(
+  config: InstanciaConfig,
+  original: { key: unknown; message: unknown },
+): Promise<{ base64: string; mimetype: string | null; nomeArquivo: string | null }> {
+  const dados = await evolutionRequest<any>("POST", `/chat/getBase64FromMediaMessage/${inst(config)}`, {
+    config,
+    body: { message: original, convertToMp4: false },
+    tempoLimiteMs: 120_000,
+  });
+  const base64 = typeof dados?.base64 === "string" ? dados.base64 : "";
+  if (!base64) throw new EvolutionError("A Evolution não devolveu o arquivo da mídia.");
+  return {
+    base64,
+    mimetype: typeof dados?.mimetype === "string" ? dados.mimetype : null,
+    nomeArquivo: typeof dados?.fileName === "string" ? dados.fileName : null,
+  };
+}
 
 // ─── Telefones ────────────────────────────────────────────────────────────────
 
@@ -170,7 +192,9 @@ function corpoWebhook(webhook: WebhookConfigEvolution) {
     enabled: true,
     url: webhook.url,
     byEvents: false,
-    base64: true,
+    // A mídia não vem no webhook (payload pequeno, sem esbarrar no limite do Nginx):
+    // o sistema baixa o arquivo direto da Evolution local com baixarMidiaRecebida.
+    base64: false,
     headers: { "x-luminus-webhook": webhook.segredo },
     events: EVENTOS_WEBHOOK,
   };

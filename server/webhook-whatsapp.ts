@@ -4,7 +4,7 @@ import { and, desc, eq, gt, inArray } from "drizzle-orm";
 import { atendimentos, whatsappConversas, whatsappInstancias, whatsappMensagens } from "../drizzle/schema";
 import { getDb } from "./db";
 import { processarMensagemBot } from "./bot-engine";
-import { getGroupMetadata, variantesTelefone } from "./evolution-service";
+import { baixarMidiaRecebida, getGroupMetadata, variantesTelefone } from "./evolution-service";
 import { lerMensagemEvolution, lerStatusEvolution, nomeEvento, type MensagemRecebida } from "./whatsapp-entrada";
 import { configDaInstancia, enviarTextoRegistrado } from "./whatsapp-envio";
 import { salvarMidiaBase64 } from "./whatsapp-midia";
@@ -43,6 +43,9 @@ export function segredoConfere(esperado: string | null | undefined, recebido: st
 }
 
 // ─── Deduplicação e fila por conversa ─────────────────────────────────────────
+
+/** Mídias maiores que isto não são baixadas (o atendente vê no celular). */
+const LIMITE_MIDIA_BYTES = 40 * 1024 * 1024;
 
 const idsRecentes = new Set<string>();
 const ordemIds: string[] = [];
@@ -194,21 +197,35 @@ async function processarRecebida(db: Db, instancia: Instancia, msg: MensagemRece
   if (!conversa) return;
 
   let mediaUrl: string | null = null;
+  let avisoMidia: string | null = null;
   if (msg.mediaBase64) {
     try {
       mediaUrl = (await salvarMidiaBase64(msg.mediaBase64, msg.mimetype, msg.nomeArquivo)).url;
     } catch (e) {
       console.error("[Webhook WhatsApp] Não foi possível salvar a mídia:", (e as Error).message);
     }
+  } else if (msg.midiaOriginal) {
+    if (msg.tamanhoMidia && msg.tamanhoMidia > LIMITE_MIDIA_BYTES) {
+      avisoMidia = `[Arquivo de ${Math.round(msg.tamanhoMidia / 1048576)} MB não baixado: veja no celular]`;
+    } else {
+      try {
+        const midia = await baixarMidiaRecebida(configDaInstancia(instancia), msg.midiaOriginal);
+        mediaUrl = (await salvarMidiaBase64(midia.base64, midia.mimetype ?? msg.mimetype, msg.nomeArquivo ?? midia.nomeArquivo)).url;
+      } catch (e) {
+        console.error("[Webhook WhatsApp] Não foi possível baixar a mídia:", (e as Error).message);
+        avisoMidia = "[Mídia não disponível: veja no celular]";
+      }
+    }
   }
 
   const autorGrupo = msg.isGroup && msg.nomeRemetente ? `${msg.nomeRemetente}: ` : "";
+  const conteudoMsg = [msg.conteudo, avisoMidia].filter(Boolean).join("\n") || null;
   await db.insert(whatsappMensagens).values({
     conversaId: conversa.id,
     instanciaId: instancia.id,
     direction: "in",
     tipo: msg.tipo,
-    conteudo: msg.conteudo ? autorGrupo + msg.conteudo : msg.isGroup && autorGrupo ? autorGrupo.trim() : msg.conteudo,
+    conteudo: conteudoMsg ? autorGrupo + conteudoMsg : msg.isGroup && autorGrupo ? autorGrupo.trim() : null,
     mediaUrl,
     nomeArquivo: msg.nomeArquivo,
     status: "entregue",
