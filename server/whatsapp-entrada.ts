@@ -94,15 +94,17 @@ export function lerMensagemEvolution(data: any): MensagemRecebida | null {
     const titulo = texto(botao.selectedDisplayText) ?? id;
     return { ...base, tipo: "text", conteudo: titulo, textoBot: id ?? titulo };
   }
-  const interativo = m.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson;
+  const interativo = m.interactiveResponseMessage;
   if (interativo) {
+    // Toque num botão de resposta: o id vai para o bot; o texto do botão fica na conversa
+    let id: string | null = null;
     try {
-      const p = JSON.parse(interativo);
-      const id = texto(p?.id);
-      return { ...base, tipo: "text", conteudo: id, textoBot: id };
+      id = texto(JSON.parse(interativo.nativeFlowResponseMessage?.paramsJson ?? "{}")?.id);
     } catch {
-      /* ignora */
+      id = null;
     }
+    const titulo = texto(interativo.body?.text) ?? id;
+    if (id || titulo) return { ...base, tipo: "text", conteudo: titulo, textoBot: id ?? titulo };
   }
 
   const original = { key, message: data.message };

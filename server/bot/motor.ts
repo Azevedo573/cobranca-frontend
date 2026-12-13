@@ -18,6 +18,11 @@ import {
   ehComandoMenu,
   escolherOpcao,
   normalizarResposta,
+  estiloMenuDoFluxo,
+  menuCabeEmBotoes,
+  titulosDoMenu,
+  type AcaoSaida,
+  type SaidaBot,
 } from "@shared/bot-fluxo";
 
 export type Aguardando = "resposta" | "cpf" | "unidade" | "proposta";
@@ -39,7 +44,7 @@ export interface EstadoBot {
   coletado: Record<string, string>;
 }
 
-export type SaidaBot = { tipo: "texto"; texto: string };
+export type { SaidaBot };
 
 export type ResultadoBot =
   | { tipo: "aguardando" }
@@ -61,8 +66,32 @@ export interface SegundaViaBot {
   mensagens: string[];
   /** As mesmas mensagens, com a cobrança de cada uma */
   porCobranca?: Array<{ cobrancaId: number; mensagem: string }>;
+  /** Os mesmos boletos em partes, para mandar com botões de copiar/abrir */
+  boletos?: BoletoBot[];
   /** Cobranças em aberto sem boleto disponível */
   semBoleto: DebitoBot[];
+}
+
+export interface BoletoBot {
+  cobrancaId: number;
+  /** Descrição, valor e vencimento */
+  resumo: string;
+  url?: string | null;
+  linhaDigitavel?: string | null;
+  pixCopiaCola?: string | null;
+  /** Texto completo (com link e códigos), igual ao de mensagens[] */
+  textoCompleto: string;
+}
+
+/** Mensagem de um boleto com botões: abrir o PDF, copiar o código e copiar o Pix. */
+export function saidaDoBoleto(b: BoletoBot): SaidaBot {
+  const acoes: AcaoSaida[] = [];
+  if (b.url) acoes.push({ tipo: "link", titulo: "Abrir boleto", valor: b.url });
+  if (b.linhaDigitavel) acoes.push({ tipo: "copiar", titulo: "Copiar código", valor: b.linhaDigitavel.replace(/\s+/g, "") });
+  if (b.pixCopiaCola) acoes.push({ tipo: "copiar", titulo: "Copiar Pix", valor: b.pixCopiaCola });
+  if (acoes.length === 0) return { tipo: "texto", texto: b.textoCompleto };
+  const dica = b.pixCopiaCola ? "Toque em *Copiar Pix* e pague no app do seu banco, ou abra o boleto." : "Toque em um botão abaixo para pagar.";
+  return { tipo: "acoes", texto: `${b.resumo}\n\n${dica}`, acoes, textoAlternativo: b.textoCompleto };
 }
 
 export interface ServicosBot {
@@ -157,8 +186,18 @@ class Execucao {
   }
 
   enviar(texto: string | undefined | null) {
+    const final = this.formatar(texto);
+    if (final) this.saidas.push({ tipo: "texto", texto: final });
+  }
+
+  get comBotoes(): boolean {
+    return estiloMenuDoFluxo(this.entrada.nos) === "botoes";
+  }
+
+  /** Troca {{nome}}, {{nome_completo}} e {{tarefa}}; devolve "" para texto vazio. */
+  formatar(texto: string | undefined | null): string {
     const t = (texto ?? "").trim();
-    if (!t) return;
+    if (!t) return "";
     const nome = this.estado.nome || this.entrada.nomeContato || "";
     const primeiroNome = nome.trim().split(/\s+/)[0] ?? "";
     const comNome = (txt: string, chave: string, valor: string) =>
@@ -168,7 +207,7 @@ class Execucao {
     let final = comNome(t, "nome", primeiroNome);
     final = comNome(final, "nome_completo", nome.trim());
     final = final.replace(/\{\{\s*tarefa\s*\}\}/gi, this.estado.coletado.tarefa ?? "-");
-    this.saidas.push({ tipo: "texto", texto: final });
+    return final;
   }
 
   no(id: number | null | undefined): NoFluxo | null {
@@ -231,6 +270,12 @@ class Execucao {
   }
 
   enviarMenu(c: ConteudoNo) {
+    const titulos = titulosDoMenu(c);
+    if (this.comBotoes && titulos && menuCabeEmBotoes(titulos)) {
+      const texto = this.formatar(c.tipo === "lista_opcoes" ? c.mensagem : c.tipo === "botoes" ? c.texto : "") || "Escolha uma opção:";
+      this.saidas.push({ tipo: "botoes", texto, botoes: titulos.map((t, i) => ({ id: String(i + 1), titulo: t.trim() })) });
+      return;
+    }
     if (c.tipo === "lista_opcoes") {
       const linhas = (c.opcoes ?? []).map((o, i) => `*${i + 1}* - ${o.titulo}${o.descricao?.trim() ? ` — ${o.descricao.trim()}` : ""}`);
       this.enviar([c.mensagem?.trim(), "", ...linhas].join("\n"));
@@ -251,7 +296,16 @@ class Execucao {
     const c = no.conteudo;
 
     if ((NOS_DE_COBRANCA as string[]).includes(c.tipo) && this.estado.devedorIds.length === 0) {
-      return this.iniciarIdentificacao({ retornoNoId: no.id, falhaNoId: null, usarTelefone: true });
+      // Segue as regras do passo de identificação do fluxo (ex.: exigir CPF mesmo com telefone cadastrado)
+      const ident = this.ordenados.find((n) => n.conteudo?.tipo === "identificar_devedor")?.conteudo;
+      const regra = ident?.tipo === "identificar_devedor" ? ident : null;
+      return this.iniciarIdentificacao({
+        retornoNoId: no.id,
+        falhaNoId: regra?.proximoNoIdFalha ?? null,
+        usarTelefone: regra ? regra.usarTelefone !== false : true,
+        mensagemCpf: regra?.mensagemCpf,
+        mensagemIdentificado: regra?.mensagemIdentificado,
+      });
     }
 
     switch (c.tipo) {
@@ -296,7 +350,8 @@ class Execucao {
 
       case "segunda_via": {
         const r = await this.servicos.segundaVia(this.estado.devedorIds);
-        for (const m of r.mensagens) this.enviar(m);
+        if (this.comBotoes && r.boletos?.length) for (const b of r.boletos) this.saidas.push(saidaDoBoleto(b));
+        else for (const m of r.mensagens) this.enviar(m);
         if (r.semBoleto.length > 0) {
           const tarefa = await this.servicos.criarTarefa({
             devedorIds: this.estado.devedorIds,

@@ -9,7 +9,7 @@ import type { getDb } from "../db";
 import { formatPhone, variantesTelefone } from "../evolution-service";
 import { boletosDasCobrancas } from "../regua-boletos";
 import { SITUACAO_BOLETO_LABEL, urlSegura } from "../regua-motor";
-import type { DebitoBot, SegundaViaBot, ServicosBot } from "./motor";
+import type { BoletoBot, DebitoBot, SegundaViaBot, ServicosBot } from "./motor";
 import { formatarData, formatarMoeda, somenteDigitos } from "./motor";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -161,6 +161,7 @@ export function criarServicosCobranca(ctx: ContextoServicos): ServicosBot {
       const mensagens: string[] = [];
       const porCobranca: Array<{ cobrancaId: number; mensagem: string }> = [];
       const semBoleto: DebitoBot[] = [];
+      const boletosBot: BoletoBot[] = [];
       for (const d of debitos) {
         const b = boletos.get(d.cobrancaId);
         const url = urlSegura(b?.boletoUrl);
@@ -169,17 +170,24 @@ export function criarServicosCobranca(ctx: ContextoServicos): ServicosBot {
           semBoleto.push(d);
           continue;
         }
-        const partes = [
-          `*${d.descricao}*${d.unidade ? ` (${d.unidade})` : ""} — ${formatarMoeda(d.valorCentavos)} — venc. ${formatarData(d.vencimento)}`,
-        ];
+        const titulo = `*${d.descricao}*${d.unidade ? ` (${d.unidade})` : ""}`;
+        const partes = [`${titulo} — ${formatarMoeda(d.valorCentavos)} — venc. ${formatarData(d.vencimento)}`];
         if (url) partes.push(`Boleto: ${url}`);
         if (b!.linhaDigitavel) partes.push(`Linha digitável:\n${b!.linhaDigitavel}`);
         if (b!.pixCopiaCola) partes.push(`Pix copia e cola:\n${b!.pixCopiaCola}`);
         mensagens.push(partes.join("\n"));
         porCobranca.push({ cobrancaId: d.cobrancaId, mensagem: partes.join("\n") });
+        boletosBot.push({
+          cobrancaId: d.cobrancaId,
+          resumo: `${titulo}\nValor: ${formatarMoeda(d.valorCentavos)}\nVencimento: ${formatarData(d.vencimento)}`,
+          url,
+          linhaDigitavel: b!.linhaDigitavel,
+          pixCopiaCola: b!.pixCopiaCola,
+          textoCompleto: partes.join("\n"),
+        });
         if (mensagens.length >= 10) break;
       }
-      return { mensagens, porCobranca, semBoleto };
+      return { mensagens, porCobranca, boletos: boletosBot, semBoleto };
     },
 
     async criarTarefa({ devedorIds, titulo, descricao, urgente }) {

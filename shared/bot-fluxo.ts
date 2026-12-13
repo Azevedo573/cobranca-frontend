@@ -54,7 +54,10 @@ export interface ConteudoInicio extends Base {
   tipo: "inicio";
   texto?: string;
   proximoNoId?: number | null;
+  /** Como os menus aparecem no WhatsApp: botões de toque (padrão) ou lista numerada */
+  estiloMenu?: EstiloMenu;
 }
+export type EstiloMenu = "botoes" | "numeros";
 export interface ConteudoMensagem extends Base {
   tipo: "mensagem";
   texto: string;
@@ -319,7 +322,16 @@ export function validarFluxo(nos: NoFluxo[]): string[] {
   const inicios = nos.filter((n) => n.conteudo?.tipo === "inicio");
   if (inicios.length === 0) avisos.push("O fluxo não tem nó de Início.");
   if (inicios.length > 1) avisos.push("O fluxo tem mais de um nó de Início.");
+  const comBotoes = estiloMenuDoFluxo(nos) === "botoes";
   for (const no of nos) {
+    if (comBotoes) {
+      const titulos = titulosDoMenu(no.conteudo);
+      if (titulos && !menuCabeEmBotoes(titulos)) {
+        avisos.push(
+          `"${no.titulo}": vai como lista numerada — botões aceitam até ${LIMITE_BOTOES} opções com até ${LIMITE_TEXTO_BOTAO} letras cada.`,
+        );
+      }
+    }
     for (const l of saidasDoNo(no.conteudo)) {
       if (l.destinoId != null && !ids.has(l.destinoId)) avisos.push(`"${no.titulo}": a saída "${l.rotulo}" aponta para um passo que não existe mais.`);
     }
@@ -333,4 +345,58 @@ export function validarFluxo(nos: NoFluxo[]): string[] {
     }
   }
   return avisos;
+}
+
+// ─── Botões do WhatsApp ──────────────────────────────────────────────────────
+
+/** O WhatsApp mostra no máximo 3 botões de resposta por mensagem. */
+export const LIMITE_BOTOES = 3;
+/** Texto de cada botão: até 20 caracteres (acima disso o WhatsApp corta). */
+export const LIMITE_TEXTO_BOTAO = 20;
+
+export function estiloMenuDoFluxo(nos: Array<{ conteudo: ConteudoNo }>): EstiloMenu {
+  const inicio = nos.find((n) => n.conteudo?.tipo === "inicio")?.conteudo as ConteudoInicio | undefined;
+  return inicio?.estiloMenu === "numeros" ? "numeros" : "botoes";
+}
+
+/** Títulos das opções de um passo de menu (null se o passo não é menu). */
+export function titulosDoMenu(c: ConteudoNo): string[] | null {
+  if (c?.tipo === "lista_opcoes") return (c.opcoes ?? []).map((o) => o.titulo ?? "");
+  if (c?.tipo === "botoes") return (c.botoes ?? []).map((b) => b.label ?? "");
+  return null;
+}
+
+export function menuCabeEmBotoes(titulos: string[]): boolean {
+  return (
+    titulos.length > 0 &&
+    titulos.length <= LIMITE_BOTOES &&
+    titulos.every((t) => t.trim().length > 0 && Array.from(t.trim()).length <= LIMITE_TEXTO_BOTAO)
+  );
+}
+
+// ─── O que o bot manda ───────────────────────────────────────────────────────
+
+export interface BotaoSaida {
+  /** O que volta para o bot quando o cliente toca (o número da opção) */
+  id: string;
+  titulo: string;
+}
+export interface AcaoSaida {
+  tipo: "copiar" | "link";
+  titulo: string;
+  /** Código a copiar ou endereço a abrir */
+  valor: string;
+}
+export type SaidaBot =
+  | { tipo: "texto"; texto: string }
+  /** Menu com botões de toque; no histórico e na falta de botões vira lista numerada */
+  | { tipo: "botoes"; texto: string; botoes: BotaoSaida[] }
+  /** Boleto com botões de copiar código / abrir link */
+  | { tipo: "acoes"; texto: string; acoes: AcaoSaida[]; textoAlternativo: string };
+
+/** A mesma mensagem só em texto: vai para o histórico e é o plano B se os botões falharem. */
+export function textoDaSaida(s: SaidaBot): string {
+  if (s.tipo === "botoes") return [s.texto, "", ...s.botoes.map((b, i) => `*${i + 1}* - ${b.titulo}`)].join("\n");
+  if (s.tipo === "acoes") return s.textoAlternativo;
+  return s.texto;
 }

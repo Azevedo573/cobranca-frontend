@@ -109,7 +109,7 @@ export async function evolutionRequest<T = any>(
   }
   if (!response.ok) {
     const motivo = extrairMensagemErro(dados, response.status);
-    if (/connection closed|not connected|connection failure/i.test(motivo)) {
+    if (/connection closed|not connected|connection failure|reading 'onwhatsapp'/i.test(motivo)) {
       throw new EvolutionError(
         "WhatsApp desconectado: conecte o número em Configurar Instâncias (botão Conectar e QR Code).",
         response.status,
@@ -357,6 +357,61 @@ export async function sendAudio(config: InstanciaConfig, phone: string, audioUrl
   const dados = await evolutionRequest("POST", `/message/sendWhatsAppAudio/${inst(config)}`, {
     config,
     body: { number: formatPhone(phone), audio: midia.media },
+  });
+  return resultadoEnvio(dados);
+}
+
+/**
+ * Separa o texto em título (1ª linha, em negrito no WhatsApp) e descrição.
+ * A Evolution monta o corpo como "*título*\n\ndescrição".
+ */
+export function corpoDosBotoes(texto: string): { title: string; description?: string } {
+  const linhas = String(texto ?? "").trim().split("\n");
+  const primeira = (linhas.shift() ?? "").trim().replace(/^\*+|\*+$/g, "").trim() || "Escolha uma opção";
+  const resto = linhas.join("\n").trim();
+  return resto ? { title: primeira, description: resto } : { title: primeira };
+}
+
+/** Mensagem com até 3 botões de resposta. O id de cada botão volta no webhook quando o cliente toca. */
+export async function sendReplyButtons(
+  config: InstanciaConfig,
+  phone: string,
+  texto: string,
+  botoes: Array<{ id: string; titulo: string }>,
+  rodape?: string,
+): Promise<ResultadoEnvio> {
+  if (botoes.length === 0 || botoes.length > 3) throw new EvolutionError("Botões de resposta: de 1 a 3 opções.");
+  const dados = await evolutionRequest("POST", `/message/sendButtons/${inst(config)}`, {
+    config,
+    body: {
+      number: formatPhone(phone),
+      ...corpoDosBotoes(texto),
+      ...(rodape ? { footer: rodape } : {}),
+      buttons: botoes.map((b) => ({ type: "reply", displayText: b.titulo, id: b.id })),
+    },
+  });
+  return resultadoEnvio(dados);
+}
+
+/** Mensagem com botões de ação: copiar um código (linha digitável, Pix) ou abrir um link. */
+export async function sendActionButtons(
+  config: InstanciaConfig,
+  phone: string,
+  texto: string,
+  acoes: Array<{ tipo: "copiar" | "link"; titulo: string; valor: string }>,
+): Promise<ResultadoEnvio> {
+  if (acoes.length === 0) throw new EvolutionError("Informe ao menos uma ação.");
+  const dados = await evolutionRequest("POST", `/message/sendButtons/${inst(config)}`, {
+    config,
+    body: {
+      number: formatPhone(phone),
+      ...corpoDosBotoes(texto),
+      buttons: acoes.slice(0, 3).map((a) =>
+        a.tipo === "copiar"
+          ? { type: "copy", displayText: a.titulo, copyCode: a.valor }
+          : { type: "url", displayText: a.titulo, url: a.valor },
+      ),
+    },
   });
   return resultadoEnvio(dados);
 }

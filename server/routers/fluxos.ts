@@ -6,7 +6,7 @@ import { adminProcedure } from "../middleware";
 import { getDb } from "../db";
 import { botFluxos, botNos, botSessoes, whatsappInstancias } from "../../drizzle/schema";
 import { remapearReferencias, saidasDoNo, validarFluxo, type ConteudoNo, type NoFluxo } from "@shared/bot-fluxo";
-import { MODELO_AUTOATENDIMENTO_COBRANCA } from "@shared/bot-modelos";
+import { MODELO_AUTOATENDIMENTO_COBRANCA, MODELO_BOLETO_CPF } from "@shared/bot-modelos";
 import { nosDoBanco } from "../bot-engine";
 import { processarEntradaBot } from "../bot/motor";
 import { criarServicosSimulacao } from "../bot/servicos-simulacao";
@@ -34,7 +34,7 @@ const OpcaoSchema = z.object({
 });
 
 export const ConteudoNoSchema = z.discriminatedUnion("tipo", [
-  z.object({ tipo: z.literal("inicio"), texto: texto().optional(), proximoNoId: idNo, posicao }),
+  z.object({ tipo: z.literal("inicio"), texto: texto().optional(), proximoNoId: idNo, estiloMenu: z.enum(["botoes", "numeros"]).optional(), posicao }),
   z.object({ tipo: z.literal("mensagem"), texto: texto().min(1, "Mensagem vazia"), proximoNoId: idNo, posicao }),
   z.object({
     tipo: z.literal("botoes"),
@@ -149,6 +149,11 @@ export async function salvarGrafoFluxo(db: Db, fluxoId: number, nos: NoEntrada[]
 
 // ─── Router ───────────────────────────────────────────────────────────────────
 
+const MODELOS: Record<string, { descricao: string; nos: NoFluxo[] } | undefined> = {
+  autoatendimento_cobranca: MODELO_AUTOATENDIMENTO_COBRANCA,
+  boleto_cpf: MODELO_BOLETO_CPF,
+};
+
 export const fluxosRouter = router({
   listar: adminProcedure.query(async () => {
     const db = (await getDb())!;
@@ -184,14 +189,14 @@ export const fluxosRouter = router({
         instanciaId: z.number().int().nullable().optional(),
         gatilho: z.enum(["primeira_mensagem", "palavra_chave"]).default("primeira_mensagem"),
         palavraChave: z.string().max(100).optional(),
-        modelo: z.enum(["vazio", "autoatendimento_cobranca"]).default("vazio"),
+        modelo: z.enum(["vazio", "autoatendimento_cobranca", "boleto_cpf"]).default("vazio"),
       }),
     )
     .mutation(async ({ input }) => {
       const db = (await getDb())!;
       const [result] = await db.insert(botFluxos).values({
         nome: input.nome,
-        descricao: input.descricao || (input.modelo === "autoatendimento_cobranca" ? MODELO_AUTOATENDIMENTO_COBRANCA.descricao : null),
+        descricao: input.descricao || (MODELOS[input.modelo]?.descricao ?? null),
         instanciaId: input.instanciaId || null,
         gatilho: input.gatilho,
         palavraChave: input.palavraChave || null,
@@ -200,9 +205,7 @@ export const fluxosRouter = router({
       });
       const fluxoId = Number((result as any).insertId);
       const nos: NoFluxo[] =
-        input.modelo === "autoatendimento_cobranca"
-          ? MODELO_AUTOATENDIMENTO_COBRANCA.nos
-          : [{ id: -1, tipo: "inicio", titulo: "Início", ordem: 0, conteudo: { tipo: "inicio", texto: "", posicao: { x: 60, y: 160 } } }];
+        MODELOS[input.modelo]?.nos ?? [{ id: -1, tipo: "inicio", titulo: "Início", ordem: 0, conteudo: { tipo: "inicio", texto: "", posicao: { x: 60, y: 160 } } }];
       await salvarGrafoFluxo(db, fluxoId, nos.map((n) => ({ id: n.id, titulo: n.titulo, ordem: n.ordem, conteudo: n.conteudo as any })));
       return { id: fluxoId };
     }),
@@ -279,7 +282,7 @@ export const fluxosRouter = router({
         servicos: criarServicosSimulacao({ reconhecerPeloTelefone: input.reconhecerPeloTelefone }, efeitos),
         nomeContato: input.nomeContato ?? "Cliente Teste",
       });
-      return { saidas: r.saidas.map((s) => s.texto), estado: r.estado, resultado: r.resultado, efeitos };
+      return { saidas: r.saidas, estado: r.estado, resultado: r.resultado, efeitos };
     }),
 
   listarInstancias: adminProcedure.query(async () => {

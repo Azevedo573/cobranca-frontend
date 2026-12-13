@@ -6,7 +6,8 @@
 import { eq } from "drizzle-orm";
 import { whatsappConversas, whatsappInstancias, whatsappMensagens } from "../drizzle/schema";
 import type { getDb } from "./db";
-import { sendText, type InstanciaConfig } from "./evolution-service";
+import { textoDaSaida, type SaidaBot } from "@shared/bot-fluxo";
+import { sendActionButtons, sendReplyButtons, sendText, type InstanciaConfig } from "./evolution-service";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
@@ -45,6 +46,50 @@ export async function enviarTextoRegistrado(
     .set({ ultimaMensagem: params.texto.slice(0, 500), ultimaMensagemEm: new Date() })
     .where(eq(whatsappConversas.id, params.conversa.id));
   if (erro) throw erro;
+  return { messageId };
+}
+
+/**
+ * Envia uma mensagem do bot (texto, botões de resposta ou boleto com botões).
+ * Se o envio com botões falhar, manda a mesma mensagem em texto numerado.
+ * No histórico fica sempre a versão em texto.
+ */
+export async function enviarSaidaRegistrada(
+  db: Db,
+  params: {
+    instancia: { id: number; instanceId: string; token: string; clientToken?: string | null };
+    conversa: { id: number; telefone: string };
+    saida: SaidaBot;
+  },
+): Promise<{ messageId: string }> {
+  const { saida } = params;
+  const texto = textoDaSaida(saida);
+  if (saida.tipo === "texto") return enviarTextoRegistrado(db, { ...params, texto });
+
+  const config = configDaInstancia(params.instancia);
+  let messageId = "";
+  try {
+    messageId =
+      saida.tipo === "botoes"
+        ? (await sendReplyButtons(config, params.conversa.telefone, saida.texto, saida.botoes)).messageId
+        : (await sendActionButtons(config, params.conversa.telefone, saida.texto, saida.acoes)).messageId;
+  } catch (e) {
+    console.warn("[WhatsApp] Botões não enviados; indo em texto:", (e as Error)?.message ?? e);
+    return enviarTextoRegistrado(db, { ...params, texto });
+  }
+  await db.insert(whatsappMensagens).values({
+    conversaId: params.conversa.id,
+    instanciaId: params.instancia.id,
+    direction: "out",
+    tipo: "text",
+    conteudo: texto,
+    status: "enviada",
+    zApiMessageId: messageId || null,
+  });
+  await db
+    .update(whatsappConversas)
+    .set({ ultimaMensagem: texto.slice(0, 500), ultimaMensagemEm: new Date() })
+    .where(eq(whatsappConversas.id, params.conversa.id));
   return { messageId };
 }
 
