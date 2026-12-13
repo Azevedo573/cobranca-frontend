@@ -844,6 +844,12 @@ export const appRouter = router({
       const { getVisao360Devedor } = await import("./db-devedores");
       return await getVisao360Devedor(input.id);
     }),
+    // Linha do tempo única: contatos, acordos, pagamentos e jurídico do devedor.
+    historico: requirePermission("devedores", "visualizar").input(z.object({ id: z.number() })).query(async ({ input, ctx }) => {
+      await (await import("./tenant-guard")).assertDevedorAcessivel(ctx.user, input.id);
+      const { getHistoricoDevedor } = await import("./historico-devedor");
+      return await getHistoricoDevedor(input.id);
+    }),
     create: requirePermission("devedores", "criar").input(z.object({
       condominioId: z.number(),
       name: z.string(),
@@ -1458,7 +1464,20 @@ export const appRouter = router({
       if (!db) return [];
       const { acordos } = await import("../drizzle/schema");
       const { eq, desc } = await import("drizzle-orm");
-      return await db.select().from(acordos).where(eq(acordos.devedorId, input.devedorId)).orderBy(desc(acordos.createdAt));
+      const lista = await db.select().from(acordos).where(eq(acordos.devedorId, input.devedorId)).orderBy(desc(acordos.createdAt));
+      if (lista.length === 0) return [];
+      // Situação de cada parcela, para desenhar o acordo em blocos e contar as pagas.
+      const { parcelasAcordo } = await import("../drizzle/schema");
+      const { inArray, asc } = await import("drizzle-orm");
+      const parcelas = await db
+        .select({ acordoId: parcelasAcordo.acordoId, numero: parcelasAcordo.installmentNumber, status: parcelasAcordo.status, dueDate: parcelasAcordo.dueDate, amount: parcelasAcordo.amount })
+        .from(parcelasAcordo)
+        .where(inArray(parcelasAcordo.acordoId, lista.map((a) => a.id)))
+        .orderBy(asc(parcelasAcordo.installmentNumber));
+      return lista.map((a) => {
+        const doAcordo = parcelas.filter((p) => p.acordoId === a.id);
+        return { ...a, parcelasResumo: doAcordo, parcelasPagas: doAcordo.filter((p) => p.status === "pago").length };
+      });
     }),
     create: requirePermission("acordos", "criar").input(z.object({
       cobrancaIds: z.array(z.number()),
@@ -5016,6 +5035,22 @@ export const appRouter = router({
   // ROUTER EXECUTIVO — Plataforma de Performance de Recuperação
   // ============================================================
   executivo: router({
+    // Carteira em aberto por tempo de atraso (painel do administrador).
+    // Valor original das cobranças, sem juros e correção.
+    carteiraEmAberto: adminProcedure.query(async () => {
+      const db = await (await import("./db")).getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "DB indisponível" });
+      const { cobrancas: cob, condominios: cond } = await import("../drizzle/schema");
+      const { inArray } = await import("drizzle-orm");
+      const { STATUS_CARTEIRA, agregarCarteira } = await import("../shared/carteira");
+      const [linhas, nomes] = await Promise.all([
+        db.select({ devedorId: cob.devedorId, condominioId: cob.condominioId, amount: cob.amount, status: cob.status, dueDate: cob.dueDate })
+          .from(cob)
+          .where(inArray(cob.status, [...STATUS_CARTEIRA])),
+        db.select({ id: cond.id, name: cond.name }).from(cond),
+      ]);
+      return agregarCarteira(linhas, new Map(nomes.map((c) => [c.id, c.name])));
+    }),
     // KPIs estratégicos do dono da operação
     kpisEstrategicos: protectedProcedure
       .input(z.object({

@@ -33,7 +33,7 @@ import { formatarMoeda, type TaxasCondominio } from "../../../shared/calculos";
 import { useCalculoValorDevido } from "@/hooks/useCorrecaoIndice";
 import { SimuladorAcordoMultiplo } from "@/components/SimuladorAcordoMultiplo";
 import { DashboardDevedorMetricas } from "@/components/DashboardDevedorMetricas";
-import { TimelineTentativas } from "@/components/TimelineTentativas";
+import { HistoricoDevedor } from "@/components/cobranca/HistoricoDevedor";
 import { AcordosDevedor } from "@/components/AcordosDevedor";
 import { RealizarAcordoModal } from "@/components/RealizarAcordoModal";
 import { useMemo, useState, useRef } from "react";
@@ -606,7 +606,7 @@ export default function DevedorDetalhes() {
                   Cobranças ({quantidadeItensVisuais})
                   {temAcordoAtivo && <span className="ml-1.5 px-1.5 py-0.5 text-[10px] bg-blue-100 text-blue-700 rounded-full font-semibold">Acordo</span>}
                 </TabsTrigger>
-                <TabsTrigger value="historico">Histórico & Acordos</TabsTrigger>
+                <TabsTrigger value="historico">Histórico e acordos</TabsTrigger>
                 <TabsTrigger value="whatsapp" className="flex items-center gap-1">
                   <MessageCircle className="h-3.5 w-3.5 text-green-600" />
                   WhatsApp ({(atendimentosDevedor as any[]).length})
@@ -734,9 +734,11 @@ export default function DevedorDetalhes() {
               </TabsContent>
 
               {/* ABA: Histórico & Acordos */}
-              <TabsContent value="historico" className="space-y-6">
-                <TimelineTentativas tentativas={tentativas} limite={8} />
-                <AcordosDevedor devedorId={devedor.id} />
+              <TabsContent value="historico">
+                <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-6 items-start">
+                  <HistoricoDevedor devedorId={devedor.id} />
+                  <AcordosDevedor devedorId={devedor.id} />
+                </div>
               </TabsContent>
 
 

@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CarteiraEmAberto } from "@/components/cobranca/CarteiraEmAberto";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -155,6 +156,9 @@ export default function AdminDashboard() {
             </div>
           </dl>
         </section>
+
+        {/* ── Carteira em aberto por faixa de atraso ── */}
+        <CarteiraEmAberto />
 
         {/* ── Contatos: filtros numa barra e números do período ── */}
         <section aria-labelledby="titulo-contatos" className="space-y-3">

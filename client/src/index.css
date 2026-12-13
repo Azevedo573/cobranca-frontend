@@ -78,6 +78,13 @@
   --st-juridico: #0F2742;
   --st-pago: #2F6FB3;
   --st-neutro: #5B6B82;
+  /* Carteira por tempo de atraso: do azul (a vencer) ao vermelho escuro, jurídico em marinho */
+  --carteira-a-vencer: #5B7FA8;
+  --carteira-30: #C9A227;
+  --carteira-90: #D97A1E;
+  --carteira-180: #C2410C;
+  --carteira-mais-180: #9F1D14;
+  --carteira-juridico: #2B3F73;
 }
 
 .dark {
@@ -102,6 +109,12 @@
   --st-juridico: #A9C4E8;
   --st-pago: #8FB8E8;
   --st-neutro: #9AA8BA;
+  --carteira-a-vencer: #8FB8E8;
+  --carteira-30: #E3C25A;
+  --carteira-90: #F0A050;
+  --carteira-180: #F08A4B;
+  --carteira-mais-180: #F0705F;
+  --carteira-juridico: #A9C4E8;
 }
 
 @layer base {

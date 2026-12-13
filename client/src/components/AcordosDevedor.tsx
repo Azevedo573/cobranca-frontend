@@ -114,6 +114,61 @@ function ParcelasAcordo({ acordoId }: { acordoId: number }) {
   );
 }
 
+type ParcelaResumo = { numero: number; status: string; dueDate: Date | string; amount: number };
+
+/** Situação de cada parcela: paga, vencida, a vencer ou cancelada. */
+function situacaoParcela(p: ParcelaResumo, agora = Date.now()) {
+  if (p.status === "pago") return "paga" as const;
+  if (p.status === "cancelado") return "cancelada" as const;
+  if (p.status === "atrasado" || new Date(p.dueDate).getTime() < agora) return "vencida" as const;
+  return "a_vencer" as const;
+}
+
+const SITUACAO_PARCELA = {
+  paga: { bloco: "bg-st-acordo", texto: "text-foreground", um: "paga", varios: "pagas" },
+  vencida: { bloco: "bg-st-critico", texto: "text-st-critico", um: "vencida", varios: "vencidas" },
+  a_vencer: { bloco: "bg-st-pago/30", texto: "text-foreground", um: "a vencer", varios: "a vencer" },
+  cancelada: { bloco: "bg-muted-foreground/15", texto: "text-muted-foreground", um: "cancelada", varios: "canceladas" },
+} as const;
+
+/** O acordo em blocos, um por parcela, para ver de relance onde ele parou. */
+function ParcelasEmBlocos({ parcelas }: { parcelas: ParcelaResumo[] }) {
+  if (!parcelas.length) return null;
+  const agora = Date.now();
+  const comSituacao = parcelas.map((p) => ({ ...p, situacao: situacaoParcela(p, agora) }));
+  const ordem = ["paga", "vencida", "a_vencer", "cancelada"] as const;
+  const resumo = ordem
+    .map((s) => ({ s, n: comSituacao.filter((p) => p.situacao === s).length }))
+    .filter((x) => x.n > 0);
+  const texto = resumo.map(({ s, n }) => `${n} ${n === 1 ? SITUACAO_PARCELA[s].um : SITUACAO_PARCELA[s].varios}`).join(", ");
+  const fmt = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v / 100);
+  return (
+    <div className="mb-3 space-y-1.5">
+      <div
+        role="img"
+        aria-label={`Parcelas: ${texto}`}
+        className="grid gap-[3px]"
+        style={{ gridTemplateColumns: `repeat(${Math.min(parcelas.length, 12)}, minmax(0, 1fr))` }}
+      >
+        {comSituacao.map((p) => (
+          <span
+            key={p.numero}
+            title={`Parcela ${p.numero}: ${SITUACAO_PARCELA[p.situacao].um}, vence ${new Date(p.dueDate).toLocaleDateString("pt-BR")}, ${fmt(p.amount)}`}
+            className={`h-5 rounded-[3px] ${SITUACAO_PARCELA[p.situacao].bloco}`}
+          />
+        ))}
+      </div>
+      <p className="flex flex-wrap gap-x-3 text-xs">
+        {resumo.map(({ s, n }) => (
+          <span key={s} className={SITUACAO_PARCELA[s].texto}>
+            {n} {n === 1 ? SITUACAO_PARCELA[s].um : SITUACAO_PARCELA[s].varios}
+          </span>
+        ))}
+      </p>
+    </div>
+  );
+}
+
 function ModalQuebrarAcordo({
   open,
   onOpenChange,
@@ -295,7 +350,7 @@ export function AcordosDevedor({ devedorId }: AcordosDevedorProps) {
                 return (
                   <Card key={acordo.id} className={`border-l-4 ${cfg.color}`}>
                     <CardContent className="pt-4 pb-4">
-                      <div className="flex items-start justify-between mb-3">
+                      <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
                             <h4 className="font-semibold">Acordo #{acordo.id}</h4>
@@ -324,7 +379,7 @@ export function AcordosDevedor({ devedorId }: AcordosDevedorProps) {
                           <Button
                             variant="destructive"
                             size="sm"
-                            onClick={() => setAcordoParaQuebrar({ id: acordo.id, parcelasPagas: (acordo as any).parcelasPagas ?? 0 })}
+                            onClick={() => setAcordoParaQuebrar({ id: acordo.id, parcelasPagas: acordo.parcelasPagas ?? 0 })}
                           >
                             <AlertOctagon className="h-3.5 w-3.5 mr-1" />
                             Quebrar Acordo
@@ -332,7 +387,7 @@ export function AcordosDevedor({ devedorId }: AcordosDevedorProps) {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-2">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-2 gap-3 mb-3">
                         <div className="space-y-0.5">
                           <p className="text-xs text-muted-foreground flex items-center gap-1">
                             <DollarSign className="h-3 w-3" />Valor Total
@@ -357,6 +412,7 @@ export function AcordosDevedor({ devedorId }: AcordosDevedorProps) {
                         </div>
                       </div>
 
+                      <ParcelasEmBlocos parcelas={acordo.parcelasResumo ?? []} />
                       {expandidos.has(acordo.id) && <ParcelasAcordo acordoId={acordo.id} />}
 
                       {acordo.notes && (
@@ -379,16 +435,16 @@ export function AcordosDevedor({ devedorId }: AcordosDevedorProps) {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-muted-foreground">
                 <History className="h-5 w-5" />
-                Histórico de Acordos ({acordosHistorico.length})
+                Acordos anteriores ({acordosHistorico.length})
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {acordosHistorico.map((acordo) => {
                 const cfg = getStatusConfig(acordo.status);
                 return (
-                  <Card key={acordo.id} className={`border-l-4 ${cfg.color} opacity-80`}>
+                  <Card key={acordo.id} className={`border-l-4 ${cfg.color}`}>
                     <CardContent className="pt-4 pb-4">
-                      <div className="flex items-start justify-between mb-3">
+                      <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
                             <h4 className="font-semibold text-sm">Acordo #{acordo.id}</h4>
@@ -420,7 +476,7 @@ export function AcordosDevedor({ devedorId }: AcordosDevedorProps) {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-2">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-2 gap-3 mb-3">
                         <div className="space-y-0.5">
                           <p className="text-xs text-muted-foreground">Valor Total</p>
                           <p className="text-sm font-semibold">{formatarMoeda(acordo.totalAmount)}</p>
@@ -443,6 +499,7 @@ export function AcordosDevedor({ devedorId }: AcordosDevedorProps) {
                         )}
                       </div>
 
+                      <ParcelasEmBlocos parcelas={acordo.parcelasResumo ?? []} />
                       {expandidos.has(acordo.id) && <ParcelasAcordo acordoId={acordo.id} />}
                     </CardContent>
                   </Card>
