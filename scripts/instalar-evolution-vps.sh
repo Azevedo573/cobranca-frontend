@@ -84,6 +84,12 @@ if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; t
     dnf -y install docker-ce docker-ce-cli containerd.io docker-compose-plugin
   fi
 fi
+# O Docker precisa do comando iptables para a rede dos contêineres; o AlmaLinux 10 não o traz.
+if [ "$familia" = rhel ] && ! command -v iptables >/dev/null; then
+  echo 'Instalando iptables-nft (exigido pelo Docker)...'
+  dnf -y install iptables-nft
+  systemctl reset-failed docker 2>/dev/null || true
+fi
 systemctl enable --now docker
 docker --version
 docker compose version
