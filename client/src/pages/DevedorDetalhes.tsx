@@ -1,5 +1,6 @@
 import { BtgBoletoParcela } from "@/components/btg/BtgBoletoParcela";
 import { StatusCobranca } from "@/components/cobranca/StatusCobranca";
+import { cn } from "@/lib/utils";
 import { useAuth } from "@/_core/hooks/useAuth";
 import React from "react";
 import { getDevedorIdentificador } from "@/lib/devedorUtils";
@@ -190,6 +191,7 @@ export default function DevedorDetalhes() {
     const cobrancasAtivas = cobrancas.filter((c: any) => c.status !== "pago");
     const cobrancasPendentes = cobrancas.filter((c: any) => c.status === "pendente");
     const cobrancasPagas = cobrancas.filter((c: any) => c.status === "pago");
+    const cobrancasEmAberto = cobrancas.filter((c: any) => c.status !== "pago" && c.status !== "cancelado");
     const cobrancasEmAcordo = parcelasAcordoAtivas.filter((p: any) => p.status !== "pago");
 
     const valorOriginal = cobrancasAtivas.reduce((sum: number, c: any) => sum + (c.amount / 100), 0);
@@ -215,7 +217,8 @@ export default function DevedorDetalhes() {
     let diasDesdeUltimaTentativa: number | null = null;
     if (tentativas.length > 0) {
       const ultimaTentativa = new Date(tentativas[0].attemptDate);
-      diasDesdeUltimaTentativa = Math.floor((agora.getTime() - ultimaTentativa.getTime()) / (1000 * 60 * 60 * 24));
+      const dias = Math.floor((agora.getTime() - ultimaTentativa.getTime()) / (1000 * 60 * 60 * 24));
+      diasDesdeUltimaTentativa = Number.isFinite(dias) ? Math.max(0, dias) : null;
     }
 
     // Calcular dias de atraso (maior atraso entre todas as cobranças)
@@ -236,6 +239,7 @@ export default function DevedorDetalhes() {
       valorOriginal,
       numeroCobrancas: cobrancas.length,
       cobrancasPendentes: cobrancasPendentes.length,
+      cobrancasEmAberto: cobrancasEmAberto.length,
       cobrancasEmAcordo: cobrancasEmAcordo.length,
       cobrancasPagas: cobrancasPagas.length,
       tentativasTotal: tentativas.length,
@@ -283,68 +287,50 @@ export default function DevedorDetalhes() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-secondary/5">
-      {/* Header */}
-      <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-10">
+    <div className="min-h-screen bg-background">
+      {/* Cabeçalho: quem é o devedor e as ações */}
+      <header className="sticky top-0 z-10 border-b bg-card">
         <div className="container px-4 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <Link href="/devedores">
-                <Button variant="ghost" size="icon">
+                <Button variant="ghost" size="icon" aria-label="Voltar para devedores">
                   <ArrowLeft className="h-5 w-5" />
                 </Button>
               </Link>
-              <div>
-                <h1 className="text-2xl font-bold text-primary">Dashboard do Devedor</h1>
-                <p className="text-sm text-muted-foreground">{devedor.name} • Unidade {devedor.unitNumber}{devedor.bloco ? ` - Bloco ${devedor.bloco}` : ""}</p>
+              <div className="min-w-0">
+                <h1 className="text-2xl text-primary">Dashboard do devedor</h1>
+                <p className="truncate text-sm text-muted-foreground">
+                  {devedor.name ? `${devedor.name}, ` : ""}unidade {devedor.unitNumber}{devedor.bloco ? `, bloco ${devedor.bloco}` : ""}
+                </p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
-              {/* Primário: Realizar Acordo */}
+            <div className="flex flex-wrap items-center gap-2">
               {user?.role !== "sindico" && (
-                <Button
-                  size="sm"
-                  className="bg-primary text-primary-foreground hover:bg-primary/90 gap-2"
-                  onClick={() => setModalAcordoOpen(true)}
-                >
+                <Button size="sm" className="gap-2" onClick={() => setModalAcordoOpen(true)}>
                   <Handshake className="h-4 w-4" />
-                  Realizar Acordo
+                  Realizar acordo
                 </Button>
               )}
-
-              {/* Separador visual */}
-              <div className="w-px h-6 bg-border mx-1" />
-
-              {/* Secundários: ações frequentes */}
               {user?.role !== "sindico" && (
                 <Button variant="outline" size="sm" onClick={() => setModalDividaOpen(true)}>
                   <Plus className="h-4 w-4 mr-1.5" />
-                  Nova Dívida
+                  Nova dívida
                 </Button>
               )}
               <Button variant="outline" size="sm" onClick={() => setModalTentativaOpen(true)}>
                 <PhoneCall className="h-4 w-4 mr-1.5" />
-                Nova Tentativa
+                Registrar tentativa
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="border-green-500 text-green-600 hover:bg-green-50 hover:text-green-700"
-                onClick={() => setModalWhatsAppOpen(true)}
-              >
-                <MessageCircle className="h-4 w-4 mr-1.5" />
+              <Button variant="outline" size="sm" onClick={() => setModalWhatsAppOpen(true)}>
+                <MessageCircle className="h-4 w-4 mr-1.5 text-green-600" />
                 WhatsApp
               </Button>
-
-              {/* Separador visual */}
-              <div className="w-px h-6 bg-border mx-1" />
-
-              {/* Dropdown: Mais ações */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="outline" size="sm" className="gap-1.5">
                     <MoreHorizontal className="h-4 w-4" />
-                    Mais
+                    Mais ações
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
@@ -352,21 +338,21 @@ export default function DevedorDetalhes() {
                     <DropdownMenuItem asChild>
                       <Link href={`/devedores/${devedor.id}/importar-dividas`} className="flex items-center gap-2 cursor-pointer">
                         <Upload className="h-4 w-4" />
-                        Importar Dívidas
+                        Importar dívidas
                       </Link>
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuItem onClick={() => setModalDocumentoOpen(true)} className="gap-2 cursor-pointer">
                     <FileText className="h-4 w-4" />
-                    Gerar Documento
+                    Gerar documento
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setModalEmailOpen(true)} className="gap-2 cursor-pointer">
                     <Mail className="h-4 w-4" />
-                    Enviar E-mail
+                    Enviar e-mail
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setCustasOpen(true)} className="gap-2 cursor-pointer">
                     <Gavel className="h-4 w-4" />
-                    Custas Judiciais
+                    Custas judiciais
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
@@ -374,16 +360,16 @@ export default function DevedorDetalhes() {
                       setEscalarAssunto(`Cobrança judicial — ${devedor.name ?? `Unidade ${devedor.unitNumber}`}`);
                       setModalEscalarOpen(true);
                     }}
-                    className="gap-2 cursor-pointer text-red-600 focus:text-red-600"
+                    className="gap-2 cursor-pointer text-st-critico focus:text-st-critico"
                   >
                     <Scale className="h-4 w-4" />
-                    Escalar para Jurídico
+                    Escalar para o jurídico
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>
                     <Link href={`/devedores/${devedor.id}/editar`} className="flex items-center gap-2 cursor-pointer">
                       <Edit className="h-4 w-4" />
-                      Editar Devedor
+                      Editar devedor
                     </Link>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -393,207 +379,92 @@ export default function DevedorDetalhes() {
         </div>
       </header>
 
-      <main className="container px-4 py-8 space-y-6">
-        {/* Seção 1: Topo — Informações Pessoais + Métricas lado a lado */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
-          {/* Coluna Esquerda: Informações Pessoais */}
-          <div className="lg:col-span-1 flex flex-col">
-            <Card className="flex-1 flex flex-col">
-              <CardHeader className="pb-2 pt-4 px-4">
-                <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                  <User className="h-4 w-4" />
-                  Informações Pessoais
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="px-4 pb-4 space-y-2 flex-1 flex flex-col justify-between">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">Nome</span>
-                  <span className="text-sm font-medium">{devedor.name}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">Unidade</span>
-                  <div className="flex items-center gap-1">
-                    <Home className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="text-sm font-medium">{devedor.unitNumber}{devedor.bloco ? ` - Bloco ${devedor.bloco}` : ""}</span>
+      <main className="container px-4 py-6 space-y-6">
+        {/* Topo: informações pessoais ao lado dos números do caso */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+          <section aria-labelledby="titulo-informacoes" className="rounded-xl border bg-card px-5 py-4">
+            <h2 id="titulo-informacoes" className="mb-1 text-sm font-semibold">Informações pessoais</h2>
+            <dl className="divide-y divide-border text-sm">
+              {(() => {
+                const linhas: Array<[string, React.ReactNode]> = [
+                  ["Nome", devedor.name || "—"],
+                  ["Unidade", `${devedor.unitNumber}${devedor.bloco ? `, bloco ${devedor.bloco}` : ""}`],
+                  ["Telefone", devedor.phone || "—"],
+                  ...((devedor as any).phone2 ? [["Telefone 2", (devedor as any).phone2] as [string, React.ReactNode]] : []),
+                  ["E-mail", devedor.email || "—"],
+                  ...((devedor as any).email2 ? [["E-mail 2", (devedor as any).email2] as [string, React.ReactNode]] : []),
+                  ["Condomínio", (devedor as any).condominioNome ?? "—"],
+                  [
+                    "Status da unidade",
+                    (devedor as any).statusUnidade === "ajuizado"
+                      ? <StatusCobranca status="judicial" label="Ajuizado" etapa="critico" />
+                      : <StatusCobranca status="neutro" label="Padrão" etapa="neutro" />,
+                  ],
+                ];
+                const proc = (devedor as any).statusUnidade === "ajuizado" ? (devedor as any).processoJudicial as { numeroCNJ: string; status: string } | undefined : undefined;
+                if (proc) {
+                  const rotulo: Record<string, string> = { ativo: "Em andamento", suspenso: "Suspenso", arquivado: "Finalizado", encerrado: "Finalizado" };
+                  linhas.push(["Nº do processo", <span className="tabular-nums" title={proc.numeroCNJ}>{proc.numeroCNJ}</span>]);
+                  linhas.push(["Status do processo", <StatusCobranca status={proc.status} label={rotulo[proc.status] ?? proc.status} etapa={proc.status === "ativo" ? "juridico" : proc.status === "suspenso" ? "vencendo" : "neutro"} />]);
+                }
+                linhas.push(["Status", getStatusBadge(devedor.status)]);
+                return linhas.map(([rotulo, valor]) => (
+                  <div key={rotulo} className="flex items-center justify-between gap-3 py-2">
+                    <dt className="shrink-0 text-muted-foreground">{rotulo}</dt>
+                    <dd className="min-w-0 truncate text-right font-medium">{valor}</dd>
                   </div>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">Telefone</span>
-                  <div className="flex items-center gap-1">
-                    <Phone className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="text-sm font-medium">{devedor.phone || "—"}</span>
-                  </div>
-                </div>
-                {(devedor as any).phone2 && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground">Telefone 2</span>
-                    <div className="flex items-center gap-1">
-                      <Phone className="h-3.5 w-3.5 text-muted-foreground" />
-                      <span className="text-sm font-medium">{(devedor as any).phone2}</span>
-                    </div>
-                  </div>
-                )}
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-muted-foreground flex-shrink-0">E-mail</span>
-                  <div className="flex items-center gap-1 min-w-0">
-                    <Mail className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
-                    <span className="text-sm font-medium truncate">{devedor.email || "—"}</span>
-                  </div>
-                </div>
-                {(devedor as any).email2 && (
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs text-muted-foreground flex-shrink-0">E-mail 2</span>
-                    <div className="flex items-center gap-1 min-w-0">
-                      <Mail className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
-                      <span className="text-sm font-medium truncate">{(devedor as any).email2}</span>
-                    </div>
-                  </div>
-                )}
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">Condomínio</span>
-                  <span className="text-sm font-medium truncate max-w-[60%] text-right">
-                    {(devedor as any).condominioNome ?? "—"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">Status da Unidade</span>
-                  <div>
-                    {(devedor as any).statusUnidade === "ajuizado" ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400">
-                        <Scale className="h-3 w-3" />
-                        Ajuizado
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">
-                        <CheckCircle2 className="h-3 w-3" />
-                        Padrão
-                      </span>
-                    )}
-                  </div>
-                </div>
-                {(devedor as any).statusUnidade === "ajuizado" && (devedor as any).processoJudicial && (() => {
-                  const proc = (devedor as any).processoJudicial as { numeroCNJ: string; status: string };
-                  const statusLabels: Record<string, { label: string; cls: string }> = {
-                    ativo:      { label: "Em andamento", cls: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" },
-                    suspenso:   { label: "Suspenso",     cls: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400" },
-                    arquivado:  { label: "Finalizado",   cls: "bg-muted text-muted-foreground" },
-                    encerrado:  { label: "Finalizado",   cls: "bg-muted text-muted-foreground" },
-                  };
-                  const s = statusLabels[proc.status] ?? { label: proc.status, cls: "bg-muted text-muted-foreground" };
-                  return (
-                    <>
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs text-muted-foreground">Nº do Processo</span>
-                        <span className="text-xs font-mono font-medium text-right max-w-[60%] truncate" title={proc.numeroCNJ}>{proc.numeroCNJ}</span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs text-muted-foreground">Status do Processo</span>
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${s.cls}`}>{s.label}</span>
-                      </div>
-                    </>
-                  );
-                })()}
-                <div className="flex items-center justify-between pt-1">
-                  <span className="text-xs text-muted-foreground">Status</span>
-                  <div>{getStatusBadge(devedor.status)}</div>
-                </div>
-              </CardContent>
-            </Card>
+                ));
+              })()}
+            </dl>
+          </section>
 
-
-          </div>
-
-          {/* Coluna Direita: 4 cards de métricas em grid 2×2 + gráfico */}
-          <div className="lg:col-span-2 space-y-4">
+          <div className="lg:col-span-2 space-y-5">
             {situacaoIndice && situacaoIndice.situacao !== "ok" && (
-              <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
-                <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+              <div className="flex items-start gap-2 rounded-lg border border-st-vencendo/40 bg-st-vencendo/10 px-3 py-2 text-sm text-foreground">
+                <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0 text-st-vencendo" />
                 <span>
                   {situacaoIndice.situacao === "vazia"
                     ? `Não há índices ${indiceCorrecao} carregados: a correção monetária está zerada.`
                     : `Índice ${indiceCorrecao} desatualizado (último mês: ${situacaoIndice.ultimoMes?.slice(5, 7)}/${situacaoIndice.ultimoMes?.slice(0, 4)}): a correção pode estar menor que a devida.`}
-                  {" "}Um administrador pode atualizar em Configurações → Índices de correção.
+                  {" "}Um administrador pode atualizar em Configurações, Índices de correção.
                 </span>
               </div>
             )}
-            {metricas && (
-              <DashboardDevedorMetricas {...metricas} />
-            )}
+            {metricas && <DashboardDevedorMetricas {...metricas} />}
             {visao360 && (
-              <div className="space-y-4">
-                <Card className="border-blue-200/70 dark:border-blue-900/60">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <Scale className="h-4 w-4 text-blue-600" />
-                      Visão consolidada do caso
-                    </CardTitle>
-                    <CardDescription>Vínculos financeiros, operacionais e jurídicos já registrados para este devedor.</CardDescription>
-                  </CardHeader>
-                  <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                    <div className="rounded-lg bg-muted/40 p-3">
-                      <p className="text-xs text-muted-foreground">Títulos em aberto</p>
-                      <p className="mt-1 text-lg font-semibold">{visao360.resumo.titulosEmAberto}</p>
-                      <p className="text-xs text-muted-foreground">{formatarMoeda(visao360.resumo.valorNominalEmAberto / 100)}</p>
-                    </div>
-                    <div className="rounded-lg bg-muted/40 p-3">
-                      <p className="text-xs text-muted-foreground">Acordos ativos</p>
-                      <p className="mt-1 text-lg font-semibold">{visao360.resumo.acordosAtivos}</p>
-                      <p className="text-xs text-muted-foreground">{visao360.acordos.length} no histórico</p>
-                    </div>
-                    <div className="rounded-lg bg-amber-500/10 p-3">
-                      <p className="text-xs text-muted-foreground">Demandas abertas</p>
-                      <p className="mt-1 text-lg font-semibold text-amber-700 dark:text-amber-400">{visao360.resumo.demandasAbertas}</p>
-                      <p className="text-xs text-muted-foreground">{visao360.demandas.length} vinculada(s)</p>
-                    </div>
-                    <div className="rounded-lg bg-blue-500/10 p-3">
-                      <p className="text-xs text-muted-foreground">Processos ativos</p>
-                      <p className="mt-1 text-lg font-semibold text-blue-700 dark:text-blue-400">{visao360.resumo.processosAtivos}</p>
-                      <p className="text-xs text-muted-foreground">{visao360.processos[0]?.numeroCNJ ?? "Nenhum vinculado"}</p>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <Clock className="h-4 w-4 text-primary" />
-                      Histórico de atendimento
-                    </CardTitle>
-                    <CardDescription>Últimos contatos, promessas de pagamento, conversas e atendimentos já vinculados ao devedor.</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    {!visao360.eventosAtendimento?.length ? (
-                      <p className="text-sm text-muted-foreground">Nenhum evento de atendimento vinculado a este devedor.</p>
-                    ) : (
-                      <div className="space-y-3 border-l border-border pl-4">
-                        {visao360.eventosAtendimento.map((evento: any) => {
-                          const config = evento.origem === "promessa"
-                            ? { label: "Promessa", icon: Handshake, color: "text-emerald-600 bg-emerald-500/10" }
-                            : evento.origem === "whatsapp"
-                              ? { label: "WhatsApp", icon: MessageCircle, color: "text-green-600 bg-green-500/10" }
-                              : evento.origem === "atendimento"
-                                ? { label: "Atendimento", icon: PhoneCall, color: "text-blue-600 bg-blue-500/10" }
-                                : { label: "Tentativa", icon: PhoneCall, color: "text-amber-600 bg-amber-500/10" };
-                          const Icone = config.icon;
-                          return (
-                            <div key={evento.id} className="relative rounded-lg border border-border/70 bg-card p-3">
-                              <span className={`absolute -left-[1.55rem] top-4 flex h-5 w-5 items-center justify-center rounded-full ${config.color}`}><Icone className="h-3 w-3" /></span>
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-2"><p className="text-sm font-medium">{evento.titulo}</p><Badge variant="outline" className="text-[10px]">{config.label}</Badge></div>
-                                  {evento.descricao && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{evento.descricao}</p>}
-                                  {evento.contexto && <p className="mt-1 text-[11px] text-muted-foreground">{evento.contexto}</p>}
-                                </div>
-                                <time className="shrink-0 text-[11px] text-muted-foreground">{format(new Date(evento.data), "dd/MM HH:mm")}</time>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              </div>
+              <section aria-labelledby="titulo-visao" className="rounded-xl border bg-card px-5 py-4">
+                <h2 id="titulo-visao" className="mb-3 text-sm font-semibold">Visão consolidada do caso</h2>
+                <dl className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Títulos em aberto</dt>
+                    <dd className="text-lg font-semibold tabular-nums">
+                      {visao360.resumo.titulosEmAberto}{" "}
+                      <span className="text-xs font-normal text-muted-foreground">{formatarMoeda(visao360.resumo.valorNominalEmAberto / 100)}</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Acordos ativos</dt>
+                    <dd className="text-lg font-semibold tabular-nums">
+                      {visao360.resumo.acordosAtivos}{" "}
+                      <span className="text-xs font-normal text-muted-foreground">{visao360.acordos.length} no histórico</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Demandas abertas</dt>
+                    <dd className={cn("text-lg font-semibold tabular-nums", visao360.resumo.demandasAbertas > 0 && "text-st-vencendo")}>
+                      {visao360.resumo.demandasAbertas}{" "}
+                      <span className="text-xs font-normal text-muted-foreground">{visao360.demandas.length} vinculada(s)</span>
+                    </dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">Processos ativos</dt>
+                    <dd className={cn("text-lg font-semibold tabular-nums", visao360.resumo.processosAtivos > 0 && "text-st-juridico")}>
+                      {visao360.resumo.processosAtivos}
+                    </dd>
+                    <dd className="truncate text-xs text-muted-foreground tabular-nums">{visao360.processos[0]?.numeroCNJ ?? "Nenhum vinculado"}</dd>
+                  </div>
+                </dl>
+              </section>
             )}
           </div>
         </div>
@@ -601,13 +472,15 @@ export default function DevedorDetalhes() {
         {/* Seção 2: Abas em largura total */}
         <div>
             <Tabs defaultValue="cobrancas" className="w-full">
-              <TabsList className="w-full mb-4 grid grid-cols-3">
-                <TabsTrigger value="cobrancas">
+              <TabsList className="w-full mb-4 grid grid-cols-3 h-auto">
+                <TabsTrigger value="cobrancas" className="text-xs sm:text-sm">
                   Cobranças ({quantidadeItensVisuais})
-                  {temAcordoAtivo && <span className="ml-1.5 px-1.5 py-0.5 text-[10px] bg-blue-100 text-blue-700 rounded-full font-semibold">Acordo</span>}
+                  {temAcordoAtivo && <span className="ml-1.5 px-1.5 py-0.5 text-[10px] bg-st-acordo/12 text-st-acordo rounded-full font-semibold">Acordo</span>}
                 </TabsTrigger>
-                <TabsTrigger value="historico">Histórico e acordos</TabsTrigger>
-                <TabsTrigger value="whatsapp" className="flex items-center gap-1">
+                <TabsTrigger value="historico" className="text-xs sm:text-sm">
+                  <span>Histórico<span className="hidden sm:inline"> e acordos</span></span>
+                </TabsTrigger>
+                <TabsTrigger value="whatsapp" className="flex items-center gap-1 text-xs sm:text-sm">
                   <MessageCircle className="h-3.5 w-3.5 text-green-600" />
                   WhatsApp ({(atendimentosDevedor as any[]).length})
                 </TabsTrigger>
@@ -623,7 +496,7 @@ export default function DevedorDetalhes() {
                       <CardHeader className="pb-3">
                         <div className="flex items-center justify-between">
                           <div>
-                            <CardTitle className="text-base">Débitos em Aberto</CardTitle>
+                            <CardTitle className="text-base">Débitos em aberto</CardTitle>
                             <CardDescription>{cobrancas.length} cobrança(s) não incluída(s) no acordo</CardDescription>
                           </div>
                           <div className="flex gap-2 flex-wrap">
@@ -637,7 +510,7 @@ export default function DevedorDetalhes() {
                                     : "bg-background border-border hover:border-primary/50 text-muted-foreground"
                                 }`}
                               >
-                                {s === "todos" ? "Todas" : s === "pendente" ? "Pendentes" : s === "pago" ? "Pagas" : s === "em_cobranca" ? "Em Cobrança" : "Canceladas"}
+                                {s === "todos" ? "Todas" : s === "pendente" ? "Pendentes" : s === "pago" ? "Pagas" : s === "em_cobranca" ? "Em cobrança" : "Canceladas"}
                               </button>
                             ))}
                           </div>
@@ -656,12 +529,12 @@ export default function DevedorDetalhes() {
                     </Card>
 
                     {/* Bloco: Parcelas do Acordo Ativo */}
-                    <Card className="border-blue-200">
+                    <Card className="border-st-acordo/30">
                       <CardHeader className="pb-3">
                         <div className="flex items-center gap-2">
-                          <Handshake className="h-4 w-4 text-blue-600" />
+                          <Handshake className="h-4 w-4 text-st-acordo" />
                           <div>
-                            <CardTitle className="text-base text-blue-800">Acordos Ativos</CardTitle>
+                            <CardTitle className="text-base text-st-acordo">Acordos ativos</CardTitle>
                             <CardDescription>{resumosAcordosAtivos.length} acordo(s) em andamento</CardDescription>
                           </div>
                         </div>
@@ -700,7 +573,7 @@ export default function DevedorDetalhes() {
                                   : "bg-background border-border hover:border-primary/50 text-muted-foreground"
                               }`}
                             >
-                              {s === "todos" ? "Todas" : s === "pendente" ? "Pendentes" : s === "pago" ? "Pagas" : s === "em_cobranca" ? "Em Cobrança" : "Canceladas"}
+                              {s === "todos" ? "Todas" : s === "pendente" ? "Pendentes" : s === "pago" ? "Pagas" : s === "em_cobranca" ? "Em cobrança" : "Canceladas"}
                             </button>
                           ))}
                         </div>
@@ -708,8 +581,8 @@ export default function DevedorDetalhes() {
                     </CardHeader>
                     <CardContent>
                       {temAcordoAtivo && (
-                        <div className="mb-3 flex items-center gap-2 p-3 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-800">
-                          <Handshake className="h-4 w-4 text-blue-600 shrink-0" />
+                        <div className="mb-3 flex items-center gap-2 p-3 bg-st-acordo/5 border border-st-acordo/30 rounded-lg text-sm text-st-acordo">
+                          <Handshake className="h-4 w-4 text-st-acordo shrink-0" />
                           <span>Todas as cobranças estão vinculadas a um <strong>acordo ativo</strong>. Abaixo, cada acordo aparece consolidado e as parcelas podem ser expandidas.</span>
                         </div>
                       )}
@@ -1128,9 +1001,9 @@ function ResumoAcordosAtivos({
   };
 
   const statusResumo = {
-    pendente: { label: "Em andamento", classe: "bg-blue-100 text-blue-800 border-blue-200" },
-    atrasado: { label: "Com parcela em atraso", classe: "bg-red-100 text-red-800 border-red-200" },
-    pago: { label: "Quitado", classe: "bg-green-100 text-green-800 border-green-200" },
+    pendente: { label: "Em andamento", classe: "bg-st-acordo/12 text-st-acordo border-st-acordo/30" },
+    atrasado: { label: "Com parcela em atraso", classe: "bg-st-atraso/12 text-st-atraso border-st-atraso/30" },
+    pago: { label: "Quitado", classe: "bg-st-pago/12 text-st-pago border-st-pago/30" },
     cancelado: { label: "Cancelado", classe: "bg-muted text-muted-foreground border-border" },
   } as const;
 
@@ -1161,10 +1034,10 @@ function ResumoAcordosAtivos({
 
             return (
               <React.Fragment key={resumo.acordoId}>
-                <TableRow className="bg-blue-50/40 hover:bg-blue-50/70 dark:bg-blue-950/10 dark:hover:bg-blue-950/20">
+                <TableRow className="bg-st-acordo/5 hover:bg-st-acordo/10">
                   <TableCell>
                     <div className="flex items-center gap-2">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-md bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-md bg-st-acordo/12 text-st-acordo">
                         <Handshake className="h-4 w-4" />
                       </div>
                       <div>
@@ -1218,7 +1091,7 @@ function ResumoAcordosAtivos({
                   </TableCell>
                 </TableRow>
                 {expandido && (
-                  <TableRow className="bg-blue-50/30 dark:bg-blue-950/10">
+                  <TableRow className="bg-st-acordo/5">
                     <TableCell colSpan={6} className="p-4">
                       <div className="mb-3 flex items-center justify-between gap-3">
                         <div>
@@ -1424,12 +1297,12 @@ function CobrancasTabela({
                             )}
                             <TableCell className="font-medium">
                               <div className="flex items-center gap-1.5">
-                                {isParcela && <Handshake className="h-3.5 w-3.5 text-blue-500 shrink-0" />}
+                                {isParcela && <Handshake className="h-3.5 w-3.5 text-st-acordo shrink-0" />}
                                 <span>{descricao}</span>
                                 {temSnapshot && (
                                   <button
                                     onClick={() => toggleBreakdown(cob.id)}
-                                    className="text-muted-foreground hover:text-blue-600 transition-colors ml-0.5"
+                                    className="text-muted-foreground hover:text-st-acordo transition-colors ml-0.5"
                                     title="Ver snapshot do acordo"
                                   >
                                     {breakdownExpandido.has(cob.id)
@@ -1461,15 +1334,15 @@ function CobrancasTabela({
                           </TableRow>
                           {/* Linha de snapshot expandida — apenas para parcelas de acordo com snapshot */}
                           {temSnapshot && breakdownExpandido.has(cob.id) && (
-                            <TableRow className="bg-blue-50/70 dark:bg-blue-950/20">
+                            <TableRow className="bg-st-acordo/5">
                               <TableCell colSpan={podeExcluir ? 11 : 10} className="py-3 px-4">
-                                <div className="mb-3 flex items-center justify-between rounded-md border border-blue-200 bg-white px-3 py-2 dark:border-blue-900 dark:bg-background">
-                                  <span className="text-xs font-semibold text-blue-800 dark:text-blue-300">Valor desta parcela</span>
-                                  <span className="text-base font-bold text-blue-800 dark:text-blue-200">{fmtCents(cob.amount)}</span>
+                                <div className="mb-3 flex items-center justify-between rounded-md border border-st-acordo/30 bg-background px-3 py-2">
+                                  <span className="text-xs font-semibold text-st-acordo">Valor desta parcela</span>
+                                  <span className="text-base font-bold text-st-acordo">{fmtCents(cob.amount)}</span>
                                 </div>
                                 <div className="flex items-center gap-1 mb-2">
-                                  <Info className="h-3.5 w-3.5 text-blue-500" />
-                                  <span className="text-xs font-semibold text-blue-700 dark:text-blue-400">Base consolidada do acordo na data de formalização</span>
+                                  <Info className="h-3.5 w-3.5 text-st-acordo" />
+                                  <span className="text-xs font-semibold text-st-acordo">Base consolidada do acordo na data de formalização</span>
                                 </div>
                                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
                                   <div className="space-y-0.5">
@@ -1494,7 +1367,7 @@ function CobrancasTabela({
                                   </div>
                                   <div className="space-y-0.5">
                                     <p className="text-[10px] text-muted-foreground uppercase tracking-wide">Saldo de Origem do Acordo</p>
-                                    <p className="text-sm font-bold text-blue-700 dark:text-blue-400">{fmtCents(cob.snapshotValorAtualizado)}</p>
+                                    <p className="text-sm font-bold text-st-acordo">{fmtCents(cob.snapshotValorAtualizado)}</p>
                                   </div>
                                   <div className="space-y-0.5">
                                     <p className="text-[10px] text-muted-foreground uppercase tracking-wide">Valor Pago</p>
@@ -1601,7 +1474,7 @@ function BoletosPorDevedor({ devedorId, condominioId }: { devedorId: number; con
   const statusCobrancaColor = (status: string) => {
     if (status === "pago") return "text-green-600";
     if (status === "pendente") return "text-amber-600";
-    if (status === "em_acordo" || status === "acordo") return "text-blue-600";
+    if (status === "em_acordo" || status === "acordo") return "text-st-acordo";
     if (status === "judicial") return "text-red-600";
     return "text-muted-foreground";
   };
