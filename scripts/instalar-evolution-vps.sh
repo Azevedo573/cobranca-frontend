@@ -6,7 +6,8 @@
 # com o código antigo ainda ativo na VPS.
 #
 # O que faz:
-#  1. Instala o Docker (pacotes do Ubuntu/Debian) se ainda não houver.
+#  1. Instala o Docker se ainda não houver (Ubuntu/Debian: pacotes do sistema;
+#     AlmaLinux/Rocky/RHEL: Docker CE do repositório oficial da Docker).
 #  2. Cria /opt/evolution com o docker-compose do repositório e um .env com
 #     chave da API e senha do Postgres geradas aqui (nunca exibidas).
 #  3. Sobe Evolution + Postgres + Redis. A API só escuta em 127.0.0.1:8080.
@@ -49,7 +50,13 @@ test -f .env && test -s .env && test ! -L .env
 id cobranca >/dev/null
 for cmd in git openssl curl node grep sed ss; do command -v "$cmd" >/dev/null || { echo "Comando ausente: $cmd"; exit 1; }; done
 . /etc/os-release
-case "${ID:-}" in ubuntu|debian) ;; *) echo "Sistema ${ID:-?} não previsto neste roteiro. Pare aqui."; exit 1;; esac
+familia=''
+case " ${ID:-} ${ID_LIKE:-} " in
+  *" ubuntu "*|*" debian "*) familia=debian ;;
+  *" rhel "*|*" fedora "*|*" centos "*|*" almalinux "*|*" rocky "*) familia=rhel ;;
+  *) echo "Sistema ${ID:-?} não previsto neste roteiro. Pare aqui."; exit 1;;
+esac
+printf 'Sistema: %s %s (%s)\n' "${NAME:-?}" "${VERSION_ID:-?}" "$familia"
 mem="$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)"
 disco="$(df -Pm / | awk 'NR==2{print $4}')"
 printf 'Memória disponível: %s MB · disco livre: %s MB\n' "$mem" "$disco"
@@ -61,11 +68,21 @@ fi
 
 printf '\n=== DOCKER ===\n'
 if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
-  echo 'Instalando Docker pelos pacotes do sistema (docker.io + compose)...'
-  export DEBIAN_FRONTEND=noninteractive
-  apt-get update -q
-  apt-get install -y -q docker.io
-  apt-get install -y -q docker-compose-v2 || apt-get install -y -q docker-compose-plugin
+  if [ "$familia" = debian ]; then
+    echo 'Instalando Docker pelos pacotes do sistema (docker.io + compose)...'
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -q
+    apt-get install -y -q docker.io
+    apt-get install -y -q docker-compose-v2 || apt-get install -y -q docker-compose-plugin
+  else
+    # AlmaLinux/Rocky/RHEL: Docker CE pelo repositório oficial da Docker.
+    echo 'Instalando Docker CE pelo repositório oficial (download.docker.com)...'
+    curl -fsSL --max-time 30 https://download.docker.com/linux/rhel/docker-ce.repo -o /etc/yum.repos.d/docker-ce.repo
+    grep -q '^baseurl=https://download.docker.com/' /etc/yum.repos.d/docker-ce.repo || { echo 'Repositório da Docker inesperado. Pare para revisão.'; exit 1; }
+    # "podman-docker" é só um atalho do comando docker para o Podman e conflita com o Docker.
+    if rpm -q podman-docker >/dev/null 2>&1; then dnf -y remove podman-docker; fi
+    dnf -y install docker-ce docker-ce-cli containerd.io docker-compose-plugin
+  fi
 fi
 systemctl enable --now docker
 docker --version
