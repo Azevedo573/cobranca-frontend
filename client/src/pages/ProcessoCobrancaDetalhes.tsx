@@ -1,4 +1,5 @@
 import { useAuth } from "@/_core/hooks/useAuth";
+import { HistoricoDevedor } from "@/components/cobranca/HistoricoDevedor";
 import { StatusCobranca } from "@/components/cobranca/StatusCobranca";
 import { getDevedorIdentificador } from "@/lib/devedorUtils";
 import { Button } from "@/components/ui/button";
@@ -247,6 +248,9 @@ export default function CobrancaDetalhes() {
 
             {/* Boletos PDF */}
             <BoletosCard cobrancaId={cobranca.id} condominioId={cobranca.condominioId} />
+
+            {/* Histórico único do devedor (contatos, acordos, pagamentos e jurídico) */}
+            <HistoricoDevedor devedorId={cobranca.devedorId} passo={8} />
           </div>
 
           {/* Informações do Devedor */}

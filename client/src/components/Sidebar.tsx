@@ -299,6 +299,48 @@ const dashboardItems: MenuItem[] = [
 /** Busca sem diferenciar maiúsculas e acentos ("juridico" acha "Jurídico"). */
 const normalizar = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
+/** Ordem e blocos do menu: o que se usa no dia a dia primeiro, a gestão depois. */
+const BLOCOS: Array<{ titulo: string; grupos: string[] }> = [
+  { titulo: "Dia a dia", grupos: ["Cobrança", "Jurídico", "Chamados", "WhatsApp"] },
+  { titulo: "Gestão", grupos: ["Automação", "Banco", "Importações", "Relatórios", "Configurações"] },
+];
+const posicaoGrupo = (label: string) => {
+  const i = BLOCOS.flatMap((b) => b.grupos).indexOf(label);
+  return i === -1 ? 99 : i;
+};
+const blocoDoGrupo = (label: string) => BLOCOS.find((b) => b.grupos.includes(label))?.titulo ?? "Gestão";
+
+type TomContador = "vencido" | "hoje" | "neutro";
+type ContadorMenu = { n: number; tom: TomContador; dica: string };
+const PESO_TOM: Record<TomContador, number> = { vencido: 3, hoje: 2, neutro: 1 };
+const CLASSE_TOM: Record<TomContador, string> = {
+  vencido: "bg-st-critico/12 text-st-critico",
+  hoje: "bg-st-vencendo/15 text-st-vencendo",
+  neutro: "bg-muted text-muted-foreground",
+};
+
+/** Soma os contadores de várias telas, com o tom da mais urgente. */
+function somarContadores(lista: Array<ContadorMenu | undefined>): ContadorMenu | undefined {
+  const validos = lista.filter((c): c is ContadorMenu => !!c);
+  if (!validos.length) return undefined;
+  const tom = validos.reduce((t, c) => (PESO_TOM[c.tom] > PESO_TOM[t] ? c.tom : t), validos[0].tom);
+  return { n: validos.reduce((s, c) => s + c.n, 0), tom, dica: validos.map((c) => c.dica).join("; ") };
+}
+
+/** Número de pendências ao lado de uma tela ou grupo. */
+function Contagem({ c, className }: { c?: ContadorMenu; className?: string }) {
+  if (!c) return null;
+  return (
+    <span
+      title={c.dica}
+      className={cn("ml-auto shrink-0 rounded-full px-1.5 py-px text-[11px] font-semibold leading-4 tabular-nums", CLASSE_TOM[c.tom], className)}
+    >
+      <span aria-hidden="true">{c.n > 99 ? "99+" : c.n}</span>
+      <span className="sr-only">{c.dica}</span>
+    </span>
+  );
+}
+
 export default function Sidebar() {
   const { user, logout } = useAuth();
   const [location, navigate] = useLocation();
@@ -310,6 +352,14 @@ export default function Sidebar() {
     { condominioId: user?.condominioId ?? undefined },
     { enabled: !!user, staleTime: 5 * 60 * 1000 }
   );
+  // Pendências por tela (números ao lado dos itens). Atualiza a cada 2 minutos.
+  const { data: contadores } = trpc.menu.contadores.useQuery(undefined, {
+    enabled: !!user,
+    staleTime: 60 * 1000,
+    refetchInterval: 2 * 60 * 1000,
+  });
+  const contadorDe = (href: string) => (contadores as Record<string, ContadorMenu> | undefined)?.[href];
+
   // Admin sempre vê todos os módulos (independente de ter ou não condominioId)
   // Advogado sempre vê o módulo jurídico independentemente do condomínio
   const modulosEfetivos = user?.role === "admin"
@@ -407,7 +457,18 @@ export default function Sidebar() {
     (href === "/admin/usuarios" && location.startsWith("/admin/perfis"));
 
   const isGroupActive = (group: MenuGroup) =>
-    group.items.some((item) => isItemActive(item.href));
+    group.items.some((item) => isItemActive(item.href)) ||
+    (group.subGroups ?? []).some((sg) => sg.items.some((item) => isItemActive(item.href)));
+
+  /** Telas do grupo que este usuário vê (itens diretos e de sub-grupos), sem repetir rota. */
+  const telasDoGrupo = (group: MenuGroup) => {
+    const subs = (group.subGroups ?? [])
+      .filter((sg) => sg.roles.includes(user.role))
+      .filter((sg) => !((user.role === "colaborador" || user.role === "advogado") && sg.rbacModulo) || colaboradorPodeVer(sg.rbacModulo!))
+      .flatMap((sg) => sg.items.filter(itemVisivel));
+    const vistos = new Set<string>();
+    return [...subs, ...group.items.filter(itemVisivel)].filter((i) => (vistos.has(i.href) ? false : (vistos.add(i.href), true)));
+  };
 
   // Dashboard item para o role atual
   const dashboardItem = dashboardItems.find((d) => d.roles.includes(user.role));
@@ -447,9 +508,18 @@ export default function Sidebar() {
       {/* Header */}
       <div className="h-16 flex items-center justify-between px-4 border-b border-border">
         {!collapsed && (
-          <div className="flex items-center gap-2">
-            <Building2 className="h-6 w-6 text-primary" />
-            <span className="font-semibold text-lg truncate">Gomes & Silva</span>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground"
+              style={{ fontFamily: "'Playfair Display', serif" }}
+            >
+              GS
+            </span>
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate font-semibold text-primary">Gomes & Silva</span>
+              <span className="block truncate text-xs text-muted-foreground">Cobrança e jurídico</span>
+            </span>
           </div>
         )}
         <Button
@@ -535,15 +605,15 @@ export default function Sidebar() {
                   href={dashboardItem.href}
                   className={cn(
                     "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors",
-                    "hover:bg-accent hover:text-accent-foreground",
-                    active && "bg-primary text-primary-foreground hover:bg-primary/90",
+                    "hover:bg-muted",
+                    active && "bg-accent text-accent-foreground font-semibold hover:bg-accent",
                     collapsed && "justify-center"
                   )}
                   title={collapsed ? dashboardItem.label : undefined}
                 >
                   <Icon className="h-5 w-5 flex-shrink-0" />
                   {!collapsed && (
-                    <span className="text-sm font-medium">{dashboardItem.label}</span>
+                    <span className="text-sm">{dashboardItem.label}</span>
                   )}
                 </Link>
               </li>
@@ -551,13 +621,18 @@ export default function Sidebar() {
           })()}
 
           {/* Grupos colapsáveis */}
-          {menuGroups
+          {[...menuGroups]
+            .sort((a, b) => posicaoGrupo(a.label) - posicaoGrupo(b.label))
             .filter((group) => group.roles.includes(user.role))
             .filter((group) => !group.modulo || modulosEfetivos.includes(group.modulo))
             // Para colaborador: filtrar grupos pelo módulo RBAC
             .filter((group) => !group.modulo || (group.modulo === "juridico" ? group.subGroups?.some((sg) => sg.items.some((item) => item.roles.includes(user.role) && (!item.rbacModulo || colaboradorPodeVer(item.rbacModulo)))) : colaboradorPodeVer(group.modulo)))
-            .map((group) => {
+            .filter((group) => telasDoGrupo(group).length > 0)
+            .map((group, indice, lista) => {
               const GroupIcon = group.icon;
+              const bloco = blocoDoGrupo(group.label);
+              const abreBloco = indice === 0 || blocoDoGrupo(lista[indice - 1].label) !== bloco;
+              const contadorGrupo = somarContadores(telasDoGrupo(group).map((i) => contadorDe(i.href)));
               const isOpen = openGroups[group.label] ?? false;
               const groupActive = isGroupActive(group);
 
@@ -584,25 +659,44 @@ export default function Sidebar() {
               if (visibleItems.length === 0 && !hasVisibleSubGroups) return null;
 
               return (
-                <li key={group.label} className="mb-0.5">
+                <Fragment key={group.label}>
+                {abreBloco && (
+                  collapsed ? (
+                    <li aria-hidden="true" className="mx-3 my-2 border-t border-border" />
+                  ) : (
+                    <li className="px-3 pt-4 pb-1 text-xs font-medium text-muted-foreground">{bloco}</li>
+                  )
+                )}
+                <li className="mb-0.5">
                   {/* Cabeçalho do grupo */}
                   <button
                     onClick={() => !collapsed && toggleGroup(group.label)}
+                    aria-expanded={collapsed ? undefined : isOpen}
                     className={cn(
-                      "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors text-left",
-                      "hover:bg-accent hover:text-accent-foreground",
-                      groupActive && !isOpen && "text-primary font-semibold",
+                      "relative w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors text-left",
+                      "hover:bg-muted",
+                      groupActive && "text-primary font-semibold",
                       collapsed && "justify-center"
                     )}
-                    title={collapsed ? group.label : undefined}
+                    title={collapsed ? (contadorGrupo ? `${group.label}: ${contadorGrupo.dica}` : group.label) : undefined}
                   >
                     <GroupIcon className={cn(
                       "h-5 w-5 flex-shrink-0",
-                      groupActive && "text-primary"
+                      groupActive ? "text-primary" : "text-muted-foreground"
                     )} />
+                    {collapsed && contadorGrupo && contadorGrupo.tom !== "neutro" && (
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "absolute right-2.5 top-1.5 h-2 w-2 rounded-full ring-2 ring-card",
+                          contadorGrupo.tom === "vencido" ? "bg-st-critico" : "bg-st-vencendo",
+                        )}
+                      />
+                    )}
                     {!collapsed && (
                       <>
-                        <span className="text-sm font-medium flex-1">{group.label}</span>
+                        <span className="text-sm flex-1">{group.label}</span>
+                        {!isOpen && <Contagem c={contadorGrupo} />}
                         <ChevronDown
                           className={cn(
                             "h-4 w-4 flex-shrink-0 transition-transform duration-200 text-muted-foreground",
@@ -648,14 +742,16 @@ export default function Sidebar() {
                                   <li key={item.href}>
                                     <Link
                                       href={item.href}
+                                      aria-current={active ? "page" : undefined}
                                       className={cn(
                                         "flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors",
-                                        "hover:bg-accent hover:text-accent-foreground",
-                                        active && "bg-primary/10 text-primary font-medium"
+                                        "hover:bg-muted",
+                                        active && "bg-accent text-accent-foreground font-semibold hover:bg-accent"
                                       )}
                                     >
                                       <ItemIcon className="h-4 w-4 flex-shrink-0" />
-                                      <span className="text-sm">{item.label}</span>
+                                      <span className="text-sm min-w-0">{item.label}</span>
+                                      <Contagem c={contadorDe(item.href)} />
                                     </Link>
                                   </li>
                                 );
@@ -672,14 +768,16 @@ export default function Sidebar() {
                           <li key={item.href}>
                             <Link
                               href={item.href}
+                              aria-current={active ? "page" : undefined}
                               className={cn(
                                 "flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-colors",
-                                "hover:bg-accent hover:text-accent-foreground",
-                                active && "bg-primary/10 text-primary font-medium"
+                                "hover:bg-muted",
+                                active && "bg-accent text-accent-foreground font-semibold hover:bg-accent"
                               )}
                             >
                               <ItemIcon className="h-4 w-4 flex-shrink-0" />
-                              <span className="text-sm">{item.label}</span>
+                              <span className="text-sm min-w-0">{item.label}</span>
+                              <Contagem c={contadorDe(item.href)} />
                             </Link>
                           </li>
                         );
@@ -689,6 +787,7 @@ export default function Sidebar() {
 
                   {/* No modo colapsado: tooltip com submenus ao hover (via title no botão) */}
                 </li>
+                </Fragment>
               );
             })}
         </ul>
@@ -702,7 +801,7 @@ export default function Sidebar() {
           title={theme === "dark" ? "Mudar para o modo claro" : "Mudar para o modo escuro"}
           className={cn(
             "w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-colors text-sm",
-            "hover:bg-accent hover:text-accent-foreground text-muted-foreground",
+            "hover:bg-muted text-muted-foreground",
             collapsed && "justify-center"
           )}
         >
@@ -719,7 +818,7 @@ export default function Sidebar() {
         </button>
 
         {/* Usuário + Logout */}
-        <div className={cn("flex items-center gap-2", collapsed && "justify-center")}>
+        <div className={cn("flex items-center gap-2 rounded-lg", !collapsed && "bg-muted/60 p-1.5", collapsed && "justify-center")}>
           <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
             <span className="text-sm font-medium text-primary">
               {user.name?.charAt(0).toUpperCase() || "U"}

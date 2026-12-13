@@ -20,13 +20,14 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { trpc } from "@/lib/trpc";
-import { Users, FileText, Plus, Eye, ArrowLeft, Search, Pencil, Trash2, ListChecks } from "lucide-react";
+import { Users, FileText, Plus, Eye, ArrowLeft, Search, Pencil, Trash2, ListChecks, X } from "lucide-react";
 import { ExportExcelButton } from "@/components/ExportExcelButton";
 import { Pagination, paginateItems } from "@/components/Pagination";
 import { BadgePrioridade } from "@/components/BadgePrioridade";
 import { StatusCobranca, ReguaAtraso } from "@/components/cobranca/StatusCobranca";
 import { Link, useLocation } from "wouter";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
+import { FAIXAS_CARTEIRA, ehFaixaCarteira, faixaDaCobranca, type FaixaCarteiraId } from "@shared/carteira";
 import { format } from "date-fns";
 import { formatarDataVencimento } from "@/lib/dateUtils";
 import { formatarMoeda, type TaxasCondominio } from "../../../shared/calculos";
@@ -43,8 +44,17 @@ export default function Devedores() {
   const { can } = usePermissions();
   const [, setLocation] = useLocation();
 
+  // Atalho vindo do painel (carteira em aberto): ?visao=cobrancas&condominio=ID&faixa=ate_90
+  const [parametrosUrl] = useState(() => new URLSearchParams(typeof window !== "undefined" ? window.location.search : ""));
+
   // ── Visão ──────────────────────────────────────────────────────────────────
-  const [visao, setVisao] = useState<Visao>("devedores");
+  const [visao, setVisao] = useState<Visao>(() =>
+    parametrosUrl.get("visao") === "cobrancas" || ehFaixaCarteira(parametrosUrl.get("faixa")) ? "cobrancas" : "devedores",
+  );
+  const [faixaFiltro, setFaixaFiltro] = useState<FaixaCarteiraId | null>(() => {
+    const f = parametrosUrl.get("faixa");
+    return ehFaixaCarteira(f) ? f : null;
+  });
 
   // ── Filtros compartilhados ─────────────────────────────────────────────────
   const [searchTerm, setSearchTerm] = useState("");
@@ -61,6 +71,15 @@ export default function Devedores() {
     setSelectedCondominioId,
   } = useAdminCondominio();
   const condominioId = selectedCondominioId;
+
+  // Aplica o condomínio do atalho uma vez, quando a lista de condomínios chega.
+  const condominioUrlAplicado = useRef(false);
+  useEffect(() => {
+    if (condominioUrlAplicado.current || !condominios?.length) return;
+    const id = Number(parametrosUrl.get("condominio"));
+    if (id && condominios.some((c) => c.id === id)) setSelectedCondominioId(id);
+    condominioUrlAplicado.current = true;
+  }, [condominios, parametrosUrl, setSelectedCondominioId]);
 
   // ── Dados: Devedores ───────────────────────────────────────────────────────
   const { data: devedores, isLoading: loadingDevedores } = trpc.devedores.list.useQuery(
@@ -152,6 +171,7 @@ export default function Devedores() {
     devedores?.find(d => d.id === devedorId)?.name || "Desconhecido";
 
   const filteredCobrancas = cobrancas?.filter(cob => {
+    if (faixaFiltro && faixaDaCobranca(cob) !== faixaFiltro) return false;
     const t = searchTerm.toLowerCase();
     return (
       getDevedorName(cob.devedorId).toLowerCase().includes(t) ||
@@ -177,6 +197,7 @@ export default function Devedores() {
   const handleVisaoChange = (v: Visao) => {
     setVisao(v);
     setSearchTerm("");
+    setFaixaFiltro(null);
     setCurrentPage(1);
     setSelectedIds([]);
   };
@@ -321,6 +342,21 @@ export default function Devedores() {
                   className="pl-10"
                 />
               </div>
+              {visao === "cobrancas" && faixaFiltro && (
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="text-muted-foreground">Mostrando só a faixa</span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 gap-1"
+                    onClick={() => { setFaixaFiltro(null); setCurrentPage(1); }}
+                    aria-label={`Remover filtro: ${FAIXAS_CARTEIRA.find((f) => f.id === faixaFiltro)?.label}`}
+                  >
+                    {FAIXAS_CARTEIRA.find((f) => f.id === faixaFiltro)?.label}
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              )}
             </div>
           </CardHeader>
 
@@ -522,10 +558,10 @@ export default function Devedores() {
                 <div className="text-center py-12">
                   <FileText className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
                   <h3 className="text-lg font-semibold mb-2">
-                    {searchTerm ? "Nenhuma dívida encontrada" : "Nenhuma dívida cadastrada"}
+                    {searchTerm || faixaFiltro ? "Nenhuma dívida encontrada" : "Nenhuma dívida cadastrada"}
                   </h3>
                   <p className="text-muted-foreground mb-4">
-                    {searchTerm ? "Tente buscar com outros termos" : "As dívidas cadastradas aparecerão aqui"}
+                    {faixaFiltro ? "Nenhuma cobrança deste condomínio nessa faixa de atraso" : searchTerm ? "Tente buscar com outros termos" : "As dívidas cadastradas aparecerão aqui"}
                   </p>
                   {!searchTerm && (user?.role === "admin" || user?.role === "sindico") && (
                     <Link href="/processos/novo">
