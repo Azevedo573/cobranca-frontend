@@ -3,10 +3,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { trpc } from "@/lib/trpc";
-import type { NoFluxo } from "@shared/bot-fluxo";
-import { Bot, RotateCcw, Send } from "lucide-react";
+import type { AcaoSaida, BotaoSaida, NoFluxo, SaidaBot } from "@shared/bot-fluxo";
+import { Bot, Copy, ExternalLink, Reply, RotateCcw, Send } from "lucide-react";
+import { toast } from "sonner";
 
-type Linha = { de: "cliente" | "bot" | "sistema"; texto: string };
+type Linha = { de: "cliente" | "bot" | "sistema"; texto: string; botoes?: BotaoSaida[]; acoes?: AcaoSaida[] };
+
+function linhaDoBot(s: SaidaBot): Linha {
+  if (s.tipo === "botoes") return { de: "bot", texto: s.texto, botoes: s.botoes };
+  if (s.tipo === "acoes") return { de: "bot", texto: s.texto, acoes: s.acoes };
+  return { de: "bot", texto: s.texto };
+}
 
 /** Formatação simples do WhatsApp: *negrito* e _itálico_ */
 function TextoWhats({ texto }: { texto: string }) {
@@ -45,6 +52,9 @@ export function SimuladorFluxo({
     fim.current?.scrollIntoView({ block: "end" });
   }, [linhas.length]);
 
+  // Só os botões da última mensagem com botões podem ser tocados, como no celular
+  const ultimoComBotoes = linhas.reduce((u, l, i) => (l.botoes?.length ? i : u), -1);
+
   const reiniciar = () => {
     setLinhas([]);
     setEstado(null);
@@ -52,16 +62,17 @@ export function SimuladorFluxo({
     onPassoAtual(null);
   };
 
-  const enviar = async (msg: string) => {
+  /** msg vai para o bot; exibido é o que aparece no balão do cliente (texto do botão tocado) */
+  const enviar = async (msg: string, exibido?: string) => {
     const t = msg.trim();
     if (!t || simular.isPending) return;
     const anterior = terminou ? null : estado;
     setTexto("");
-    setLinhas((l) => [...(terminou ? [...l, { de: "sistema" as const, texto: "— nova conversa —" }] : l), { de: "cliente", texto: t }]);
+    setLinhas((l) => [...(terminou ? [...l, { de: "sistema" as const, texto: "— nova conversa —" }] : l), { de: "cliente", texto: exibido ?? t }]);
     setTerminou(false);
     try {
       const r = await simular.mutateAsync({ nos, estado: anterior, texto: t, reconhecerPeloTelefone: reconhecer });
-      const novas: Linha[] = r.saidas.map((s) => ({ de: "bot", texto: s }));
+      const novas: Linha[] = (r.saidas as SaidaBot[]).map(linhaDoBot);
       for (const e of r.efeitos) novas.push({ de: "sistema", texto: e });
       if (r.resultado.tipo === "transferir") {
         novas.push({ de: "sistema", texto: `Conversa vai para a fila de atendimento (${(r.resultado as any).motivo}).` });
@@ -97,7 +108,9 @@ export function SimuladorFluxo({
             Escreva como se fosse o cliente (ex.: “oi”). Nada é enviado nem gravado. Usa uma devedora de exemplo; no CPF use um CPF válido e a unidade 101.
           </p>
         )}
-        {linhas.map((l, i) =>
+        {linhas.map((l, i) => {
+          const ultimoMenu = !terminou && i === ultimoComBotoes;
+          return (
           l.de === "sistema" ? (
             <p key={i} className="text-[11px] text-center text-muted-foreground italic">{l.texto}</p>
           ) : (
@@ -108,10 +121,47 @@ export function SimuladorFluxo({
                 }`}
               >
                 <TextoWhats texto={l.texto} />
+                {(l.botoes?.length || l.acoes?.length) && (
+                  <div className="-mx-3 mt-1.5 border-t divide-y">
+                    {l.botoes?.map((b) => (
+                      <button
+                        key={b.id}
+                        type="button"
+                        disabled={!ultimoMenu || simular.isPending}
+                        onClick={() => enviar(b.id, b.titulo)}
+                        className="w-full flex items-center justify-center gap-1.5 py-1.5 text-sm text-[#027eb5] dark:text-sky-400 enabled:hover:bg-black/5 disabled:opacity-60"
+                      >
+                        <Reply className="h-3.5 w-3.5" /> {b.titulo}
+                      </button>
+                    ))}
+                    {l.acoes?.map((a, k) =>
+                      a.tipo === "link" ? (
+                        <a
+                          key={k}
+                          href={a.valor}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full flex items-center justify-center gap-1.5 py-1.5 text-sm text-[#027eb5] dark:text-sky-400 hover:bg-black/5"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" /> {a.titulo}
+                        </a>
+                      ) : (
+                        <button
+                          key={k}
+                          type="button"
+                          onClick={() => navigator.clipboard?.writeText(a.valor).then(() => toast.success("Código copiado")).catch(() => undefined)}
+                          className="w-full flex items-center justify-center gap-1.5 py-1.5 text-sm text-[#027eb5] dark:text-sky-400 hover:bg-black/5"
+                        >
+                          <Copy className="h-3.5 w-3.5" /> {a.titulo}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                )}
               </div>
             </div>
-          ),
-        )}
+          ));
+        })}
         {simular.isPending && <p className="text-xs text-muted-foreground">digitando…</p>}
         <div ref={fim} />
       </div>

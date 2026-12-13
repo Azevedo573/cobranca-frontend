@@ -15,7 +15,7 @@
 import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { botFluxos, botNos, botSessoes } from "../drizzle/schema";
 import { getDb } from "./db";
-import { normalizarResposta, type NoFluxo } from "@shared/bot-fluxo";
+import { normalizarResposta, textoDaSaida, type NoFluxo, type SaidaBot } from "@shared/bot-fluxo";
 import { type EstadoBot, processarEntradaBot, estadoInicial } from "./bot/motor";
 import { criarServicosCobranca } from "./bot/servicos-cobranca";
 
@@ -27,6 +27,8 @@ export type BotResultado =
 
 export interface CanalBot {
   enviarTexto(texto: string): Promise<void>;
+  /** Envia botões quando o canal sabe; sem isso, vai o texto equivalente */
+  enviarSaida?(saida: SaidaBot): Promise<void>;
 }
 
 export function minutosExpiracaoSessao(): number {
@@ -161,7 +163,8 @@ export async function processarMensagemBot(params: {
   // 5. Envia as respostas na ordem
   for (const saida of r.saidas) {
     try {
-      await params.canal.enviarTexto(saida.texto);
+      if (params.canal.enviarSaida) await params.canal.enviarSaida(saida);
+      else await params.canal.enviarTexto(textoDaSaida(saida));
     } catch (e) {
       console.error(`[Bot] Erro ao enviar mensagem na conversa ${params.conversaId}:`, (e as Error)?.message ?? e);
       break;

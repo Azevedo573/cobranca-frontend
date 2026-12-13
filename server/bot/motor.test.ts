@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { escolherOpcao, normalizarResposta, remapearReferencias, saidasDoNo, ligarSaida, validarFluxo, type NoFluxo } from "@shared/bot-fluxo";
-import { MODELO_AUTOATENDIMENTO_COBRANCA } from "@shared/bot-modelos";
+import { escolherOpcao, normalizarResposta, remapearReferencias, saidasDoNo, ligarSaida, textoDaSaida, validarFluxo, type NoFluxo, type SaidaBot } from "@shared/bot-fluxo";
+import { MODELO_AUTOATENDIMENTO_COBRANCA, MODELO_BOLETO_CPF } from "@shared/bot-modelos";
 import { cpfOuCnpjValido, processarEntradaBot, type EstadoBot, type ServicosBot } from "./motor";
 import { criarServicosSimulacao } from "./servicos-simulacao";
 
@@ -15,14 +15,16 @@ async function conversa(mensagens: string[], opts: { reconhecer?: boolean; fluxo
   let estado: EstadoBot | null = null;
   const efeitos: string[] = [];
   const respostas: string[][] = [];
+  const saidas: SaidaBot[][] = [];
   let ultimo: any = null;
   for (const texto of mensagens) {
     const r = await processarEntradaBot({ nos: opts.fluxo ?? nos, estado, texto, servicos: servicos(opts.reconhecer, efeitos), nomeContato: "Ana Souza" });
-    respostas.push(r.saidas.map((s) => s.texto));
+    respostas.push(r.saidas.map(textoDaSaida));
+    saidas.push(r.saidas);
     estado = r.estado;
     ultimo = r;
   }
-  return { respostas, estado, efeitos, ultimo };
+  return { respostas, saidas, estado, efeitos, ultimo };
 }
 
 describe("escolherOpcao", () => {
@@ -244,5 +246,81 @@ describe("ligações do editor", () => {
     const avisos = validarFluxo([{ id: 5, tipo: "mensagem", titulo: "Solta", ordem: 0, conteudo: { tipo: "mensagem", texto: "x", proximoNoId: 99 } }]);
     expect(avisos.join(" ")).toContain("Início");
     expect(avisos.join(" ")).toContain("não existe mais");
+  });
+});
+
+describe("modelo Boleto com CPF (botões)", () => {
+  const fluxo = MODELO_BOLETO_CPF.nos;
+  const CPF = "529.982.247-25";
+
+  it("não tem avisos no editor e todos os menus cabem em botões", () => {
+    expect(validarFluxo(fluxo)).toEqual([]);
+    // Menu de 4 opções com botões ligados: o editor avisa que vai numerado
+    const comBotoes = MODELO_AUTOATENDIMENTO_COBRANCA.nos.map((n) =>
+      n.conteudo.tipo === "inicio" ? { ...n, conteudo: { ...n.conteudo, estiloMenu: "botoes" as const } } : n,
+    );
+    expect(validarFluxo(comBotoes).some((a) => a.includes("Menu principal") && a.includes("lista numerada"))).toBe(true);
+  });
+
+  it("pede CPF e unidade mesmo com o telefone no cadastro e manda o boleto com botões", async () => {
+    const { saidas, efeitos, ultimo } = await conversa(["oi", CPF, "apto 101", "1", "3"], { fluxo, reconhecer: true });
+    // oi → boas-vindas + pedido de CPF (não usa o telefone)
+    expect(saidas[0].map((s) => s.tipo)).toEqual(["texto", "texto"]);
+    expect((saidas[0][1] as any).texto).toContain("*CPF*");
+    // CPF → pede a unidade
+    expect((saidas[1][0] as any).texto).toContain("*unidade*");
+    // unidade → identificado + menu com 3 botões
+    expect((saidas[2][0] as any).texto).toContain("Pronto, Maria!");
+    const menu = saidas[2][1];
+    expect(menu.tipo).toBe("botoes");
+    expect(menu.tipo === "botoes" && menu.botoes).toEqual([
+      { id: "1", titulo: "2ª via do boleto" },
+      { id: "2", titulo: "Ver meus débitos" },
+      { id: "3", titulo: "Mais opções" },
+    ]);
+    // toque em "2ª via" (chega o id "1") → boleto com Abrir / Copiar código / Copiar Pix
+    const boleto = saidas[3][0];
+    expect(boleto.tipo).toBe("acoes");
+    if (boleto.tipo === "acoes") {
+      expect(boleto.acoes.map((a) => a.titulo)).toEqual(["Abrir boleto", "Copiar código", "Copiar Pix"]);
+      expect(boleto.acoes[1].valor).not.toMatch(/\s/); // código sem espaços, pronto para colar no banco
+      expect(boleto.textoAlternativo).toContain("Linha digitável");
+    }
+    // débito sem boleto → tarefa para a equipe + aviso; depois "Mais alguma coisa?" em botões
+    expect(efeitos.some((e) => e.includes("Emitir 2ª via"))).toBe(true);
+    expect(saidas[3].at(-1)!.tipo).toBe("botoes");
+    // "Encerrar"
+    expect(ultimo.resultado.tipo).toBe("encerrado");
+  });
+
+  it("toque no botão pelo texto também funciona, e 'Já paguei' passa para a equipe", async () => {
+    const { ultimo, respostas } = await conversa(["oi", CPF, "101", "Mais opções", "Já paguei"], { fluxo });
+    expect(respostas[4].join("\n")).toContain("comprovante");
+    expect(ultimo.resultado.tipo).toBe("transferir");
+  });
+
+  it("'menu' no meio do CPF não pula a identificação por CPF", async () => {
+    const { respostas, estado } = await conversa(["oi", "menu", "1"], { fluxo, reconhecer: true });
+    expect(respostas[2].join("\n")).toContain("*CPF*");
+    expect(estado?.aguardando).toBe("cpf");
+  });
+
+  it("cadastro não encontrado: oferece tentar de novo em botões", async () => {
+    const { saidas } = await conversa(["oi", CPF, "999", CPF, "998"], { fluxo });
+    const fim = saidas[4].at(-1)!;
+    expect(fim.tipo).toBe("botoes");
+    expect(fim.tipo === "botoes" && fim.botoes.map((b) => b.titulo)).toEqual(["Tentar de novo", "Falar com atendente", "Encerrar"]);
+  });
+
+  it("com 'lista numerada' no Início, os menus vão em texto", async () => {
+    const numerado = fluxo.map((n) => (n.conteudo.tipo === "inicio" ? { ...n, conteudo: { ...n.conteudo, estiloMenu: "numeros" as const } } : n));
+    const { saidas, respostas } = await conversa(["oi", CPF, "101", "1"], { fluxo: numerado });
+    expect(saidas.flat().every((s) => s.tipo === "texto")).toBe(true);
+    expect(respostas[2].join("\n")).toContain("*1* - 2ª via do boleto");
+    expect(respostas[3].join("\n")).toContain("Linha digitável");
+  });
+
+  it("texto da saída com botões (histórico e plano B)", () => {
+    expect(textoDaSaida({ tipo: "botoes", texto: "Escolha:", botoes: [{ id: "1", titulo: "A" }, { id: "2", titulo: "B" }] })).toBe("Escolha:\n\n*1* - A\n*2* - B");
   });
 });

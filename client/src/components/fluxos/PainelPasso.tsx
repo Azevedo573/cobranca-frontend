@@ -8,6 +8,10 @@ import { trpc } from "@/lib/trpc";
 import {
   DESCRICAO_TIPO_NO,
   LABEL_TIPO_NO,
+  LIMITE_BOTOES,
+  LIMITE_TEXTO_BOTAO,
+  estiloMenuDoFluxo,
+  menuCabeEmBotoes,
   TEXTOS_PADRAO,
   type ConteudoNo,
   type NoFluxo,
@@ -89,6 +93,7 @@ export function PainelPasso({
   const { data: departamentos = [] } = trpc.atendimento.listarDepartamentos.useQuery(undefined, { staleTime: 60_000 });
   const { data: operadores = [] } = trpc.atendimento.listarOperadores.useQuery(undefined, { staleTime: 60_000 });
   const c = no.conteudo as any;
+  const comBotoes = estiloMenuDoFluxo(nos) === "botoes";
   const set = (patch: Record<string, unknown>) => onChange({ ...c, ...patch });
 
   const proximo = (rotulo = "Depois deste passo, ir para") => (
@@ -125,6 +130,18 @@ export function PainelPasso({
           <Campo label="Mensagem de boas-vindas (opcional)" ajuda={MENSAGEM_VARIAVEIS}>
             <Textarea rows={3} className="text-sm" value={c.texto ?? ""} onChange={(e) => set({ texto: e.target.value })} />
           </Campo>
+          <Campo
+            label="Como mostrar os menus no WhatsApp"
+            ajuda={`Botões: o cliente toca na opção (até ${LIMITE_BOTOES} opções com até ${LIMITE_TEXTO_BOTAO} letras; menus maiores vão numerados). Teste no seu celular antes de ligar; se os botões não aparecerem em algum aparelho, use a lista numerada.`}
+          >
+            <Select value={c.estiloMenu === "numeros" ? "numeros" : "botoes"} onValueChange={(v) => set({ estiloMenu: v as "botoes" | "numeros" })}>
+              <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="botoes">Botões de toque</SelectItem>
+                <SelectItem value="numeros">Lista numerada (cliente digita o número)</SelectItem>
+              </SelectContent>
+            </Select>
+          </Campo>
           {proximo("Primeiro passo")}
         </>
       )}
@@ -140,7 +157,16 @@ export function PainelPasso({
 
       {c.tipo === "lista_opcoes" && (
         <>
-          <Campo label="Pergunta" ajuda="As opções vão numeradas abaixo da pergunta. O cliente responde com o número.">
+          <Campo
+            label="Pergunta"
+            ajuda={
+              comBotoes
+                ? menuCabeEmBotoes((c.opcoes ?? []).map((o: OpcaoLista) => o.titulo ?? ""))
+                  ? "Vai com botões: o cliente toca na opção (ou digita o número)."
+                  : `Vai como lista numerada: botões aceitam até ${LIMITE_BOTOES} opções com até ${LIMITE_TEXTO_BOTAO} letras.`
+                : "As opções vão numeradas abaixo da pergunta. O cliente responde com o número."
+            }
+          >
             <Textarea rows={3} className="text-sm" value={c.mensagem ?? ""} onChange={(e) => set({ mensagem: e.target.value })} />
           </Campo>
           <div className="space-y-2">
@@ -149,7 +175,13 @@ export function PainelPasso({
               <div key={op.id + i} className="rounded-md border p-2 space-y-2 bg-muted/30">
                 <div className="flex items-center gap-1">
                   <span className="text-xs font-semibold w-5">{i + 1}.</span>
-                  <Input className="h-7 text-xs" value={op.titulo} maxLength={80} onChange={(e) => atualizarOpcao(i, { titulo: e.target.value })} />
+                  <Input
+                    className={`h-7 text-xs ${comBotoes && Array.from(op.titulo ?? "").length > LIMITE_TEXTO_BOTAO ? "border-amber-500" : ""}`}
+                    value={op.titulo}
+                    maxLength={80}
+                    onChange={(e) => atualizarOpcao(i, { titulo: e.target.value })}
+                    title={comBotoes ? `${Array.from(op.titulo ?? "").length}/${LIMITE_TEXTO_BOTAO} letras no botão` : undefined}
+                  />
                   <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => moverOpcao(i, -1)} disabled={i === 0} aria-label="Subir opção">
                     <ChevronUp className="h-3.5 w-3.5" />
                   </Button>

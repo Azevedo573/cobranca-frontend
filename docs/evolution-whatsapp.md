@@ -46,6 +46,16 @@ mensagens recebidas não entram no sistema (continuam no celular).
 
 - Tela **Fluxos de Atendimento**: editor com caixas e setas e botão **Testar**
   (simulador de conversa, nada é enviado).
+- Modelo pronto **Boleto com CPF** (recomendado), todo em botões: pede CPF +
+  unidade (não confia só no telefone), menu "2ª via do boleto / Ver meus débitos /
+  Mais opções", boleto com botões **Abrir boleto · Copiar código · Copiar Pix**,
+  "Já paguei" (cliente manda o comprovante e vai para a equipe), negociação e
+  atendente. Se não achar o cadastro: tentar de novo, atendente ou encerrar.
+- **Botões**: menus com até 3 opções de até 20 letras vão como botões de toque;
+  maiores vão numerados (o editor avisa). O cliente pode tocar ou digitar o
+  número. Se o envio com botões falhar, a mesma mensagem vai em texto. No passo
+  Início dá para trocar para "lista numerada" se algum aparelho não mostrar os
+  botões — teste no seu celular antes de ligar o fluxo.
 - Modelo pronto **Autoatendimento de cobrança**: identifica o devedor pelo
   telefone (ou CPF + unidade), mostra os débitos, envia a 2ª via do boleto e
   registra pedido de acordo como tarefa de cobrança.

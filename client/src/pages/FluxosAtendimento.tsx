@@ -32,10 +32,17 @@ type Form = {
   instanciaId: string;
   gatilho: "primeira_mensagem" | "palavra_chave";
   palavraChave: string;
-  modelo: "vazio" | "autoatendimento_cobranca";
+  modelo: Modelo;
 };
 
-const formVazio: Form = { nome: "Autoatendimento de cobrança", descricao: "", instanciaId: "todas", gatilho: "primeira_mensagem", palavraChave: "", modelo: "autoatendimento_cobranca" };
+type Modelo = "vazio" | "autoatendimento_cobranca" | "boleto_cpf";
+const NOME_MODELO: Record<Modelo, string> = {
+  boleto_cpf: "Boleto com CPF",
+  autoatendimento_cobranca: "Autoatendimento de cobrança",
+  vazio: "",
+};
+
+const formVazio: Form = { nome: NOME_MODELO.boleto_cpf, descricao: "", instanciaId: "todas", gatilho: "primeira_mensagem", palavraChave: "", modelo: "boleto_cpf" };
 
 export default function FluxosAtendimento() {
   const utils = trpc.useUtils();
@@ -122,7 +129,7 @@ export default function FluxosAtendimento() {
             <Sparkles className="h-8 w-8 text-violet-500" />
             <div>
               <p className="font-medium">Nenhum fluxo ainda</p>
-              <p className="text-sm text-muted-foreground">Comece pelo modelo pronto de autoatendimento de cobrança e ajuste os textos.</p>
+              <p className="text-sm text-muted-foreground">Comece pelo modelo pronto do boleto com CPF (em botões) e ajuste os textos.</p>
             </div>
             <Button onClick={() => setForm({ ...formVazio })} className="gap-2">
               <Plus className="h-4 w-4" /> Criar com o modelo
@@ -183,18 +190,19 @@ export default function FluxosAtendimento() {
           {form && (
             <div className="space-y-4">
               {!form.id && (
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {([
-                    ["autoatendimento_cobranca", "Autoatendimento de cobrança", "Débitos, 2ª via, acordo e atendente"],
+                    ["boleto_cpf", "Boleto com CPF", "Em botões: CPF + unidade, 2ª via com copiar código/Pix, já paguei, negociar"],
+                    ["autoatendimento_cobranca", "Autoatendimento de cobrança", "Débitos, 2ª via, acordo e atendente; reconhece pelo telefone"],
                     ["vazio", "Em branco", "Só o passo de Início"],
                   ] as const).map(([v, t, d]) => (
                     <button
                       key={v}
                       type="button"
                       onClick={() => {
-                        const nomeModelo = "Autoatendimento de cobrança";
-                        const nome = v === "vazio" && form.nome === nomeModelo ? "" : v === "autoatendimento_cobranca" && !form.nome.trim() ? nomeModelo : form.nome;
-                        setForm({ ...form, modelo: v, nome });
+                        // Troca o nome sugerido junto com o modelo, sem apagar um nome digitado
+                        const sugerido = Object.values(NOME_MODELO).includes(form.nome) || !form.nome.trim();
+                        setForm({ ...form, modelo: v, nome: sugerido ? NOME_MODELO[v] : form.nome });
                       }}
                       className={`rounded-lg border-2 p-3 text-left transition-colors ${form.modelo === v ? "border-violet-500 bg-violet-50 dark:bg-violet-950/30" : "border-border hover:border-violet-300"}`}
                     >

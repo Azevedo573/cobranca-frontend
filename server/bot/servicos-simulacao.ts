@@ -37,9 +37,21 @@ export function criarServicosSimulacao(opcoes: OpcoesSimulacao, efeitos: string[
     async segundaVia(devedorIds) {
       if (!devedorIds.length) return { mensagens: [], semBoleto: [] };
       const [expirado, emitido] = debitosExemplo();
+      const venc = emitido.vencimento!.toLocaleDateString("pt-BR", { timeZone: "UTC" });
+      const linha = "00190.00009 01234.567890 12345.678901 1 00000000085000";
+      const pix = "00020126580014br.gov.bcb.pix0136exemplo-de-pix-copia-e-cola5204000053039865406850.005802BR6304ABCD";
+      const textoCompleto = `*${emitido.descricao}* — R$ 850,00 — venc. ${venc}\nBoleto: https://exemplo.invalid/boleto.pdf\nLinha digitável:\n${linha}\nPix copia e cola:\n${pix}`;
       return {
-        mensagens: [
-          `*${emitido.descricao}* — R$ 850,00 — venc. ${emitido.vencimento!.toLocaleDateString("pt-BR", { timeZone: "UTC" })}\nBoleto: https://exemplo.invalid/boleto.pdf\nLinha digitável:\n00190.00009 01234.567890 12345.678901 1 00000000085000`,
+        mensagens: [textoCompleto],
+        boletos: [
+          {
+            cobrancaId: emitido.cobrancaId,
+            resumo: `*${emitido.descricao}*\nValor: R$ 850,00\nVencimento: ${venc}`,
+            url: "https://exemplo.invalid/boleto.pdf",
+            linhaDigitavel: linha,
+            pixCopiaCola: pix,
+            textoCompleto,
+          },
         ],
         semBoleto: [expirado],
       };

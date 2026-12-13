@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { formatPhone, montarMenuNumerado, variantesTelefone, sendText, getGroups, getQRCode, EvolutionError, baixarMidiaRecebida, configurarWebhookInstancia } from "./evolution-service";
+import { formatPhone, montarMenuNumerado, variantesTelefone, sendText, getGroups, getQRCode, EvolutionError, baixarMidiaRecebida, configurarWebhookInstancia, corpoDosBotoes, sendReplyButtons, sendActionButtons } from "./evolution-service";
 import { lerMensagemEvolution, lerStatusEvolution, nomeEvento } from "./whatsapp-entrada";
 import { dentroDoHorario, emSequencia, jaProcessada, segredoConfere } from "./webhook-whatsapp";
 import { arquivoLocalDaUrl, extensaoPara, nomeArquivoSeguro, urlMidiaValida } from "./whatsapp-midia";
@@ -233,6 +233,51 @@ describe("chamadas à Evolution", () => {
     const corpo = JSON.parse((fn.mock.calls[0] as any)[1].body);
     expect(corpo.webhook).toMatchObject({ enabled: true, base64: false, headers: { "x-luminus-webhook": "s" } });
     expect(corpo.webhook.events).toContain("MESSAGES_UPSERT");
+  });
+
+  it("botões de resposta: título, descrição e ids", async () => {
+    process.env.EVOLUTION_API_KEY = "chave";
+    expect(corpoDosBotoes("O que você precisa?")).toEqual({ title: "O que você precisa?" });
+    expect(corpoDosBotoes("*Taxa 12/2026*\nValor: R$ 10,00")).toEqual({ title: "Taxa 12/2026", description: "Valor: R$ 10,00" });
+    const fn = stubFetch({ key: { id: "B1" } }, 201);
+    const r = await sendReplyButtons({ instanceId: "luminus-1", token: "" }, "5521999998888", "O que você precisa?", [
+      { id: "1", titulo: "2ª via do boleto" },
+      { id: "2", titulo: "Ver meus débitos" },
+    ]);
+    expect(r.messageId).toBe("B1");
+    const [url, init] = fn.mock.calls[0] as any;
+    expect(String(url)).toMatch(/\/message\/sendButtons\/luminus-1$/);
+    expect(JSON.parse(init.body)).toEqual({
+      number: "5521999998888",
+      title: "O que você precisa?",
+      buttons: [
+        { type: "reply", displayText: "2ª via do boleto", id: "1" },
+        { type: "reply", displayText: "Ver meus débitos", id: "2" },
+      ],
+    });
+    await expect(sendReplyButtons({ instanceId: "luminus-1", token: "" }, "5521999998888", "x", [1, 2, 3, 4].map((i) => ({ id: String(i), titulo: "o" })))).rejects.toBeInstanceOf(EvolutionError);
+  });
+
+  it("boleto com botões de copiar e abrir", async () => {
+    process.env.EVOLUTION_API_KEY = "chave";
+    const fn = stubFetch({ key: { id: "B2" } }, 201);
+    await sendActionButtons({ instanceId: "luminus-1", token: "" }, "5521999998888", "*Taxa*\nValor: R$ 10,00", [
+      { tipo: "link", titulo: "Abrir boleto", valor: "https://b/x.pdf" },
+      { tipo: "copiar", titulo: "Copiar código", valor: "123" },
+    ]);
+    expect(JSON.parse((fn.mock.calls[0] as any)[1].body).buttons).toEqual([
+      { type: "url", displayText: "Abrir boleto", url: "https://b/x.pdf" },
+      { type: "copy", displayText: "Copiar código", copyCode: "123" },
+    ]);
+  });
+
+  it("toque num botão: o id vai ao bot e o texto do botão fica na conversa", () => {
+    const m = lerMensagemEvolution({
+      key: { remoteJid: "5521999998888@s.whatsapp.net", fromMe: false, id: "R1" },
+      message: { interactiveResponseMessage: { body: { text: "2ª via do boleto" }, nativeFlowResponseMessage: { name: "quick_reply", paramsJson: '{"id":"1"}' } } },
+    })!;
+    expect(m.conteudo).toBe("2ª via do boleto");
+    expect(m.textoBot).toBe("1");
   });
 
   it("menu numerado", () => {

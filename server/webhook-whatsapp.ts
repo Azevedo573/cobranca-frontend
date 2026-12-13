@@ -6,7 +6,8 @@ import { getDb } from "./db";
 import { processarMensagemBot } from "./bot-engine";
 import { baixarMidiaRecebida, getGroupMetadata, variantesTelefone } from "./evolution-service";
 import { lerMensagemEvolution, lerStatusEvolution, nomeEvento, type MensagemRecebida } from "./whatsapp-entrada";
-import { configDaInstancia, enviarTextoRegistrado } from "./whatsapp-envio";
+import { configDaInstancia, enviarSaidaRegistrada, enviarTextoRegistrado } from "./whatsapp-envio";
+import type { SaidaBot } from "@shared/bot-fluxo";
 import { salvarMidiaBase64 } from "./whatsapp-midia";
 
 /**
@@ -250,6 +251,7 @@ async function processarRecebida(db: Db, instancia: Instancia, msg: MensagemRece
 
   const canal = {
     enviarTexto: (texto: string) => enviarTextoRegistrado(db, { instancia, conversa, texto }).then(() => undefined),
+    enviarSaida: (saida: SaidaBot) => enviarSaidaRegistrada(db, { instancia, conversa, saida }).then(() => undefined),
   };
 
   const textoBot = msg.textoBot ?? msg.conteudo ?? (msg.tipo !== "text" ? `[${msg.tipo}]` : "");
