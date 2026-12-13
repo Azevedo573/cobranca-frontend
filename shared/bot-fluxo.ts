@@ -187,8 +187,7 @@ export const TEXTOS_PADRAO = {
     "Alguns débitos ainda não têm boleto emitido. Já registramos o pedido e nossa equipe enviará a 2ª via por aqui em breve.",
   perguntaAcordo:
     "Vamos registrar seu pedido de acordo. Conte sua proposta: valor de entrada e em quantas parcelas gostaria de pagar.",
-  confirmacaoAcordo:
-    "Recebemos sua proposta! ✅ Nossa equipe vai analisar e responder por aqui. Protocolo da tarefa: {{tarefa}}.",
+  confirmacaoAcordo: "Recebemos sua proposta! ✅ Nossa equipe vai analisar e responder por aqui.",
   tarefaCriada: "Registramos sua solicitação. ✅ Nossa equipe vai retornar por aqui.",
   voltarMenu: "_Digite *0* para voltar ao menu ou *atendente* para falar com uma pessoa._",
 };

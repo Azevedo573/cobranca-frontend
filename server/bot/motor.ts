@@ -59,6 +59,8 @@ export interface DebitoBot {
 export interface SegundaViaBot {
   /** Mensagens prontas com link/linha digitável/Pix, uma por boleto */
   mensagens: string[];
+  /** As mesmas mensagens, com a cobrança de cada uma */
+  porCobranca?: Array<{ cobrancaId: number; mensagem: string }>;
   /** Cobranças em aberto sem boleto disponível */
   semBoleto: DebitoBot[];
 }

@@ -35,7 +35,7 @@ type Form = {
   modelo: "vazio" | "autoatendimento_cobranca";
 };
 
-const formVazio: Form = { nome: "", descricao: "", instanciaId: "todas", gatilho: "primeira_mensagem", palavraChave: "", modelo: "autoatendimento_cobranca" };
+const formVazio: Form = { nome: "Autoatendimento de cobrança", descricao: "", instanciaId: "todas", gatilho: "primeira_mensagem", palavraChave: "", modelo: "autoatendimento_cobranca" };
 
 export default function FluxosAtendimento() {
   const utils = trpc.useUtils();
@@ -124,7 +124,7 @@ export default function FluxosAtendimento() {
               <p className="font-medium">Nenhum fluxo ainda</p>
               <p className="text-sm text-muted-foreground">Comece pelo modelo pronto de autoatendimento de cobrança e ajuste os textos.</p>
             </div>
-            <Button onClick={() => setForm({ ...formVazio, nome: "Autoatendimento de cobrança" })} className="gap-2">
+            <Button onClick={() => setForm({ ...formVazio })} className="gap-2">
               <Plus className="h-4 w-4" /> Criar com o modelo
             </Button>
           </CardContent>
@@ -191,7 +191,11 @@ export default function FluxosAtendimento() {
                     <button
                       key={v}
                       type="button"
-                      onClick={() => setForm({ ...form, modelo: v, nome: form.nome || (v === "autoatendimento_cobranca" ? "Autoatendimento de cobrança" : "") })}
+                      onClick={() => {
+                        const nomeModelo = "Autoatendimento de cobrança";
+                        const nome = v === "vazio" && form.nome === nomeModelo ? "" : v === "autoatendimento_cobranca" && !form.nome.trim() ? nomeModelo : form.nome;
+                        setForm({ ...form, modelo: v, nome });
+                      }}
                       className={`rounded-lg border-2 p-3 text-left transition-colors ${form.modelo === v ? "border-violet-500 bg-violet-50 dark:bg-violet-950/30" : "border-border hover:border-violet-300"}`}
                     >
                       <span className="block text-sm font-medium">{t}</span>

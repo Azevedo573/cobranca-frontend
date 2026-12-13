@@ -11,6 +11,7 @@ import { TRPCError } from "@trpc/server";
 import { getDb } from "./db";
 import { logAudit, auditLoginSuccess, auditLoginFailed, auditLogout } from "./audit";
 import { atendimentoRouter } from "./routers/atendimento";
+import { atendimentoCobrancaRouter } from "./routers/atendimento-cobranca";
 import { chamadosRouter } from "./routers/chamados";
 import { portalSindicoRouter } from "./routers/portal-sindico";
 import { tarefasCobrancaRouter } from "./routers/tarefas-cobranca";
@@ -128,6 +129,7 @@ export const appRouter = router({
 
   system: systemRouter,
   atendimento: atendimentoRouter,
+  atendimentoCobranca: atendimentoCobrancaRouter,
   chamados: chamadosRouter,
   // Números de pendências ao lado das telas no menu lateral
   menu: router({
@@ -6913,7 +6915,7 @@ export const appRouter = router({
         const { eq, desc } = await import("drizzle-orm");
         const rows = await db.select().from(whatsappMensagens)
           .where(eq(whatsappMensagens.conversaId, input.conversaId))
-          .orderBy(desc(whatsappMensagens.createdAt))
+          .orderBy(desc(whatsappMensagens.createdAt), desc(whatsappMensagens.id))
           .limit(input.limit);
         return rows.reverse();
       }),
@@ -7424,7 +7426,7 @@ export const appRouter = router({
         const { eq, desc } = await import("drizzle-orm");
         const rows = await db.select().from(whatsappMensagens)
           .where(eq(whatsappMensagens.conversaId, input.conversaId))
-          .orderBy(desc(whatsappMensagens.createdAt))
+          .orderBy(desc(whatsappMensagens.createdAt), desc(whatsappMensagens.id))
           .limit(input.limit);
         return rows.reverse();
       }),
@@ -7495,7 +7497,7 @@ export const appRouter = router({
 
         const rows = await db.select().from(whatsappMensagens)
           .where(eq(whatsappMensagens.conversaId, conversa.id))
-          .orderBy(desc(whatsappMensagens.createdAt))
+          .orderBy(desc(whatsappMensagens.createdAt), desc(whatsappMensagens.id))
           .limit(input.limit);
 
         return { conversaId: conversa.id, mensagens: rows.reverse() };

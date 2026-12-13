@@ -251,7 +251,7 @@ export function EditorFluxoVisual({
     const ys = nos.map((n) => n.conteudo.posicao!.y);
     const minX = Math.min(...xs), minY = Math.min(...ys);
     const maxX = Math.max(...xs) + LARGURA_NO, maxY = Math.max(...ys) + 260;
-    const z = Math.max(0.4, Math.min(1.2, Math.min(r.width / (maxX - minX + 80), r.height / (maxY - minY + 80))));
+    const z = Math.max(0.75, Math.min(1.1, Math.min(r.width / (maxX - minX + 80), r.height / (maxY - minY + 80))));
     setZoom(z);
     setPan({ x: -minX * z + 40, y: -minY * z + 40 });
   };
@@ -446,8 +446,8 @@ export function EditorFluxoVisual({
                         <span className="truncate" title={l.rotulo}>{l.rotulo}</span>
                         <button
                           type="button"
-                          className={`absolute -right-[8px] rounded-full border-2 border-white shadow ${l.destinoId != null ? "bg-violet-500" : "bg-slate-300 hover:bg-violet-400"}`}
-                          style={{ width: 16, height: 16, top: ALTURA_SAIDA / 2 - 8 }}
+                          className="group absolute -right-[13px] flex items-center justify-center rounded-full cursor-crosshair"
+                          style={{ width: 26, height: 26, top: ALTURA_SAIDA / 2 - 13 }}
                           title="Arraste até outro passo para ligar; solte no vazio para desligar"
                           aria-label={`Ligar a saída ${l.rotulo}`}
                           onPointerDown={(e) => {
@@ -456,7 +456,12 @@ export function EditorFluxoVisual({
                             arrasto.current = { tipo: "ligacao", origemId: n.id, saida: l.saida };
                             setPonteiro(paraCanvas(e.clientX, e.clientY));
                           }}
-                        />
+                        >
+                          <span
+                            className={`block rounded-full border-2 border-white shadow transition-transform group-hover:scale-125 ${l.destinoId != null ? "bg-violet-500" : "bg-slate-300 group-hover:bg-violet-400"}`}
+                            style={{ width: 14, height: 14 }}
+                          />
+                        </button>
                       </div>
                     ))
                   )}

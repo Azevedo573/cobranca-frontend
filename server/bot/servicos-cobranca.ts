@@ -34,7 +34,9 @@ export function rotuloUnidade(d: { unitNumber?: string | null; bloco?: string | 
 
 export function descricaoCobranca(c: { description?: string | null; monthReference?: string | null; tipoCobranca?: string | null }): string {
   const tipo = ROTULO_TIPO[c.tipoCobranca ?? ""] ?? "Cobrança";
-  if (c.monthReference?.trim()) return `${tipo} ${c.monthReference.trim()}`;
+  const ref = c.monthReference?.trim();
+  // "12/2026" vira "Taxa condominial 12/2026"; uma referência já descritiva ("Taxa 12/2026") fica como está
+  if (ref) return /^[\d\s/.-]+$/.test(ref) ? `${tipo} ${ref}` : ref.slice(0, 60);
   if (c.description?.trim()) return c.description.trim().slice(0, 60);
   return tipo;
 }
@@ -157,6 +159,7 @@ export function criarServicosCobranca(ctx: ContextoServicos): ServicosBot {
       if (debitos.length === 0) return { mensagens: [], semBoleto: [] };
       const boletos = await boletosDasCobrancas(db, debitos.map((d) => d.cobrancaId));
       const mensagens: string[] = [];
+      const porCobranca: Array<{ cobrancaId: number; mensagem: string }> = [];
       const semBoleto: DebitoBot[] = [];
       for (const d of debitos) {
         const b = boletos.get(d.cobrancaId);
@@ -173,9 +176,10 @@ export function criarServicosCobranca(ctx: ContextoServicos): ServicosBot {
         if (b!.linhaDigitavel) partes.push(`Linha digitável:\n${b!.linhaDigitavel}`);
         if (b!.pixCopiaCola) partes.push(`Pix copia e cola:\n${b!.pixCopiaCola}`);
         mensagens.push(partes.join("\n"));
+        porCobranca.push({ cobrancaId: d.cobrancaId, mensagem: partes.join("\n") });
         if (mensagens.length >= 10) break;
       }
-      return { mensagens, semBoleto };
+      return { mensagens, porCobranca, semBoleto };
     },
 
     async criarTarefa({ devedorIds, titulo, descricao, urgente }) {
