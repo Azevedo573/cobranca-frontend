@@ -250,10 +250,10 @@ export const fluxosRouter = router({
       const db = (await getDb())!;
       const [fluxo] = await db.select({ id: botFluxos.id }).from(botFluxos).where(eq(botFluxos.id, input.fluxoId));
       if (!fluxo) throw new TRPCError({ code: "NOT_FOUND", message: "Fluxo não encontrado" });
-      await salvarGrafoFluxo(db, input.fluxoId, input.nos);
+      const mapa = await salvarGrafoFluxo(db, input.fluxoId, input.nos);
       const linhas = await db.select().from(botNos).where(eq(botNos.fluxoId, input.fluxoId)).orderBy(botNos.ordem);
       const nos = nosDoBanco(linhas);
-      return { ok: true, nos, avisos: validarFluxo(nos) };
+      return { ok: true, nos, avisos: validarFluxo(nos), ids: Object.fromEntries(Array.from(mapa.entries())) as Record<string, number> };
     }),
 
   /**

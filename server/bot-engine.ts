@@ -12,7 +12,7 @@
  *  "sem_fluxo"   — nenhum fluxo ativo (o webhook coloca a conversa na fila)
  */
 
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { botFluxos, botNos, botSessoes } from "../drizzle/schema";
 import { getDb } from "./db";
 import { normalizarResposta, type NoFluxo } from "@shared/bot-fluxo";
@@ -110,6 +110,7 @@ export async function processarMensagemBot(params: {
         .select()
         .from(botFluxos)
         .where(or(isNull(botFluxos.instanciaId), eq(botFluxos.instanciaId, params.instanciaId)))
+        .orderBy(desc(botFluxos.id))
     ).filter((f) => ativo(f.ativo));
     const ordenados = [
       ...candidatos.filter((f) => f.instanciaId === params.instanciaId),
@@ -178,7 +179,6 @@ export async function processarMensagemBot(params: {
 export async function ultimaSessaoBot(conversaId: number) {
   const db = await getDb();
   if (!db) return null;
-  const { desc } = await import("drizzle-orm");
   const [s] = await db.select().from(botSessoes).where(eq(botSessoes.conversaId, conversaId)).orderBy(desc(botSessoes.id)).limit(1);
   if (!s) return null;
   const estado = estadoDaSessao(s);
