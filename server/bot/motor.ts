@@ -26,6 +26,8 @@ export interface EstadoBot {
   noAtualId: number | null;
   aguardando: Aguardando | null;
   tentativasInvalidas: number;
+  /** CPF + unidade que não foram encontrados nesta identificação */
+  tentativasIdentificacao?: number;
   devedorIds: number[];
   nome?: string | null;
   cpf?: string | null;
@@ -344,6 +346,7 @@ class Execucao {
     this.estado.devedorIds = devedores.map((d) => d.id);
     this.estado.nome = devedores.find((d) => d.nome)?.nome ?? this.estado.nome ?? null;
     this.estado.tentativasInvalidas = 0;
+    this.estado.tentativasIdentificacao = 0;
     await this.servicos.vincularDevedor(this.estado.devedorIds);
     this.enviar(mensagem || TEXTOS_PADRAO.identificado);
     const retorno = this.no(this.estado.retornoNoId);
@@ -357,6 +360,7 @@ class Execucao {
     this.estado.retornoNoId = null;
     this.estado.falhaNoId = null;
     this.estado.cpf = null;
+    this.estado.tentativasIdentificacao = 0;
     if (falha) return this.executar(falha);
     this.enviar(TEXTOS_PADRAO.falhaIdentificacao);
     return this.transferir(null, null, "Não foi possível identificar o devedor");
@@ -412,8 +416,8 @@ class Execucao {
         this.estado.cpf = null;
         return this.identificado(encontrados, c.tipo === "identificar_devedor" ? c.mensagemIdentificado : undefined);
       }
-      this.estado.tentativasInvalidas += 1;
-      if (this.estado.tentativasInvalidas >= MAX_TENTATIVAS_IDENTIFICACAO) return this.falhaIdentificacao();
+      this.estado.tentativasIdentificacao = (this.estado.tentativasIdentificacao ?? 0) + 1;
+      if (this.estado.tentativasIdentificacao >= MAX_TENTATIVAS_IDENTIFICACAO) return this.falhaIdentificacao();
       this.enviar(TEXTOS_PADRAO.naoLocalizado);
       this.enviar(TEXTOS_PADRAO.pedirCpf);
       this.estado.cpf = null;
