@@ -2,6 +2,7 @@ import { validarDadosBancariosBtg, validarPixBtg } from "./boleto-bancario";
 import type { BtgTransaction } from "./manual-producao";
 import type { ContextoTituloBtg } from "./titulo-contexto";
 import { obterSnapshotBoletoBtg } from "./boleto-snapshot";
+import { pendenciaPagadorBolePixV2 } from "./bolepix";
 
 export async function projetarBoletoBtg(
   tx: BtgTransaction,
@@ -70,6 +71,34 @@ export async function projetarBoletoBtg(
     mensagem =
       "Dados de pagamento disponíveis; PDF exige histórico documental comprovado.";
   }
+  // Falha comprovada antes do POST: nada chegou ao BTG e a reserva aguarda revisão.
+  const falhaAntesEnvio = !!(
+    e &&
+    e.status === "reservada" &&
+    e.erroCodigo === "FALHA_ANTES_POST_COMPROVADA"
+  );
+  const d = c.devedor;
+  const pendenciaCadastro = falhaAntesEnvio
+    ? pendenciaPagadorBolePixV2({
+        name: d.name?.trim() || `Unidade ${d.unitNumber}`,
+        document: d.cpfCnpj ?? "",
+        email: d.email,
+        phone: d.phone,
+        address: {
+          street: d.address,
+          number: d.addressNumber,
+          complement: d.addressComplement,
+          neighborhood: d.neighborhood,
+          city: d.city,
+          state: d.state,
+          zipCode: d.zipCode,
+        },
+      })
+    : null;
+  if (falhaAntesEnvio) {
+    mensagem =
+      "A emissão parou no sistema antes de chegar ao BTG; nenhum boleto foi registrado no banco.";
+  }
   return {
     parcelaId: c.parcela.id,
     acordoId: c.acordo.id,
@@ -82,6 +111,8 @@ export async function projetarBoletoBtg(
         ? ("cnab" as const)
         : ("nao_emitida" as const),
     statusBancario: e?.status ?? null,
+    falhaAntesEnvio,
+    pendenciaCadastro,
     estadoDocumento: pdfDisponivel ? "disponivel" : codigo,
     codigo,
     mensagem,

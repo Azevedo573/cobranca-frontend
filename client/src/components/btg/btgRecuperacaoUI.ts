@@ -89,13 +89,18 @@ export function alvoRecuperacaoDaParcela(situacao: {
   emissaoId: number | null;
   fonte: string;
   statusBancario: string | null;
+  falhaAntesEnvio?: boolean;
 }): BtgRecuperacaoAlvo | null {
+  // Reserva com falha comprovada antes do POST (ex.: bairro longo demais) também
+  // é revisável: o backend confere a prova e consulta o BTG antes de reenviar.
+  const falhaLocal =
+    situacao.statusBancario === "reservada" && situacao.falhaAntesEnvio === true;
   if (
     situacao.fonte !== "btg_api" ||
     !idValido(situacao.parcelaId) ||
     situacao.emissaoId === null ||
     !idValido(situacao.emissaoId) ||
-    !emissaoPrecisaRevisao(situacao.statusBancario)
+    !(emissaoPrecisaRevisao(situacao.statusBancario) || falhaLocal)
   )
     return null;
   return {

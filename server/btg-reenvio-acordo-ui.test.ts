@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as React from "react";
+import { pendenciaPagadorBolePixV2 } from "./btg-v2/bolepix";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BtgBoletoPainel, type SituacaoBoletoBtg } from "../client/src/components/btg/BtgBoletoParcela";
 import { BtgRecuperacaoPainel } from "../client/src/components/btg/BtgRecuperacaoDialog";
@@ -19,6 +20,8 @@ const situacao = (over: Partial<SituacaoBoletoBtg> = {}): SituacaoBoletoBtg => (
   ambiente: "sandbox",
   fonte: "btg_api",
   statusBancario: "falha",
+  falhaAntesEnvio: false,
+  pendenciaCadastro: null,
   estadoDocumento: "falha",
   codigo: "falha",
   mensagem: "Emissão não confirmada.",
@@ -70,6 +73,40 @@ describe("reenvio BTG pela tela do acordo", () => {
     expect(alvoRecuperacaoDaParcela(situacao({ fonte: "nao_emitida", emissaoId: null, statusBancario: null }))).toBeNull();
     expect(alvoRecuperacaoDaParcela(situacao({ emissaoId: 0 }))).toBeNull();
     expect(alvoRecuperacaoDaParcela(situacao({ parcelaId: -1 }))).toBeNull();
+  });
+
+  it("reserva com falha comprovada antes do envio também pode ser revisada", () => {
+    const falhaLocal = situacao({ statusBancario: "reservada", falhaAntesEnvio: true });
+    expect(alvoRecuperacaoDaParcela(falhaLocal)).toEqual({ itemId: null, parcelaId: 31, remessaId: null, emissaoId: 90 });
+    // Reserva sem o marcador de falha local continua fora da revisão.
+    expect(alvoRecuperacaoDaParcela(situacao({ statusBancario: "reservada" }))).toBeNull();
+    const html = painel(falhaLocal, noop);
+    expect(html).toContain("falhou antes de chegar ao BTG");
+    expect(html).toContain("não enviada");
+    expect(html).toMatch(/<button[^>]*>(?:(?!<\/button>).)*Revisar falha/);
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*Revisar falha/);
+  });
+
+  it("com o cadastro ainda inválido, mostra o motivo e bloqueia o reenvio", () => {
+    const html = painel(situacao({
+      statusBancario: "reservada", falhaAntesEnvio: true,
+      pendenciaCadastro: "O bairro do pagador deve ter no máximo 20 caracteres para emitir BolePix.",
+    }), noop);
+    expect(html).toContain("O bairro do pagador deve ter no máximo 20 caracteres");
+    expect(html).toContain("Corrija o cadastro do devedor");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*Revisar falha/);
+  });
+
+  it("confere o cadastro do pagador com as mesmas regras da emissão", () => {
+    const pagador = {
+      name: "Carla", document: "529.982.247-25", email: null, phone: "(11) 98888-7777",
+      address: { street: "Rua A", number: "10", complement: null, neighborhood: "Centro", city: "São Paulo", state: "SP", zipCode: "01001-000" },
+    };
+    expect(pendenciaPagadorBolePixV2(pagador)).toBeNull();
+    expect(pendenciaPagadorBolePixV2({ ...pagador, address: { ...pagador.address, neighborhood: "Jardim das Flores do Campo Belo" } }))
+      .toBe("O bairro do pagador deve ter no máximo 20 caracteres para emitir BolePix.");
+    expect(pendenciaPagadorBolePixV2({ ...pagador, address: { ...pagador.address, neighborhood: "" } }))
+      .toBe("O pagador precisa ter endereço completo para emissão BolePix.");
   });
 
   it("envia a análise sem remessaId quando a emissão veio da tela do acordo", () => {
