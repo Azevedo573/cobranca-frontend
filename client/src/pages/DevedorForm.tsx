@@ -475,7 +475,17 @@ export default function DevedorForm() {
                       value={formData.neighborhood}
                       onChange={handleChange}
                       placeholder="Bairro"
+                      aria-describedby="neighborhood-limite"
                     />
+                    {Array.from(formData.neighborhood.trim()).length > 20 ? (
+                      <p id="neighborhood-limite" className="text-xs text-destructive">
+                        {Array.from(formData.neighborhood.trim()).length}/20 — o boleto BTG aceita até 20 caracteres. Abrevie (ex.: "Jd." em vez de "Jardim").
+                      </p>
+                    ) : (
+                      <p id="neighborhood-limite" className="text-xs text-muted-foreground">
+                        {Array.from(formData.neighborhood.trim()).length}/20 caracteres (limite do boleto BTG)
+                      </p>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="zipCode">CEP</Label>

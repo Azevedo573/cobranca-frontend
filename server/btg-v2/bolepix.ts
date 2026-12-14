@@ -193,6 +193,24 @@ export function montarPayloadBolePixV2(input: BtgV2BolePixPayloadInput): BtgV2Bo
   };
 }
 
+/**
+ * Confere, sem montar payload nem enviar nada, se o cadastro atual do pagador
+ * passaria nas mesmas validações da emissão. Devolve a primeira pendência ou null.
+ */
+export function pendenciaPagadorBolePixV2(payer: BtgV2BolePixPayloadInput["payer"]): string | null {
+  try {
+    if (![11, 14].includes(digits(payer.document).length)) {
+      throw new BtgV2BolePixError("CPF/CNPJ válido do pagador é obrigatório para emitir BolePix.");
+    }
+    requiredText(payer.name, "O nome do pagador");
+    normalizarTelefonePagadorBtgV2(payer.phone);
+    validarEndereco(payer.address);
+    return null;
+  } catch (error) {
+    return error instanceof BtgV2BolePixError ? error.message : "Cadastro do pagador inválido para emissão BolePix.";
+  }
+}
+
 export interface BtgV2BolePixResponse {
   collectionId: string;
   status: string;
