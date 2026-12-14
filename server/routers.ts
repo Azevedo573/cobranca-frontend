@@ -5099,21 +5099,74 @@ export const appRouter = router({
           dataFimAnterior = new Date(dataInicio.getTime() - 1);
         }
 
-        // Parcelas pagas no período atual
-        const parcelasPagas = await db.select({ total: sum(pa.amount), qtd: count(pa.id) })
+        // Parcelas pagas, pela data do pagamento (paymentDate; createdAt só em registros sem data).
+        const { somarHonorarios, honorariosTotaisDoAcordo } = await import("../shared/honorarios");
+        type AcordoHonorarios = import("../shared/honorarios").AcordoHonorarios;
+        const { or, isNull } = await import("drizzle-orm");
+        const { acordoCobrancas: acc } = await import("../drizzle/schema");
+        const inicioHistorico = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+        const desde = dataInicioAnterior < inicioHistorico ? dataInicioAnterior : inicioHistorico;
+        const pagasRows = await db.select({
+          acordoId: pa.acordoId,
+          amount: pa.amount,
+          paymentDate: pa.paymentDate,
+          createdAt: pa.createdAt,
+        })
           .from(pa)
-          .where(and(eq(pa.status, "pago"), gte(pa.createdAt, dataInicio)));
-        const valorRecuperado = Number(parcelasPagas[0]?.total ?? 0);
-        const qtdParcelas = Number(parcelasPagas[0]?.qtd ?? 0);
+          .where(and(
+            eq(pa.status, "pago"),
+            or(gte(pa.paymentDate, desde), and(isNull(pa.paymentDate), gte(pa.createdAt, desde))),
+          ));
+        const pagas = pagasRows.map(r => ({ ...r, pagoEm: (r.paymentDate ?? r.createdAt).getTime() }));
+        const pagasEntre = (inicio: Date, fim?: Date) =>
+          pagas.filter(r => r.pagoEm >= inicio.getTime() && (fim === undefined || r.pagoEm <= fim.getTime()));
+        const variacao = (atual: number, anterior: number) =>
+          anterior > 0 ? Math.round(((atual - anterior) / anterior) * 100) : 0;
 
-        // Período anterior para comparação
-        const parcelasPagasAnt = await db.select({ total: sum(pa.amount) })
+        // Previsão de receita: parcelas pendentes de acordos ativos
+        const parcelasPendentes = await db.select({ acordoId: pa.acordoId, amount: pa.amount })
           .from(pa)
-          .where(and(eq(pa.status, "pago"), gte(pa.createdAt, dataInicioAnterior), lte(pa.createdAt, dataFimAnterior)));
-        const valorRecuperadoAnt = Number(parcelasPagasAnt[0]?.total ?? 0);
-        const variacaoRecuperacao = valorRecuperadoAnt > 0
-          ? Math.round(((valorRecuperado - valorRecuperadoAnt) / valorRecuperadoAnt) * 100)
-          : 0;
+          .where(eq(pa.status, "pendente"));
+
+        // Honorário integral (sem desconto) de cada acordo envolvido, distribuído pelas parcelas.
+        const acordoIds = Array.from(new Set([...pagas, ...parcelasPendentes].map(r => r.acordoId)));
+        const honorariosPorAcordo = new Map<number, AcordoHonorarios>();
+        for (let i = 0; i < acordoIds.length; i += 500) {
+          const lote = acordoIds.slice(i, i + 500);
+          const [parcelasLote, acordosLote, vinculosLote] = await Promise.all([
+            db.select({ acordoId: pa.acordoId, amount: pa.amount, snapshotHonorarios: pa.snapshotHonorarios, snapshotPrincipal: pa.snapshotPrincipal })
+              .from(pa).where(inArray(pa.acordoId, lote)),
+            db.select({ id: ac.id, installments: ac.installments, createdAt: ac.createdAt })
+              .from(ac).where(inArray(ac.id, lote)),
+            db.select({ acordoId: acc.acordoId, total: sum(acc.valorOriginal) })
+              .from(acc).where(inArray(acc.acordoId, lote)).groupBy(acc.acordoId),
+          ]);
+          const acordoPorId = new Map(acordosLote.map(r => [r.id, r]));
+          const vinculosPorId = new Map(vinculosLote.map(r => [r.acordoId, Number(r.total ?? 0)]));
+          for (const id of lote) {
+            const parcelasDoAcordo = parcelasLote.filter(r => r.acordoId === id);
+            const comSnapshot = parcelasDoAcordo.find(r => r.snapshotHonorarios !== null);
+            honorariosPorAcordo.set(id, {
+              valorParcelas: parcelasDoAcordo.reduce((s, r) => s + Number(r.amount ?? 0), 0),
+              honorarios: honorariosTotaisDoAcordo({
+                snapshotsHonorarios: parcelasDoAcordo.map(r => r.snapshotHonorarios),
+                snapshotPrincipal: comSnapshot?.snapshotPrincipal ?? null,
+                installments: acordoPorId.get(id)?.installments ?? null,
+                principalVinculos: vinculosPorId.get(id) ?? null,
+                criadoEm: acordoPorId.get(id)?.createdAt ?? null,
+              }),
+            });
+          }
+        }
+
+        const resumoAtual = somarHonorarios(pagasEntre(dataInicio), honorariosPorAcordo);
+        const resumoAnterior = somarHonorarios(pagasEntre(dataInicioAnterior, dataFimAnterior), honorariosPorAcordo);
+        const valorRecuperado = resumoAtual.valor;
+        const valorRecuperadoAnt = resumoAnterior.valor;
+        const variacaoRecuperacao = variacao(valorRecuperado, valorRecuperadoAnt);
+        const honorariosRecebidos = resumoAtual.honorarios;
+        const variacaoHonorarios = variacao(honorariosRecebidos, resumoAnterior.honorarios);
+        const parcelasPagasSemComposicao = resumoAtual.semComposicao;
 
         // Acordos fechados no período
         const acordosFechados = await db.select({ qtd: count(ac.id), total: sum(ac.agreedAmount) })
@@ -5149,12 +5202,10 @@ export const appRouter = router({
           .where(gte(tc.attemptDate, dataInicio));
         const qtdTentativas = Number(tentativas[0]?.qtd ?? 0);
 
-        // Previsão de receita: parcelas pendentes de acordos ativos
-        const parcelasPendentes = await db.select({ total: sum(pa.amount), qtd: count(pa.id) })
-          .from(pa)
-          .where(eq(pa.status, "pendente"));
-        const previsaoReceita = Number(parcelasPendentes[0]?.total ?? 0);
-        const qtdParcelasPendentes = Number(parcelasPendentes[0]?.qtd ?? 0);
+        const resumoPendentes = somarHonorarios(parcelasPendentes, honorariosPorAcordo);
+        const previsaoReceita = resumoPendentes.valor;
+        const qtdParcelasPendentes = parcelasPendentes.length;
+        const honorariosPrevistos = resumoPendentes.honorarios;
 
         // Acordos em risco (atrasados)
         const acordosAtrasados = await db.select({ qtd: count(ac.id) })
@@ -5169,16 +5220,14 @@ export const appRouter = router({
 
         // Série histórica dos últimos 6 meses para mini gráfico
         const historico: { mes: string; valor: number }[] = [];
+        const historicoHonorarios: { mes: string; valor: number }[] = [];
         for (let i = 5; i >= 0; i--) {
           const mesInicio = new Date(now.getFullYear(), now.getMonth() - i, 1);
-          const mesFim = new Date(now.getFullYear(), now.getMonth() - i + 1, 0);
-          const res = await db.select({ total: sum(pa.amount) })
-            .from(pa)
-            .where(and(eq(pa.status, "pago"), gte(pa.createdAt, mesInicio), lte(pa.createdAt, mesFim)));
-          historico.push({
-            mes: mesInicio.toLocaleDateString("pt-BR", { month: "short", year: "2-digit" }),
-            valor: Number(res[0]?.total ?? 0),
-          });
+          const mesFim = new Date(new Date(now.getFullYear(), now.getMonth() - i + 1, 1).getTime() - 1);
+          const mes = mesInicio.toLocaleDateString("pt-BR", { month: "short", year: "2-digit" });
+          const resumoMes = somarHonorarios(pagasEntre(mesInicio, mesFim), honorariosPorAcordo);
+          historico.push({ mes, valor: resumoMes.valor });
+          historicoHonorarios.push({ mes, valor: resumoMes.honorarios });
         }
 
         return {
@@ -5195,6 +5244,11 @@ export const appRouter = router({
           qtdParcelasAtrasadas,
           valorParcelasAtrasadas,
           historico,
+          honorariosRecebidos,
+          variacaoHonorarios,
+          parcelasPagasSemComposicao,
+          honorariosPrevistos,
+          historicoHonorarios,
           periodo: input.periodo,
         };
       }),

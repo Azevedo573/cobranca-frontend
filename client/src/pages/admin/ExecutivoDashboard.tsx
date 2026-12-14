@@ -13,7 +13,7 @@ import {
   TrendingUp, TrendingDown, DollarSign, Target, Users, Zap,
   AlertTriangle, CheckCircle, Clock, BarChart2, Award, Activity,
   ArrowUpRight, ArrowDownRight, Minus, RefreshCw, Eye, Building2,
-  Scale, UserCheck, Hourglass, LayoutDashboard,
+  Scale, UserCheck, Hourglass, LayoutDashboard, Landmark,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
@@ -328,19 +328,34 @@ export default function ExecutivoDashboard() {
             {loadingKpis && <RefreshCw className="w-4 h-4 text-muted-foreground animate-spin" />}
           </div>
           {loadingKpis ? (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              {Array.from({ length: 8 }).map((_, i) => (
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+              {Array.from({ length: 9 }).map((_, i) => (
                 <Skeleton key={i} className="h-36" />
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
               <KpiCard
                 icon={DollarSign} label="Valor Recuperado" color="bg-emerald-600"
                 value={fmt(kpis?.valorRecuperado ?? 0)}
                 variacao={kpis?.variacaoRecuperacao}
-                sub={`vs. período anterior`}
+                sub={`Parcelas pagas no período · vs. período anterior`}
                 chart={kpis?.historico}
+              />
+              <KpiCard
+                icon={Landmark} label="Honorários Recebidos" color="bg-amber-500"
+                value={fmt(kpis?.honorariosRecebidos ?? 0)}
+                variacao={kpis?.variacaoHonorarios}
+                sub={[
+                  (kpis?.valorRecuperado ?? 0) > 0
+                    ? `${(((kpis?.honorariosRecebidos ?? 0) / (kpis?.valorRecuperado ?? 1)) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% do recuperado`
+                    : null,
+                  `${fmt(kpis?.honorariosPrevistos ?? 0)} a receber`,
+                  (kpis?.parcelasPagasSemComposicao ?? 0) > 0
+                    ? `${kpis?.parcelasPagasSemComposicao} parcela(s) sem composição fora da soma`
+                    : null,
+                ].filter(Boolean).join(" · ")}
+                chart={kpis?.historicoHonorarios}
               />
               <KpiCard
                 icon={Target} label="Acordos Fechados" color="bg-indigo-600"
