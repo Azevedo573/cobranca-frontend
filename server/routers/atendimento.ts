@@ -14,11 +14,12 @@ import {
   atendimentoAvaliacoes,
   atendimentoStatusLog,
   whatsappConversas,
+  whatsappMensagens,
   devedores,
   cobrancas,
   users,
 } from "../../drizzle/schema";
-import { eq, and, desc, asc, sql, isNull, isNotNull, inArray, like, or } from "drizzle-orm";
+import { eq, and, desc, asc, sql, isNull, isNotNull, inArray, like, or, gt } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -34,6 +35,41 @@ function calcularSlaLimite(slaMinutos: number): Date {
   const d = new Date();
   d.setMinutes(d.getMinutes() + slaMinutos);
   return d;
+}
+
+/**
+ * Para cada conversa, desde quando o cliente espera resposta: hora (ms) da primeira
+ * mensagem recebida depois da última enviada. Sem mensagem pendente, a conversa não aparece.
+ * A hora vem de UNIX_TIMESTAMP, que não depende do fuso do banco.
+ */
+async function esperaPorConversa(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, conversaIds: number[]): Promise<Map<number, number>> {
+  const ids = Array.from(new Set(conversaIds.filter((n) => Number.isFinite(n))));
+  const espera = new Map<number, number>();
+  if (ids.length === 0) return espera;
+  const saidas = await db
+    .select({ conversaId: whatsappMensagens.conversaId, ultimaSaida: sql<number>`MAX(${whatsappMensagens.id})` })
+    .from(whatsappMensagens)
+    .where(and(eq(whatsappMensagens.direction, "out"), inArray(whatsappMensagens.conversaId, ids)))
+    .groupBy(whatsappMensagens.conversaId);
+  const ultimaSaida = new Map(saidas.map((r) => [r.conversaId, Number(r.ultimaSaida) || 0]));
+  const pendentes = await db
+    .select({ conversaId: whatsappMensagens.conversaId, desde: sql<number>`UNIX_TIMESTAMP(MIN(${whatsappMensagens.createdAt}))` })
+    .from(whatsappMensagens)
+    .where(and(
+      eq(whatsappMensagens.direction, "in"),
+      or(...ids.map((id) => and(eq(whatsappMensagens.conversaId, id), gt(whatsappMensagens.id, ultimaSaida.get(id) ?? 0)))),
+    ))
+    .groupBy(whatsappMensagens.conversaId);
+  for (const p of pendentes) {
+    const seg = Number(p.desde);
+    if (Number.isFinite(seg) && seg > 0) espera.set(p.conversaId, seg * 1000);
+  }
+  return espera;
+}
+
+async function comEspera<T extends { conversaId: number }>(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, rows: T[]) {
+  const espera = await esperaPorConversa(db, rows.map((r) => r.conversaId));
+  return rows.map((r) => ({ ...r, aguardandoRespostaDesde: espera.get(r.conversaId) ?? null }));
 }
 
 // ─── Router ───────────────────────────────────────────────────────────────────
@@ -363,6 +399,9 @@ export const atendimentoRouter = router({
           devedorId: atendimentos.devedorId,
           telefone: whatsappConversas.telefone,
           nomeContato: whatsappConversas.nomeContato,
+          ultimaMensagem: whatsappConversas.ultimaMensagem,
+          ultimaMensagemEm: whatsappConversas.ultimaMensagemEm,
+          naoLidas: whatsappConversas.naoLidas,
           departamentoNome: atendimentoDepartamentos.nome,
           departamentoCor: atendimentoDepartamentos.cor,
           devedorNome: devedores.name,
@@ -380,7 +419,7 @@ export const atendimentoRouter = router({
           desc(sql`FIELD(${atendimentos.prioridade}, 'urgente', 'alta', 'normal', 'baixa')`),
           asc(atendimentos.iniciadoEm)
         );
-      return rows;
+      return comEspera(db, rows);
     }),
 
   // Atendimentos em modo automático (bot respondendo)
@@ -414,7 +453,7 @@ export const atendimentoRouter = router({
         eq(atendimentos.status, "automatico"),
         eq(whatsappConversas.isGroup, 0), // Nunca mostrar grupos no modo automático
       ))
-      .orderBy(asc(atendimentos.iniciadoEm));
+      .orderBy(desc(whatsappConversas.ultimaMensagemEm), desc(atendimentos.id));
     return rows;
   }),
 
@@ -438,6 +477,7 @@ export const atendimentoRouter = router({
         telefone: whatsappConversas.telefone,
         nomeContato: whatsappConversas.nomeContato,
         ultimaMensagem: whatsappConversas.ultimaMensagem,
+        ultimaMensagemEm: whatsappConversas.ultimaMensagemEm,
         naoLidas: whatsappConversas.naoLidas,
         departamentoNome: atendimentoDepartamentos.nome,
         departamentoCor: atendimentoDepartamentos.cor,
@@ -454,8 +494,9 @@ export const atendimentoRouter = router({
           eq(atendimentos.status, "transferido"),
         )
       ))
-      .orderBy(desc(atendimentos.updatedAt));
-    return rows;
+      // Conversa com mensagem mais recente primeiro (como no WhatsApp)
+      .orderBy(desc(whatsappConversas.ultimaMensagemEm), desc(atendimentos.id));
+    return comEspera(db, rows);
   }),
 
   // Assumir atendimento da fila

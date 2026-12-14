@@ -6906,18 +6906,29 @@ export const appRouter = router({
     listarMensagens: escritorioProcedure
       .input(z.object({
         conversaId: z.number().int().positive(),
-        limit: z.number().int().min(1).max(200).default(50),
+        limit: z.number().int().min(1).max(1000).default(50),
       }))
       .query(async ({ input }) => {
         const db = await getDb();
         if (!db) return [];
-        const { whatsappMensagens } = await import("../drizzle/schema");
-        const { eq, desc } = await import("drizzle-orm");
-        const rows = await db.select().from(whatsappMensagens)
+        const { whatsappMensagens, users } = await import("../drizzle/schema");
+        const { eq, desc, sql, getTableColumns } = await import("drizzle-orm");
+        const rows = await db
+          .select({
+            ...getTableColumns(whatsappMensagens),
+            // Hora real da mensagem, sem depender do fuso do banco (createdAt é gravado pelo MariaDB)
+            criadoEmSeg: sql<number>`UNIX_TIMESTAMP(${whatsappMensagens.createdAt})`,
+            enviadoPorNome: users.name,
+          })
+          .from(whatsappMensagens)
+          .leftJoin(users, eq(users.id, whatsappMensagens.enviadoPorId))
           .where(eq(whatsappMensagens.conversaId, input.conversaId))
           .orderBy(desc(whatsappMensagens.createdAt), desc(whatsappMensagens.id))
           .limit(input.limit);
-        return rows.reverse();
+        return rows.reverse().map(({ criadoEmSeg, ...m }) => {
+          const seg = Number(criadoEmSeg);
+          return { ...m, createdAt: Number.isFinite(seg) && seg > 0 ? new Date(seg * 1000) : m.createdAt };
+        });
       }),
 
     // ─── Upload de mídia para S3 e retorno de URL pública ──────────────────────
