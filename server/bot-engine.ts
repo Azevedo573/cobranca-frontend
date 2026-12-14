@@ -3,6 +3,9 @@
  *
  * - Escolhe o fluxo ativo da instância (ou o global) e guarda a sessão em botSessoes.
  * - Sessão parada há mais de BOT_SESSAO_EXPIRA_MIN minutos (padrão 30) recomeça do início.
+ *   A hora da última mensagem fica em dados.em (milissegundos), e não só na coluna updatedAt:
+ *   a coluna depende do fuso do banco (com o MariaDB em -03:00 a sessão parecia ter 3 h e
+ *   o bot recomeçava a cada mensagem).
  * - As mensagens do bot são enviadas pelo "canal" (que também as grava no histórico).
  *
  * Retorna:
@@ -62,6 +65,14 @@ export function estadoDaSessao(sessao: { noAtualId: number | null; dados: unknow
   return { ...estadoInicial(), noAtualId: sessao.noAtualId, aguardando: sessao.noAtualId ? "resposta" : null };
 }
 
+/** Momento (ms) da última mensagem tratada pela sessão. */
+export function ultimaAtividadeDaSessao(sessao: { dados: unknown; updatedAt: Date | string }): number {
+  const dados = lerJsonColuna<any>(sessao.dados, {});
+  const em = Number(dados?.em);
+  if (Number.isFinite(em) && em > 0) return em;
+  return new Date(sessao.updatedAt).getTime();
+}
+
 const ativo = (v: unknown) => v === true || v === 1 || v === "1";
 
 export async function processarMensagemBot(params: {
@@ -86,7 +97,7 @@ export async function processarMensagemBot(params: {
   let sessao = sessoes.length ? sessoes[sessoes.length - 1] : undefined;
   const encerrar = sessoes.filter((s) => s !== sessao).map((s) => s.id);
   if (sessao) {
-    const parada = agora.getTime() - new Date(sessao.updatedAt).getTime();
+    const parada = agora.getTime() - ultimaAtividadeDaSessao(sessao);
     if (parada > minutosExpiracaoSessao() * 60_000) {
       encerrar.push(sessao.id);
       sessao = undefined;
@@ -144,7 +155,7 @@ export async function processarMensagemBot(params: {
 
   // 4. Grava a sessão antes de enviar (se o envio falhar, o estado já avançou e não repete ações)
   const status = r.resultado.tipo === "aguardando" ? "ativa" : r.resultado.tipo === "transferir" ? "transferida" : "encerrada";
-  const dados = { v: 2, estado: r.estadoFinal };
+  const dados = { v: 2, em: agora.getTime(), estado: r.estadoFinal };
   if (sessao) {
     await db
       .update(botSessoes)
@@ -157,6 +168,8 @@ export async function processarMensagemBot(params: {
       noAtualId: r.estado?.noAtualId ?? null,
       status,
       dados,
+      createdAt: agora,
+      updatedAt: agora,
     });
   }
 
