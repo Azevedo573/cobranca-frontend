@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from "react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -13,15 +13,13 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
-  MessageCircle, Send, Paperclip, Search, Phone, User,
-  RefreshCw, Settings, Clock, CheckCheck, Check,
-  Plus, X, Download, Play, Pause, Volume2,
-  Tag, FileText, Image as ImageIcon, Mic,
+  MessageCircle, Send, Paperclip, Search, User,
+  RefreshCw, Settings, Check,
+  Plus, X, Tag, FileText, Image as ImageIcon, Mic,
   AlertTriangle, Zap, ArrowRight, Users, BarChart2,
-  Circle, Inbox, CheckCircle2, XCircle, Star,
-  ChevronDown, StickyNote, Shuffle, LogOut,
-  Building2, Scale, Globe, Timer, TrendingUp,
-  MoreVertical, Bell, Filter, Wifi, WifiOff,
+  Circle, Inbox, CheckCircle2, ChevronDown, StickyNote, Shuffle,
+  Building2, Scale, Globe, Timer, MoreVertical, Bot, Eye,
+  PanelRightClose, PanelRightOpen, Bell, BellOff, Upload, Hourglass,
 } from "lucide-react";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
@@ -38,20 +36,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Link } from "wouter";
 import { PainelDevedorAtendimento } from "@/components/atendimento/PainelDevedorAtendimento";
+import { AreaMensagens, type MensagemChat } from "@/components/atendimento/MensagensChat";
+import { duracaoCurta, quandoCurto, telefoneLegivel, textoSemFormatacao } from "@shared/atendimento-formatos";
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 type Instancia = {
   id: number; nome: string; setor: string;
   instanceId: string; token?: string; clientToken?: string; ativo: number;
-};
-
-type Conversa = {
-  conversa: {
-    id: number; instanciaId: number; telefone: string; nomeContato: string | null;
-    devedorId: number | null; ultimaMensagem: string | null;
-    ultimaMensagemEm: Date | null; naoLidas: number; status: string;
-  };
-  instancia: { nome: string; setor: string } | null;
 };
 
 type Atendimento = {
@@ -70,20 +61,19 @@ type Atendimento = {
   telefone?: string | null;
   nomeContato?: string | null;
   ultimaMensagem?: string | null;
-  naoLidas?: number;
+  ultimaMensagemEm?: Date | string | null;
+  naoLidas?: number | null;
   departamentoNome?: string | null;
   departamentoCor?: string | null;
   devedorNome?: string | null;
   operadorNome?: string | null;
+  /** Desde quando (ms) o cliente espera resposta; null se a última mensagem foi nossa */
+  aguardandoRespostaDesde?: number | null;
 };
+
+type Origem = "meus" | "fila" | "automatico";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-const setorColor = (setor: string) => {
-  if (setor === "cobranca") return "bg-blue-500";
-  if (setor === "juridico") return "bg-purple-500";
-  return "bg-gray-500";
-};
-
 const setorLabel = (setor: string) => {
   if (setor === "cobranca") return "Cobrança";
   if (setor === "juridico") return "Jurídico";
@@ -96,26 +86,25 @@ const setorIcon = (setor: string) => {
   return <Globe className="h-3.5 w-3.5" />;
 };
 
-const formatTime = (date: Date | null | string) => {
-  if (!date) return "";
-  const d = new Date(date);
-  const now = new Date();
-  const diff = now.getTime() - d.getTime();
-  if (diff < 86400000) return d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-  if (diff < 604800000) return d.toLocaleDateString("pt-BR", { weekday: "short" });
-  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
-};
-
 const initials = (name: string | null | undefined) => {
   if (!name) return "?";
-  return name.split(" ").slice(0, 2).map(n => n[0]).join("").toUpperCase();
+  const partes = name.replace(/[^A-Za-z0-9À-ɏ ]/g, " ").trim().split(/\s+/).filter(Boolean);
+  if (partes.length === 0) return "#";
+  return partes.slice(0, 2).map((n) => n[0]).join("").toUpperCase();
 };
 
-const formatDuration = (secs: number) => {
-  const m = Math.floor(secs / 60);
-  const s = Math.floor(secs % 60);
-  return `${m}:${s.toString().padStart(2, "0")}`;
+const CORES_AVATAR = [
+  "bg-sky-100 text-sky-800", "bg-emerald-100 text-emerald-800", "bg-amber-100 text-amber-800",
+  "bg-rose-100 text-rose-800", "bg-indigo-100 text-indigo-800", "bg-teal-100 text-teal-800",
+  "bg-orange-100 text-orange-800", "bg-fuchsia-100 text-fuchsia-800",
+];
+const corAvatar = (chave: string | null | undefined) => {
+  let h = 0;
+  for (const c of chave ?? "") h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return CORES_AVATAR[h % CORES_AVATAR.length];
 };
+
+const nomeDoContato = (a: Pick<Atendimento, "nomeContato" | "telefone">) => a.nomeContato || telefoneLegivel(a.telefone) || "Contato";
 
 const prioridadeConfig: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
   urgente: { label: "Urgente", color: "bg-red-500 text-white", icon: <AlertTriangle className="h-3 w-3" /> },
@@ -132,13 +121,7 @@ const statusOperadorConfig: Record<string, { label: string; color: string }> = {
 };
 
 function formatElapsed(date: Date | string | null): string {
-  if (!date) return "";
-  const diff = Date.now() - new Date(date).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "< 1 min";
-  if (mins < 60) return `${mins} min`;
-  const hrs = Math.floor(mins / 60);
-  return `${hrs}h ${mins % 60}m`;
+  return duracaoCurta(date);
 }
 
 function isSlaProximo(slaLimite: Date | null | string): boolean {
@@ -147,273 +130,165 @@ function isSlaProximo(slaLimite: Date | null | string): boolean {
   return diff > 0 && diff < 15 * 60 * 1000;
 }
 
-// ─── Player de áudio inline ───────────────────────────────────────────────────
-function AudioPlayer({ src, isOut }: { src: string; isOut: boolean }) {
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const [playing, setPlaying] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [duration, setDuration] = useState(0);
-  const [currentTime, setCurrentTime] = useState(0);
-
-  const toggle = () => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (playing) audio.pause();
-    else audio.play().catch(() => toast.error("Não foi possível reproduzir o áudio"));
-  };
-
-  return (
-    <div className={cn("flex items-center gap-2 min-w-[200px] py-1", isOut ? "text-white" : "text-foreground")}>
-      <audio
-        ref={audioRef}
-        src={src}
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onEnded={() => { setPlaying(false); setProgress(0); setCurrentTime(0); }}
-        onTimeUpdate={() => {
-          const a = audioRef.current;
-          if (!a) return;
-          setCurrentTime(a.currentTime);
-          setProgress(a.duration ? (a.currentTime / a.duration) * 100 : 0);
-        }}
-        onLoadedMetadata={() => { if (audioRef.current) setDuration(audioRef.current.duration); }}
-        preload="metadata"
-      />
-      <button
-        onClick={toggle}
-        className={cn(
-          "w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors",
-          isOut ? "bg-white/20 hover:bg-white/30" : "bg-green-100 hover:bg-green-200"
-        )}
-      >
-        {playing
-          ? <Pause className={cn("h-3.5 w-3.5", isOut ? "text-white" : "text-green-600")} />
-          : <Play className={cn("h-3.5 w-3.5", isOut ? "text-white" : "text-green-600")} />
-        }
-      </button>
-      <div className="flex-1 flex flex-col gap-0.5">
-        <div
-          className={cn("w-full h-1.5 rounded-full cursor-pointer", isOut ? "bg-white/30" : "bg-gray-200")}
-          onClick={(e) => {
-            const a = audioRef.current;
-            if (!a || !a.duration) return;
-            const rect = e.currentTarget.getBoundingClientRect();
-            a.currentTime = ((e.clientX - rect.left) / rect.width) * a.duration;
-          }}
-        >
-          <div className={cn("h-full rounded-full transition-all", isOut ? "bg-white" : "bg-green-500")} style={{ width: `${progress}%` }} />
-        </div>
-        <span className={cn("text-[10px]", isOut ? "text-green-100" : "text-muted-foreground")}>
-          {duration > 0 ? `${formatDuration(currentTime)} / ${formatDuration(duration)}` : "Áudio"}
-        </span>
-      </div>
-      <Volume2 className={cn("h-3.5 w-3.5 shrink-0 opacity-60", isOut ? "text-white" : "text-muted-foreground")} />
-    </div>
-  );
+/** Bipe curto de aviso (sem arquivo de som). */
+function tocarAviso() {
+  try {
+    const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const osc = ctx.createOscillator();
+    const ganho = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = 880;
+    ganho.gain.setValueAtTime(0.0001, ctx.currentTime);
+    ganho.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + 0.02);
+    ganho.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.3);
+    osc.connect(ganho).connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.32);
+    osc.onended = () => ctx.close();
+  } catch {
+    /* sem som */
+  }
 }
 
-// ─── Balão de mensagem ────────────────────────────────────────────────────────
-function MsgBubble({ msg, onReenviar }: { msg: any; onReenviar?: (msg: any) => void }) {
-  const isOut = msg.direction === "out";
-  const isOtimista = msg._otimista === true;
-  const isErro = msg._erro === true;
-  return (
-    <div className={cn("flex flex-col", isOut ? "items-end" : "items-start")}>
-      <div className={cn(
-        "inline-block max-w-[85%] rounded-2xl px-3 py-2 shadow-sm transition-opacity",
-        isOut ? "bg-green-500 text-white rounded-br-sm" : "bg-white text-foreground rounded-bl-sm",
-        isOtimista && !isErro && "opacity-70",
-        isErro && "bg-red-400 text-white opacity-90",
-      )}>
-        {msg.tipo === "image" && msg.mediaUrl && (
-          <div className="mb-1">
-            <a href={msg.mediaUrl} target="_blank" rel="noopener noreferrer">
-              <img src={msg.mediaUrl} alt={msg.nomeArquivo ?? "imagem"} className="rounded-xl max-w-full max-h-56 object-cover cursor-pointer hover:opacity-90 transition-opacity" />
-            </a>
-            {msg.conteudo && <p className="text-sm mt-1 whitespace-pre-wrap break-words">{msg.conteudo}</p>}
-          </div>
-        )}
-        {msg.tipo === "audio" && msg.mediaUrl && <AudioPlayer src={msg.mediaUrl} isOut={isOut} />}
-        {msg.tipo === "document" && (
-          <a href={msg.mediaUrl ?? "#"} target="_blank" rel="noopener noreferrer"
-            className={cn("flex items-center gap-2 rounded-xl px-3 py-2 mb-1 transition-colors",
-              isOut ? "bg-white/15 hover:bg-white/25" : "bg-gray-50 hover:bg-gray-100 border border-gray-200"
-            )}>
-            <div className={cn("w-9 h-9 rounded-lg flex items-center justify-center shrink-0", isOut ? "bg-white/20" : "bg-blue-100")}>
-              <FileText className={cn("h-5 w-5", isOut ? "text-white" : "text-blue-600")} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className={cn("text-xs font-medium truncate", isOut ? "text-white" : "text-foreground")}>{msg.nomeArquivo || "Documento"}</p>
-              <p className={cn("text-[10px]", isOut ? "text-green-100" : "text-muted-foreground")}>Toque para abrir</p>
-            </div>
-            <Download className={cn("h-4 w-4 shrink-0", isOut ? "text-white/70" : "text-muted-foreground")} />
-          </a>
-        )}
-        {msg.tipo === "text" && msg.conteudo && (
-          <span className="text-sm whitespace-pre-wrap break-words leading-snug">
-            {msg.conteudo}
-            {/* Espaço reservado para o rodapé não sobrepor o texto */}
-            <span className="inline-block w-14" aria-hidden />
-          </span>
-        )}
-        <div className={cn(
-          msg.tipo === "text"
-            ? "flex items-center justify-end gap-1 -mt-4 whitespace-nowrap float-right ml-2"
-            : "flex items-center justify-end gap-1 mt-0.5 whitespace-nowrap",
-          isErro ? "text-red-100" : isOut ? "text-green-100" : "text-muted-foreground"
-        )}>
-          <span className="text-[10px]">
-            {isOtimista ? new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : new Date(msg.createdAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
-          </span>
-          {isOut && !isErro && (
-            isOtimista
-              ? <Clock className="h-3.5 w-3.5 animate-pulse" />
-              : msg.status === "lida" ? <CheckCheck className="h-3.5 w-3.5 text-blue-400" />
-              : msg.status === "entregue" ? <CheckCheck className="h-3.5 w-3.5 text-gray-400" />
-              : msg.status === "enviada" ? <Check className="h-3.5 w-3.5 text-gray-400" />
-              : <Clock className="h-3.5 w-3.5" />
-          )}
-          {isErro && <AlertTriangle className="h-3.5 w-3.5 text-red-100" />}
-        </div>
-      </div>
-      {isErro && onReenviar && (
-        <button
-          onClick={() => onReenviar(msg)}
-          className="flex items-center gap-1 text-[10px] text-red-500 hover:text-red-700 mt-0.5 px-1 transition-colors"
-        >
-          <RefreshCw className="h-3 w-3" /> Não enviado — toque para reenviar
-        </button>
-      )}
-    </div>
-  );
+function lerPreferencia(chave: string, padrao: boolean): boolean {
+  try {
+    const v = localStorage.getItem(chave);
+    return v == null ? padrao : v === "1";
+  } catch {
+    return padrao;
+  }
+}
+function gravarPreferencia(chave: string, valor: boolean) {
+  try {
+    localStorage.setItem(chave, valor ? "1" : "0");
+  } catch {
+    /* ignora */
+  }
 }
 
-// ─── Card de Atendimento Automático (Bot) ────────────────────────────────────
-function CardAutomatico({ atend, onAssumir }: { atend: any; onAssumir: (id: number) => void }) {
-  return (
-    <div className="rounded-xl border border-purple-200 bg-purple-50/60 p-3 hover:shadow-md transition-all cursor-pointer group">
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="relative shrink-0">
-            <Avatar className="h-9 w-9">
-              <AvatarFallback className="bg-purple-100 text-purple-700 text-xs">{initials(atend.nomeContato)}</AvatarFallback>
-            </Avatar>
-            <span className="absolute -bottom-0.5 -right-0.5 text-sm">🤖</span>
-          </div>
-          <div className="min-w-0">
-            <p className="font-medium text-sm truncate">{atend.nomeContato || atend.telefone}</p>
-            <p className="text-xs text-muted-foreground">{atend.protocolo}</p>
-          </div>
-        </div>
-        <Badge className="text-[10px] h-5 px-1.5 shrink-0 bg-purple-100 text-purple-700 border-purple-200">🤖 Bot</Badge>
-      </div>
-      {atend.ultimaMensagem && (
-        <p className="text-xs text-muted-foreground mt-2 truncate italic">"{atend.ultimaMensagem}"</p>
-      )}
-      <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{formatElapsed(atend.iniciadoEm)}</span>
-        {atend.departamentoNome && (
-          <span className="flex items-center gap-1">
-            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: atend.departamentoCor ?? "#a855f7" }} />
-            {atend.departamentoNome}
-          </span>
-        )}
-      </div>
-      <Button size="sm" className="w-full mt-2 h-7 text-xs bg-purple-600 hover:bg-purple-700 text-white opacity-0 group-hover:opacity-100 transition-opacity"
-        onClick={() => onAssumir(atend.id)}>
-        Assumir do bot
-      </Button>
-    </div>
-  );
-}
+const PREVIA_MIDIA: Record<string, string> = {
+  "[image]": "📷 Foto", "[audio]": "🎤 Áudio", "[document]": "📄 Documento", "[video]": "🎬 Vídeo", "[sticker]": "Figurinha", "[arquivo]": "📎 Arquivo",
+};
+/** Uma linha de prévia da última mensagem, sem os marcadores do WhatsApp. */
+const previaDaMensagem = (texto: string | null | undefined) => {
+  const t = (texto ?? "").trim();
+  return PREVIA_MIDIA[t] ?? textoSemFormatacao(t).replace(/\s+/g, " ").trim();
+};
 
-// ─── Card de Atendimento na Fila ──────────────────────────────────────────────
-function CardFila({ atend, onAssumir }: { atend: Atendimento; onAssumir: (id: number) => void }) {
+// ─── Item da lista de conversas ───────────────────────────────────────────────
+function ItemConversa({ atend, origem, selecionado, onAbrir, onAssumir, assumindo }: {
+  atend: Atendimento;
+  origem: Origem;
+  selecionado: boolean;
+  onAbrir: () => void;
+  onAssumir?: () => void;
+  assumindo?: boolean;
+}) {
   const prio = prioridadeConfig[atend.prioridade] ?? prioridadeConfig.normal;
+  const nome = nomeDoContato(atend);
+  const naoLidas = Number(atend.naoLidas ?? 0);
+  const espera = atend.aguardandoRespostaDesde ?? null;
+  const minutosEspera = espera ? (Date.now() - espera) / 60_000 : 0;
   const slaViolado = atend.slaViolado === 1;
   const slaProximo = isSlaProximo(atend.slaLimite);
+  const quando = atend.ultimaMensagemEm ?? atend.iniciadoEm;
+  const previa = previaDaMensagem(atend.ultimaMensagem);
+
   return (
-    <div className={cn("rounded-xl border p-3 bg-card hover:shadow-md transition-all cursor-pointer group",
-      slaViolado && "border-red-300 bg-red-50",
-      slaProximo && !slaViolado && "border-orange-300 bg-orange-50",
-    )}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <Avatar className="h-9 w-9 shrink-0">
-            <AvatarFallback className="bg-slate-200 text-slate-700 text-xs">{initials(atend.nomeContato)}</AvatarFallback>
-          </Avatar>
-          <div className="min-w-0">
-            <p className="font-medium text-sm truncate">{atend.nomeContato || atend.telefone}</p>
-            <p className="text-xs text-muted-foreground">{atend.protocolo}</p>
-          </div>
-        </div>
-        <Badge className={cn("text-[10px] h-5 px-1.5 shrink-0 gap-1", prio.color)}>{prio.icon}{prio.label}</Badge>
-      </div>
-      <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{formatElapsed(atend.iniciadoEm)}</span>
-        {atend.departamentoNome && (
-          <span className="flex items-center gap-1">
-            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: atend.departamentoCor ?? "#6366f1" }} />
-            {atend.departamentoNome}
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onAbrir}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onAbrir(); } }}
+      aria-current={selecionado ? "true" : undefined}
+      className={cn(
+        "group w-full flex gap-3 px-3 py-2.5 text-left border-b border-border/60 cursor-pointer outline-none transition-colors",
+        "focus-visible:bg-muted",
+        selecionado ? "bg-emerald-50 dark:bg-emerald-950/30 shadow-[inset_3px_0_0] shadow-emerald-600" : "hover:bg-muted/60",
+      )}
+    >
+      <div className="relative shrink-0 self-start mt-0.5">
+        <Avatar className="h-10 w-10">
+          <AvatarFallback className={cn("text-xs font-semibold", corAvatar(atend.telefone ?? nome))}>{initials(atend.nomeContato || atend.devedorNome)}</AvatarFallback>
+        </Avatar>
+        {origem === "automatico" && (
+          <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-violet-600 text-white flex items-center justify-center ring-2 ring-background" title="Bot atendendo">
+            <Bot className="h-3 w-3" />
           </span>
         )}
       </div>
-      {(slaViolado || slaProximo) && (
-        <div className={cn("flex items-center gap-1 mt-1.5 text-xs font-medium", slaViolado ? "text-red-600" : "text-orange-600")}>
-          <AlertTriangle className="h-3 w-3" />
-          {slaViolado ? "SLA violado" : "SLA próximo do vencimento"}
+      <div className="flex-1 min-w-0">
+        <div className="flex items-baseline justify-between gap-2">
+          <p className={cn("text-sm truncate", naoLidas > 0 ? "font-semibold" : "font-medium")}>{nome}</p>
+          <span className={cn("text-[11px] shrink-0", naoLidas > 0 ? "text-emerald-700 font-semibold" : "text-muted-foreground")}>{quandoCurto(quando)}</span>
         </div>
-      )}
-      <Button size="sm" className="w-full mt-2 h-7 text-xs bg-green-600 hover:bg-green-700 opacity-0 group-hover:opacity-100 transition-opacity"
-        onClick={() => onAssumir(atend.id)}>
-        Assumir atendimento
-      </Button>
+        <div className="flex items-center justify-between gap-2 mt-0.5">
+          <p className={cn("text-xs truncate", naoLidas > 0 ? "text-foreground" : "text-muted-foreground")}>
+            {previa || (atend.devedorNome ? `Cadastro: ${atend.devedorNome}` : atend.protocolo)}
+          </p>
+          {naoLidas > 0 && (
+            <span className="shrink-0 min-w-5 h-5 px-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-semibold flex items-center justify-center" aria-label={`${naoLidas} não lidas`}>
+              {naoLidas}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+          {espera && origem !== "automatico" && (
+            <span className={cn(
+              "inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium",
+              minutosEspera >= 15 ? "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300" : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+            )}>
+              <Hourglass className="h-2.5 w-2.5" />
+              {origem === "fila" ? "Esperando" : "Sem resposta"} há {duracaoCurta(espera)}
+            </span>
+          )}
+          {(atend.prioridade === "alta" || atend.prioridade === "urgente") && (
+            <span className={cn("inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium", prio.color)}>{prio.icon}{prio.label}</span>
+          )}
+          {slaViolado ? (
+            <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium bg-red-600 text-white"><Timer className="h-2.5 w-2.5" />SLA vencido</span>
+          ) : slaProximo && origem !== "automatico" ? (
+            <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium bg-orange-100 text-orange-800"><Timer className="h-2.5 w-2.5" />SLA perto</span>
+          ) : null}
+          {atend.departamentoNome && (
+            <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
+              <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: atend.departamentoCor ?? "#6366f1" }} />
+              {atend.departamentoNome}
+            </span>
+          )}
+          {onAssumir && (
+            <Button
+              size="sm"
+              disabled={assumindo}
+              onClick={(e) => { e.stopPropagation(); onAssumir(); }}
+              className={cn(
+                "ml-auto h-6 px-2 text-[11px] text-white",
+                origem === "automatico" ? "bg-violet-600 hover:bg-violet-700" : "bg-emerald-600 hover:bg-emerald-700",
+              )}
+            >
+              {origem === "automatico" ? "Assumir do bot" : "Assumir"}
+            </Button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
 
-// ─── Card de Atendimento Ativo ────────────────────────────────────────────────
-function CardAtendimentoAtivo({ atend, isSelected, onClick }: { atend: Atendimento; isSelected: boolean; onClick: () => void }) {
-  const prio = prioridadeConfig[atend.prioridade] ?? prioridadeConfig.normal;
-  const slaViolado = atend.slaViolado === 1;
+function ListaVazia({ icone, titulo, texto }: { icone: React.ReactNode; titulo: string; texto?: string }) {
   return (
-    <button onClick={onClick} className={cn(
-      "w-full flex items-center gap-3 px-3 py-3 text-left transition-colors border-b border-border/50",
-      isSelected ? "bg-primary/10 border-l-2 border-l-primary" : "hover:bg-muted/50",
-      slaViolado && "bg-red-50"
-    )}>
-      <Avatar className="h-10 w-10 shrink-0">
-        <AvatarFallback className="bg-slate-200 text-slate-700 text-xs">{initials(atend.nomeContato)}</AvatarFallback>
-      </Avatar>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center justify-between">
-          <p className="text-sm font-medium truncate">{atend.nomeContato || atend.telefone}</p>
-          <div className="flex items-center gap-1 shrink-0 ml-1">
-            {atend.naoLidas && atend.naoLidas > 0 ? (
-              <Badge className="h-4 min-w-4 px-1 text-[10px] bg-green-500 text-white rounded-full">{atend.naoLidas}</Badge>
-            ) : null}
-            <Badge className={cn("text-[10px] h-4 px-1 gap-0.5", prio.color)}>{prio.icon}</Badge>
-          </div>
-        </div>
-        <div className="flex items-center justify-between mt-0.5">
-          <p className="text-xs text-muted-foreground truncate">{atend.ultimaMensagem || atend.protocolo}</p>
-          <span className="text-[10px] text-muted-foreground shrink-0 ml-1">{formatElapsed(atend.atendidoEm ?? atend.iniciadoEm)}</span>
-        </div>
-        {atend.departamentoNome && (
-          <div className="flex items-center gap-1 mt-0.5">
-            <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: atend.departamentoCor ?? "#6366f1" }} />
-            <span className="text-[10px] text-muted-foreground">{atend.departamentoNome}</span>
-          </div>
-        )}
-      </div>
-    </button>
+    <div className="flex flex-col items-center justify-center text-center px-6 py-12">
+      <div className="text-muted-foreground/40 mb-3">{icone}</div>
+      <p className="text-sm font-medium text-muted-foreground">{titulo}</p>
+      {texto && <p className="text-xs text-muted-foreground mt-1">{texto}</p>}
+    </div>
   );
 }
 
 // ─── Painel de Detalhes ───────────────────────────────────────────────────────
-function PainelDetalhes({ atendimentoId, conversaId, onTransferir, onFinalizar }: {
-  atendimentoId: number; conversaId: number; onTransferir: () => void; onFinalizar: () => void;
-}) {
+function PainelDetalhes({ atendimentoId, conversaId }: { atendimentoId: number; conversaId: number }) {
   const [novaNotaTexto, setNovaNotaTexto] = useState("");
   const [salvandoNota, setSalvandoNota] = useState(false);
 
@@ -459,14 +334,6 @@ function PainelDetalhes({ atendimentoId, conversaId, onTransferir, onFinalizar }
             <span>{atend.slaViolado ? "SLA violado" : `SLA: ${new Date(atend.slaLimite).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`}</span>
           </div>
         )}
-        <div className="flex gap-2 mt-2">
-          <Button size="sm" variant="outline" className="flex-1 h-7 text-xs gap-1" onClick={onTransferir}>
-            <Shuffle className="h-3 w-3" />Transferir
-          </Button>
-          <Button size="sm" className="flex-1 h-7 text-xs gap-1 bg-green-600 hover:bg-green-700" onClick={onFinalizar}>
-            <CheckCircle2 className="h-3 w-3" />Finalizar
-          </Button>
-        </div>
         <div className="mt-2">
           <Select value={atend.prioridade} onValueChange={(v) => atualizarPrioridadeMutation.mutate({ atendimentoId, prioridade: v as any })}>
             <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
@@ -872,11 +739,192 @@ function PainelSupervisor() {
   );
 }
 
+// ─── Campo de envio ───────────────────────────────────────────────────────────
+function CampoMensagem({ texto, setTexto, arquivo, setArquivo, onEnviar, mensagensRapidas, inputRef, desabilitado }: {
+  texto: string;
+  setTexto: (v: string) => void;
+  arquivo: File | null;
+  setArquivo: (f: File | null) => void;
+  onEnviar: () => void;
+  mensagensRapidas: any[];
+  inputRef: React.RefObject<HTMLTextAreaElement | null>;
+  desabilitado?: boolean;
+}) {
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const audioInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [indiceSugestao, setIndiceSugestao] = useState(0);
+
+  // Cresce com o texto até ~6 linhas
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [texto, inputRef]);
+
+  const previaImagem = useMemo(() => (arquivo && arquivo.type.startsWith("image/") ? URL.createObjectURL(arquivo) : null), [arquivo]);
+  useEffect(() => () => { if (previaImagem) URL.revokeObjectURL(previaImagem); }, [previaImagem]);
+
+  // Mensagens rápidas: "/" e parte do atalho ou do título
+  const sugestoes = texto.startsWith("/") && !texto.includes(" ")
+    ? mensagensRapidas.filter((mr) => {
+        const q = texto.slice(1).toLowerCase();
+        return String(mr.atalho ?? "").toLowerCase().replace(/^\//, "").startsWith(q) || String(mr.titulo ?? "").toLowerCase().includes(q);
+      }).slice(0, 6)
+    : [];
+  useEffect(() => setIndiceSugestao(0), [texto]);
+
+  const escolher = (mr: any) => { setTexto(mr.conteudo); inputRef.current?.focus(); };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (sugestoes.length > 0) {
+      if (e.key === "ArrowDown") { e.preventDefault(); setIndiceSugestao((i) => (i + 1) % sugestoes.length); return; }
+      if (e.key === "ArrowUp") { e.preventDefault(); setIndiceSugestao((i) => (i - 1 + sugestoes.length) % sugestoes.length); return; }
+      if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); escolher(sugestoes[indiceSugestao] ?? sugestoes[0]); return; }
+      if (e.key === "Escape") { e.preventDefault(); setTexto(""); return; }
+    }
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); onEnviar(); }
+  };
+
+  const escolherArquivo = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    if (f.size > 16 * 1024 * 1024) { toast.error("Arquivo muito grande. Limite: 16 MB"); return; }
+    setArquivo(f);
+    inputRef.current?.focus();
+  };
+
+  const podeEnviar = !desabilitado && (!!texto.trim() || !!arquivo);
+
+  return (
+    <div className="border-t bg-background shrink-0">
+      {arquivo && (
+        <div className="px-3 pt-2 flex items-center gap-2">
+          <div className="flex items-center gap-2 bg-muted rounded-lg px-2 py-1.5 flex-1 min-w-0">
+            {previaImagem
+              ? <img src={previaImagem} alt="" className="h-10 w-10 rounded object-cover shrink-0" />
+              : <span className="h-10 w-10 rounded bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">{arquivo.type.startsWith("audio/") ? <Mic className="h-4 w-4" /> : <FileText className="h-4 w-4" />}</span>}
+            <div className="min-w-0">
+              <p className="text-xs font-medium truncate">{arquivo.name}</p>
+              <p className="text-[11px] text-muted-foreground">{(arquivo.size / 1024 / 1024).toFixed(arquivo.size > 1024 * 1024 ? 1 : 2)} MB · escreva uma legenda se quiser</p>
+            </div>
+          </div>
+          <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Remover arquivo" onClick={() => setArquivo(null)}>
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
+      <div className="flex items-end gap-1.5 p-2.5">
+        <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={escolherArquivo} />
+        <input ref={audioInputRef} type="file" accept="audio/*" className="hidden" onChange={escolherArquivo} />
+        <input ref={fileInputRef} type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.zip,.csv,.odt,.ods" className="hidden" onChange={escolherArquivo} />
+
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-10 w-10 rounded-full shrink-0 text-muted-foreground" aria-label="Mensagens rápidas">
+                  <Zap className="h-5 w-5" />
+                </Button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent>Mensagens rápidas (ou digite /)</TooltipContent>
+          </Tooltip>
+          <DropdownMenuContent side="top" align="start" className="w-80 max-h-72 overflow-y-auto">
+            <DropdownMenuLabel className="text-xs">Mensagens rápidas</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {mensagensRapidas.length === 0 ? (
+              <div className="px-3 py-2 text-xs text-muted-foreground">Nenhuma mensagem rápida cadastrada.</div>
+            ) : mensagensRapidas.map((mr) => (
+              <DropdownMenuItem key={mr.id} onClick={() => escolher(mr)} className="flex flex-col items-start gap-0.5 cursor-pointer">
+                <span className="text-xs"><span className="font-medium text-primary">{mr.atalho}</span> <span className="text-muted-foreground">{mr.titulo}</span></span>
+                <span className="text-[11px] text-muted-foreground line-clamp-2 w-full">{mr.conteudo}</span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-10 w-10 rounded-full shrink-0 text-muted-foreground" aria-label="Anexar arquivo">
+                  <Paperclip className="h-5 w-5" />
+                </Button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent>Anexar (ou cole / arraste o arquivo)</TooltipContent>
+          </Tooltip>
+          <DropdownMenuContent side="top" align="start" className="w-44">
+            <DropdownMenuItem onClick={() => imageInputRef.current?.click()} className="gap-2 cursor-pointer">
+              <span className="w-7 h-7 rounded-full bg-purple-100 flex items-center justify-center"><ImageIcon className="h-3.5 w-3.5 text-purple-600" /></span>
+              Foto / imagem
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => fileInputRef.current?.click()} className="gap-2 cursor-pointer">
+              <span className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center"><FileText className="h-3.5 w-3.5 text-blue-600" /></span>
+              Documento / PDF
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => audioInputRef.current?.click()} className="gap-2 cursor-pointer">
+              <span className="w-7 h-7 rounded-full bg-orange-100 flex items-center justify-center"><Mic className="h-3.5 w-3.5 text-orange-600" /></span>
+              Áudio
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <div className="relative flex-1 min-w-0">
+          {sugestoes.length > 0 && (
+            <div className="absolute bottom-full left-0 mb-2 w-full max-w-lg rounded-lg border bg-popover shadow-lg p-1 z-20" role="listbox" aria-label="Mensagens rápidas">
+              {sugestoes.map((mr: any, i: number) => (
+                <button key={mr.id} type="button" role="option" aria-selected={i === indiceSugestao}
+                  className={cn("w-full text-left rounded px-2 py-1.5 text-xs hover:bg-muted", i === indiceSugestao && "bg-muted")}
+                  onMouseEnter={() => setIndiceSugestao(i)}
+                  onMouseDown={(ev) => { ev.preventDefault(); escolher(mr); }}>
+                  <span className="font-medium text-primary">{mr.atalho}</span> <span className="text-muted-foreground">{mr.titulo}</span>
+                  <span className="block truncate text-muted-foreground">{mr.conteudo}</span>
+                </button>
+              ))}
+              <p className="px-2 pt-1 text-[10px] text-muted-foreground">↑ ↓ para escolher · Enter ou Tab para usar · Esc para sair</p>
+            </div>
+          )}
+          <Textarea
+            ref={inputRef}
+            rows={1}
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            onKeyDown={onKeyDown}
+            onPaste={(e) => {
+              const f = Array.from(e.clipboardData.files ?? [])[0];
+              if (!f) return;
+              e.preventDefault();
+              if (f.size > 16 * 1024 * 1024) { toast.error("Arquivo muito grande. Limite: 16 MB"); return; }
+              setArquivo(f);
+            }}
+            disabled={desabilitado}
+            placeholder={arquivo ? "Legenda (opcional)" : "Mensagem (digite / para respostas rápidas)"}
+            title="Enter envia · Shift+Enter quebra a linha"
+            aria-label="Mensagem"
+            className="min-h-10 max-h-40 resize-none rounded-2xl bg-muted border-0 shadow-none focus-visible:ring-1 focus-visible:ring-emerald-500 py-2.5 px-4 text-sm leading-5"
+          />
+        </div>
+
+        <Button onClick={onEnviar} disabled={!podeEnviar} size="icon" aria-label="Enviar"
+          className="h-10 w-10 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shrink-0 disabled:bg-muted disabled:text-muted-foreground">
+          <Send className="h-4 w-4" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 // ─── Página Principal ─────────────────────────────────────────────────────────
+const LIMITE_MSGS = 50;
+
 export default function Atendimento() {
   const { user } = useAuth();
 
-  // Modo de visualização da coluna esquerda
+  // Aba da coluna esquerda
   const [abaSelecionada, setAbaSelecionada] = useState<"meus" | "fila" | "automatico" | "supervisor" | "grupos">("meus");
 
   // Estado da aba de grupos
@@ -887,25 +935,23 @@ export default function Atendimento() {
   const [buscaGrupo, setBuscaGrupo] = useState("");
   const messagesGrupoEndRef = useRef<HTMLDivElement>(null);
 
-  // Atendimento selecionado (modo "meus" e "fila")
-  const [atendimentoSelecionado, setAtendimentoSelecionado] = useState<Atendimento | null>(null);
-
+  // Conversa aberta: de "meus" (atendendo) ou da fila/bot (só olhando, antes de assumir)
+  const [selecao, setSelecao] = useState<{ atend: Atendimento; origem: Origem } | null>(null);
 
   const [texto, setTexto] = useState("");
-  const [enviando, setEnviando] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [arquivoSelecionado, setArquivoSelecionado] = useState<File | null>(null);
-  const [mensagensOtimistas, setMensagensOtimistas] = useState<any[]>([]);
+  const [mensagensOtimistas, setMensagensOtimistas] = useState<MensagemChat[]>([]);
   const [modalTransferencia, setModalTransferencia] = useState(false);
   const [modalFinalizacao, setModalFinalizacao] = useState(false);
   const [novaConversaAberta, setNovaConversaAberta] = useState(false);
   const [buscaConversa, setBuscaConversa] = useState("");
+  const [limiteMsgs, setLimiteMsgs] = useState(LIMITE_MSGS);
+  const [painelAberto, setPainelAberto] = useState(() => lerPreferencia("atendimento.painel", true));
+  const [somLigado, setSomLigado] = useState(() => lerPreferencia("atendimento.som", true));
+  const [arrastando, setArrastando] = useState(false);
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const imageInputRef = useRef<HTMLInputElement>(null);
-  const audioInputRef = useRef<HTMLInputElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // ─── Queries ─────────────────────────────────────────────────────────────────
   const { data: meuStatus, refetch: refetchStatus } = trpc.atendimento.meuStatusOperador.useQuery();
@@ -918,7 +964,7 @@ export default function Atendimento() {
   const { data: instancias = [] } = trpc.whatsapp.listarInstancias.useQuery(undefined, { refetchInterval: 30000 });
 
   // Grupos da aba de grupos — via Evolution (para lista de grupos disponíveis)
-  const { data: gruposDaInstancia = [], isLoading: loadingGrupos } =
+  const { data: gruposDaInstancia = [] } =
     trpc.whatsapp.listarGrupos.useQuery(
       { instanciaId: instanciaGrupoId ?? 0, pageSize: 200 },
       { enabled: !!instanciaGrupoId && abaSelecionada === "grupos" }
@@ -966,16 +1012,21 @@ export default function Atendimento() {
     onError: (e) => toast.error("Erro ao enviar: " + e.message),
   });
 
-
-
-  // Mensagens do atendimento selecionado
+  // Dados atualizados da conversa aberta (as listas são recarregadas a cada 3 s)
+  const listaDaOrigem = (o: Origem) => (o === "meus" ? meusAtendimentos : o === "fila" ? fila : automaticos) as Atendimento[];
+  const atendimentoSelecionado: Atendimento | null = selecao
+    ? listaDaOrigem(selecao.origem).find((a) => a.id === selecao.atend.id) ?? selecao.atend
+    : null;
+  const origemAtiva: Origem | null = selecao?.origem ?? null;
+  const atendendo = origemAtiva === "meus";
   const conversaIdAtiva = atendimentoSelecionado?.conversaId;
+  // A conversa aberta só aparece na aba de onde veio
+  const chatAtivo = !!atendimentoSelecionado && abaSelecionada === origemAtiva;
 
-  const { data: mensagens = [], refetch: refetchMensagens } = trpc.whatsapp.listarMensagens.useQuery(
-    { conversaId: conversaIdAtiva ?? 0 },
-    { enabled: !!conversaIdAtiva, refetchInterval: 3000 }
+  const { data: mensagens = [], refetch: refetchMensagens, isLoading: carregandoMensagens } = trpc.whatsapp.listarMensagens.useQuery(
+    { conversaId: conversaIdAtiva ?? 0, limit: limiteMsgs },
+    { enabled: !!conversaIdAtiva, refetchInterval: 3000, placeholderData: (anterior) => anterior }
   );
-
 
   // ─── Mutations ────────────────────────────────────────────────────────────────
   const atualizarStatusMutation = trpc.atendimento.atualizarStatusOperador.useMutation({
@@ -988,21 +1039,21 @@ export default function Atendimento() {
     onSuccess: async (_data, variables) => {
       toast.success("Atendimento assumido!");
       setAbaSelecionada("meus");
-      // Remove otimisticamente da lista local antes do refetch
-      // Invalida e refaz as queries com pequeno delay para garantir que o banco confirmou
-      setTimeout(async () => {
-        await utils.atendimento.filaAtendimento.invalidate();
-        await utils.atendimento.meusAtendimentos.invalidate();
-        refetchFila();
-        refetchMeus().then(({ data }) => {
-          const assumido = (data as Atendimento[] | undefined)?.find(a => a.id === variables.atendimentoId);
-          if (assumido) setAtendimentoSelecionado(assumido);
-        });
-      }, 500);
+      await Promise.all([utils.atendimento.filaAtendimento.invalidate(), utils.atendimento.automaticosAtendimento.invalidate()]);
+      refetchFila();
+      const { data } = await refetchMeus();
+      const assumido = (data as Atendimento[] | undefined)?.find(a => a.id === variables.atendimentoId);
+      if (assumido) {
+        setSelecao({ atend: assumido, origem: "meus" });
+        setTimeout(() => inputRef.current?.focus(), 50);
+      }
     },
     onError: (e) => toast.error("Erro: " + e.message),
   });
 
+  const marcarLidaMutation = trpc.whatsapp.marcarLida.useMutation({
+    onSuccess: () => utils.atendimento.meusAtendimentos.invalidate(),
+  });
 
   const enviarMutation = trpc.whatsapp.enviarMensagem.useMutation({
     onSuccess: () => { refetchMensagens(); },
@@ -1014,21 +1065,67 @@ export default function Atendimento() {
   });
 
   // ─── Efeitos ──────────────────────────────────────────────────────────────────
+  // Troca de conversa: volta ao tamanho normal do histórico e limpa o rascunho de anexo
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [mensagens, mensagensOtimistas]);
+    setLimiteMsgs(LIMITE_MSGS);
+    setMensagensOtimistas([]);
+    setArquivoSelecionado(null);
+  }, [conversaIdAtiva]);
 
   // Limpa mensagens otimistas que já chegaram via polling
   useEffect(() => {
     if (mensagensOtimistas.length === 0) return;
     setMensagensOtimistas(prev =>
-      prev.filter(ot => !ot._erro && !(mensagens as any[]).some(
-        (m: any) => m.conteudo === ot.conteudo && m.direction === "out" && !ot._erro
+      prev.filter(ot => ot._erro || !(mensagens as any[]).some(
+        (m: any) => m.direction === "out" && (m.conteudo ?? null) === (ot.conteudo ?? null) && (m.nomeArquivo ?? null) === (ot.nomeArquivo ?? null)
       ))
     );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mensagens]);
 
+  // Conversa aberta (atendendo): zera as não lidas
+  const naoLidasAtivas = Number(atendimentoSelecionado?.naoLidas ?? 0);
+  useEffect(() => {
+    if (!chatAtivo || !atendendo || !conversaIdAtiva || naoLidasAtivas === 0 || marcarLidaMutation.isPending) return;
+    marcarLidaMutation.mutate({ conversaId: conversaIdAtiva });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatAtivo, atendendo, conversaIdAtiva, naoLidasAtivas]);
+
+  // Pendências: título da aba do navegador e aviso sonoro
+  const meusLista = meusAtendimentos as Atendimento[];
+  const filaLista = fila as Atendimento[];
+  const naoLidasTotal = meusLista.reduce((s, a) => s + Number(a.naoLidas ?? 0), 0);
+  const pendentes = filaLista.length + naoLidasTotal;
+  useEffect(() => {
+    const base = "Central de Atendimento";
+    document.title = pendentes > 0 ? `(${pendentes}) ${base}` : base;
+  }, [pendentes]);
+  useEffect(() => () => { document.title = "Central de Atendimento"; }, []);
+
+  const anterioresRef = useRef<{ fila: Set<number>; naoLidas: Map<number, number> } | null>(null);
+  useEffect(() => {
+    const atual = {
+      fila: new Set(filaLista.map((a) => a.id)),
+      naoLidas: new Map(meusLista.map((a) => [a.conversaId, Number(a.naoLidas ?? 0)])),
+    };
+    const antes = anterioresRef.current;
+    anterioresRef.current = atual;
+    if (!antes || !somLigado) return;
+    const novaNaFila = Array.from(atual.fila).some((id) => !antes.fila.has(id));
+    const novaMensagem = Array.from(atual.naoLidas).some(([conversaId, n]) => {
+      const olhandoAgora = chatAtivo && atendendo && conversaId === conversaIdAtiva && document.hasFocus();
+      return !olhandoAgora && n > (antes.naoLidas.get(conversaId) ?? 0);
+    });
+    if (novaNaFila || novaMensagem) tocarAviso();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filaLista, meusLista]);
+
   // ─── Handlers ─────────────────────────────────────────────────────────────────
+  const abrir = (atend: Atendimento, origem: Origem) => {
+    setSelecao({ atend, origem });
+    if (origem === "meus") setTimeout(() => inputRef.current?.focus(), 50);
+  };
+
   const handleEnviarOtimista = useCallback(async (
     conversaId: number,
     tipo: string,
@@ -1039,11 +1136,10 @@ export default function Atendimento() {
   ) => {
     try {
       await enviarMutation.mutateAsync({ conversaId, tipo: tipo as any, conteudo, mediaUrl, nomeArquivo });
-      // Remove da lista otimista após sucesso (o polling vai trazer a mensagem real)
       setMensagensOtimistas(prev => prev.filter(m => m._tempId !== tempId));
       refetchMensagens();
     } catch (e: any) {
-      // Marca como erro
+      toast.error(e?.message ? `Não enviada: ${e.message}` : "Mensagem não enviada");
       setMensagensOtimistas(prev =>
         prev.map(m => m._tempId === tempId ? { ...m, _otimista: false, _erro: true } : m)
       );
@@ -1052,13 +1148,13 @@ export default function Atendimento() {
 
   const handleEnviar = useCallback(async () => {
     const conversaId = atendimentoSelecionado?.conversaId;
-    if (!conversaId) return;
+    if (!conversaId || !atendendo) return;
 
     if (arquivoSelecionado) {
       const tipo = arquivoSelecionado.type.startsWith("image/") ? "image" : arquivoSelecionado.type.startsWith("audio/") ? "audio" : "document";
       const tempId = `temp-${Date.now()}-${Math.random()}`;
       const previewUrl = tipo === "image" ? URL.createObjectURL(arquivoSelecionado) : undefined;
-      const msgOtimista = {
+      setMensagensOtimistas(prev => [...prev, {
         _tempId: tempId, _otimista: true, _erro: false,
         id: tempId, direction: "out", tipo,
         conteudo: texto.trim() || undefined,
@@ -1066,9 +1162,7 @@ export default function Atendimento() {
         nomeArquivo: arquivoSelecionado.name,
         createdAt: new Date().toISOString(),
         status: "enviando",
-      };
-      setMensagensOtimistas(prev => [...prev, msgOtimista]);
-      // Libera o campo imediatamente
+      }]);
       const arquivoParaEnviar = arquivoSelecionado;
       const textoCaption = texto.trim();
       setArquivoSelecionado(null);
@@ -1088,6 +1182,7 @@ export default function Atendimento() {
         setUploadProgress(0);
       } catch {
         setUploadProgress(0);
+        toast.error("Não foi possível enviar o arquivo");
         setMensagensOtimistas(prev =>
           prev.map(m => m._tempId === tempId ? { ...m, _otimista: false, _erro: true } : m)
         );
@@ -1098,130 +1193,141 @@ export default function Atendimento() {
     if (!texto.trim()) return;
     const tempId = `temp-${Date.now()}-${Math.random()}`;
     const textoParaEnviar = texto.trim();
-    const msgOtimista = {
+    setMensagensOtimistas(prev => [...prev, {
       _tempId: tempId, _otimista: true, _erro: false,
       id: tempId, direction: "out", tipo: "text",
       conteudo: textoParaEnviar,
       createdAt: new Date().toISOString(),
       status: "enviando",
-    };
-    setMensagensOtimistas(prev => [...prev, msgOtimista]);
-    // Libera o campo imediatamente
+    }]);
     setTexto("");
     inputRef.current?.focus();
     handleEnviarOtimista(conversaId, "text", textoParaEnviar, undefined, undefined, tempId);
-  }, [texto, atendimentoSelecionado, arquivoSelecionado, handleEnviarOtimista]);
+  }, [texto, atendimentoSelecionado, atendendo, arquivoSelecionado, handleEnviarOtimista, uploadMidiaMutation]);
 
-  const handleReenviar = useCallback((msgErro: any) => {
+  const handleReenviar = useCallback((msgErro: MensagemChat) => {
     const conversaId = atendimentoSelecionado?.conversaId;
     if (!conversaId) return;
-    // Volta para estado enviando
     setMensagensOtimistas(prev =>
       prev.map(m => m._tempId === msgErro._tempId ? { ...m, _otimista: true, _erro: false } : m)
     );
-    handleEnviarOtimista(conversaId, msgErro.tipo, msgErro.conteudo, msgErro.mediaUrl, msgErro.nomeArquivo, msgErro._tempId);
+    handleEnviarOtimista(conversaId, msgErro.tipo, msgErro.conteudo ?? undefined, msgErro.mediaUrl ?? undefined, msgErro.nomeArquivo ?? undefined, msgErro._tempId);
   }, [atendimentoSelecionado, handleEnviarOtimista]);
 
-  // Mensagens rápidas pelo atalho: digite "/" e parte do atalho ou do título
-  const sugestoesRapidas = texto.startsWith("/") && !texto.includes(" ")
-    ? (mensagensRapidas as any[]).filter((mr) => {
-        const q = texto.slice(1).toLowerCase();
-        return String(mr.atalho ?? "").toLowerCase().replace(/^\//, "").startsWith(q) || String(mr.titulo ?? "").toLowerCase().includes(q);
-      }).slice(0, 6)
-    : [];
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if ((e.key === "Enter" || e.key === "Tab") && sugestoesRapidas.length > 0) { e.preventDefault(); setTexto(sugestoesRapidas[0].conteudo); return; }
-    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleEnviar(); }
+  const filtrar = (lista: Atendimento[]) => {
+    const q = buscaConversa.trim().toLowerCase();
+    if (!q) return lista;
+    const digitos = q.replace(/\D/g, "");
+    return lista.filter((a) =>
+      (a.nomeContato ?? "").toLowerCase().includes(q) ||
+      (a.devedorNome ?? "").toLowerCase().includes(q) ||
+      (digitos.length >= 3 && (a.telefone ?? "").includes(digitos)) ||
+      a.protocolo.toLowerCase().includes(q)
+    );
   };
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 16 * 1024 * 1024) { toast.error("Arquivo muito grande. Limite: 16 MB"); return; }
-    setArquivoSelecionado(file);
-    e.target.value = "";
-  };
-
-  const atendimentosFiltrados = (meusAtendimentos as Atendimento[]).filter(a =>
-    !buscaConversa || (a.nomeContato?.toLowerCase().includes(buscaConversa.toLowerCase())) ||
-    (a.telefone?.includes(buscaConversa)) || (a.protocolo.toLowerCase().includes(buscaConversa.toLowerCase()))
-  );
 
   const statusAtual = meuStatus?.status ?? "offline";
   const stConf = statusOperadorConfig[statusAtual] ?? statusOperadorConfig.offline;
+  const nomeAtivo = atendimentoSelecionado ? nomeDoContato(atendimentoSelecionado) : "";
+  const mensagensChat = [...(mensagens as unknown as MensagemChat[]), ...mensagensOtimistas];
 
-  // Determina se há chat ativo para mostrar
-  const chatAtivo = !!atendimentoSelecionado;
-  const nomeAtivo = atendimentoSelecionado?.nomeContato || atendimentoSelecionado?.telefone;
-  const telefoneAtivo = atendimentoSelecionado?.telefone;
+  const abas = [
+    { key: "meus", label: "Meus", count: meusLista.length, destaque: naoLidasTotal > 0 },
+    { key: "fila", label: "Fila", count: filaLista.length, destaque: filaLista.length > 0 },
+    { key: "automatico", label: "Bot", count: (automaticos as any[]).length, destaque: false },
+    { key: "grupos", label: "Grupos", count: null, destaque: false },
+    { key: "supervisor", label: "Painel", count: null, destaque: false },
+  ] as const;
 
   return (
     <div className="flex h-full bg-background overflow-hidden">
 
-
       {/* ── Coluna 1: Lista de atendimentos ─────────────────────────────────────── */}
-      <div className="w-80 flex flex-col border-r shrink-0">
+      <div className="w-[300px] xl:w-80 flex flex-col border-r shrink-0">
         {/* Header do operador */}
-        <div className="p-3 border-b bg-muted/20">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2">
-              <div className="relative">
-                <Avatar className="h-8 w-8">
-                  <AvatarFallback className="text-xs bg-primary text-primary-foreground">{initials(user?.name)}</AvatarFallback>
-                </Avatar>
-                <div className={cn("absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-background", stConf.color)} />
-              </div>
-              <div>
-                <p className="text-sm font-medium">{user?.name}</p>
-                <p className="text-xs text-muted-foreground">{stConf.label}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1">
-              {/* Botão Nova Conversa */}
+        <div className="px-3 pt-3 pb-2 border-b bg-muted/20 space-y-2">
+          <div className="flex items-center justify-between">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" className="flex items-center gap-2 rounded-lg px-1 py-0.5 hover:bg-muted text-left min-w-0" aria-label="Mudar meu status">
+                  <span className="relative shrink-0">
+                    <Avatar className="h-8 w-8">
+                      <AvatarFallback className="text-xs bg-primary text-primary-foreground">{initials(user?.name)}</AvatarFallback>
+                    </Avatar>
+                    <span className={cn("absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-background", stConf.color)} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium truncate">{user?.name}</span>
+                    <span className="flex items-center gap-0.5 text-xs text-muted-foreground">{stConf.label}<ChevronDown className="h-3 w-3" /></span>
+                  </span>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuLabel className="text-xs">Meu status</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {(["online", "ausente", "ocupado", "offline"] as const).map((s) => (
+                  <DropdownMenuItem key={s} onClick={() => atualizarStatusMutation.mutate({ status: s })} className="gap-2 text-sm">
+                    <div className={cn("w-2.5 h-2.5 rounded-full", statusOperadorConfig[s].color)} />
+                    {statusOperadorConfig[s].label}
+                    {statusAtual === s && <Check className="h-3 w-3 ml-auto" />}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <div className="flex items-center gap-0.5 shrink-0">
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 text-green-600 hover:text-green-700 hover:bg-green-50" onClick={() => setNovaConversaAberta(true)}>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" aria-label={somLigado ? "Desligar aviso sonoro" : "Ligar aviso sonoro"}
+                    onClick={() => { const v = !somLigado; setSomLigado(v); gravarPreferencia("atendimento.som", v); if (v) tocarAviso(); }}>
+                    {somLigado ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{somLigado ? "Aviso sonoro ligado" : "Aviso sonoro desligado"}</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50" aria-label="Nova conversa" onClick={() => setNovaConversaAberta(true)}>
                     <Plus className="h-4 w-4" />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Nova Conversa</TooltipContent>
+                <TooltipContent>Nova conversa</TooltipContent>
               </Tooltip>
-              {/* Status do operador */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-8 w-8"><MoreVertical className="h-4 w-4" /></Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuLabel className="text-xs">Meu status</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  {(["online", "ausente", "ocupado", "offline"] as const).map((s) => (
-                    <DropdownMenuItem key={s} onClick={() => atualizarStatusMutation.mutate({ status: s })} className="gap-2 text-sm">
-                      <div className={cn("w-2.5 h-2.5 rounded-full", statusOperadorConfig[s].color)} />
-                      {statusOperadorConfig[s].label}
-                      {statusAtual === s && <Check className="h-3 w-3 ml-auto" />}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
+              {user?.role === "admin" && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Configurações do atendimento"><Settings className="h-4 w-4" /></Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem asChild><Link href="/configuracoes/atendimento" className="cursor-pointer">Mensagens rápidas, etiquetas e departamentos</Link></DropdownMenuItem>
+                    <DropdownMenuItem asChild><Link href="/configuracoes/fluxos" className="cursor-pointer">Fluxos do bot</Link></DropdownMenuItem>
+                    <DropdownMenuItem asChild><Link href="/configuracoes/whatsapp" className="cursor-pointer">Instâncias do WhatsApp</Link></DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </div>
           </div>
 
+          {statusAtual !== "online" && (
+            <div className="flex items-center gap-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 px-2.5 py-1.5">
+              <span className="text-[11px] text-amber-900 dark:text-amber-200 flex-1">Você está <strong>{stConf.label.toLowerCase()}</strong>: a fila não te passa atendimentos.</span>
+              <Button size="sm" className="h-6 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => atualizarStatusMutation.mutate({ status: "online" })}>Ficar online</Button>
+            </div>
+          )}
+
           {/* Abas */}
-          <div className="flex gap-1 flex-wrap">
-            {([
-              { key: "meus", label: "Meus", count: meusAtendimentos.length },
-              { key: "fila", label: "Fila", count: fila.length },
-              { key: "automatico", label: "Automático", count: automaticos.length },
-              { key: "grupos", label: "Grupos", count: null },
-              { key: "supervisor", label: "Supervisão", count: null },
-            ] as const).map((aba) => (
-              <button key={aba.key} onClick={() => setAbaSelecionada(aba.key)}
+          <div className="grid grid-cols-5 gap-0.5 rounded-lg bg-muted p-0.5" role="tablist">
+            {abas.map((aba) => (
+              <button key={aba.key} type="button" role="tab" aria-selected={abaSelecionada === aba.key} onClick={() => setAbaSelecionada(aba.key)}
                 className={cn(
-                  "flex-1 text-xs py-1.5 rounded-lg font-medium transition-colors min-w-[60px]",
-                  abaSelecionada === aba.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
+                  "relative text-xs py-1.5 rounded-md font-medium transition-colors flex items-center justify-center gap-1",
+                  abaSelecionada === aba.key ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
                 )}>
                 {aba.label}
                 {aba.count !== null && aba.count > 0 && (
-                  <span className={cn("ml-1 px-1 rounded-full text-[10px]", abaSelecionada === aba.key ? "bg-white/20" : "bg-muted-foreground/20")}>{aba.count}</span>
+                  <span className={cn(
+                    "min-w-4 h-4 px-1 rounded-full text-[10px] leading-4 font-semibold",
+                    aba.destaque ? "bg-emerald-600 text-white" : "bg-muted-foreground/15 text-muted-foreground",
+                  )}>{aba.count}</span>
                 )}
               </button>
             ))}
@@ -1229,14 +1335,19 @@ export default function Atendimento() {
 
           {/* Busca */}
           {(abaSelecionada === "meus" || abaSelecionada === "fila" || abaSelecionada === "automatico") && (
-            <div className="relative mt-2">
+            <div className="relative">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-              <Input placeholder="Buscar..." value={buscaConversa} onChange={(e) => setBuscaConversa(e.target.value)} className="pl-8 h-7 text-xs" />
+              <Input placeholder="Buscar nome, telefone ou protocolo" value={buscaConversa} onChange={(e) => setBuscaConversa(e.target.value)} className="pl-8 h-8 text-xs" />
+              {buscaConversa && (
+                <button type="button" aria-label="Limpar busca" onClick={() => setBuscaConversa("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
           )}
           {/* Seletor de instância para grupos */}
           {abaSelecionada === "grupos" && (
-            <div className="mt-2 space-y-1.5">
+            <div className="space-y-1.5">
               <Select value={instanciaGrupoId?.toString() ?? ""} onValueChange={(v) => { setInstanciaGrupoId(Number(v)); setGrupoSelecionado(null); }}>
                 <SelectTrigger className="h-7 text-xs">
                   <SelectValue placeholder="Selecionar instância..." />
@@ -1260,58 +1371,37 @@ export default function Atendimento() {
               )}
             </div>
           )}
-
         </div>
 
         {/* Lista */}
         <div className="flex-1 overflow-y-auto">
-          {/* Meus atendimentos */}
           {abaSelecionada === "meus" && (
-            <>
-              {atendimentosFiltrados.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-full text-center p-6">
-                  <Inbox className="h-10 w-10 text-muted-foreground/30 mb-3" />
-                  <p className="text-sm text-muted-foreground">Nenhum atendimento ativo</p>
-                  <p className="text-xs text-muted-foreground mt-1">Assuma atendimentos da fila</p>
-                </div>
-              ) : atendimentosFiltrados.map((a) => (
-                <CardAtendimentoAtivo key={a.id} atend={a} isSelected={atendimentoSelecionado?.id === a.id} onClick={() => setAtendimentoSelecionado(a)} />
-              ))}
-            </>
+            filtrar(meusLista).length === 0 ? (
+              <ListaVazia icone={<Inbox className="h-10 w-10" />} titulo={buscaConversa ? "Nada encontrado" : "Nenhum atendimento com você"}
+                texto={buscaConversa ? undefined : filaLista.length > 0 ? `Há ${filaLista.length} na fila esperando.` : "Assuma atendimentos na aba Fila."} />
+            ) : filtrar(meusLista).map((a) => (
+              <ItemConversa key={a.id} atend={a} origem="meus" selecionado={chatAtivo && atendimentoSelecionado?.id === a.id} onAbrir={() => abrir(a, "meus")} />
+            ))
           )}
 
-          {/* Fila */}
           {abaSelecionada === "fila" && (
-            <div className="p-3 space-y-2">
-              {(fila as Atendimento[]).length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-10 text-center">
-                  <CheckCircle2 className="h-10 w-10 text-green-400 mb-3" />
-                  <p className="text-sm text-muted-foreground">Fila vazia!</p>
-                </div>
-              ) : (fila as Atendimento[]).map((a) => (
-                <CardFila key={a.id} atend={a} onAssumir={(id) => assumirMutation.mutate({ atendimentoId: id })} />
-              ))}
-            </div>
+            filtrar(filaLista).length === 0 ? (
+              <ListaVazia icone={<CheckCircle2 className="h-10 w-10 text-emerald-500" />} titulo={buscaConversa ? "Nada encontrado" : "Fila vazia"} texto={buscaConversa ? undefined : "Ninguém esperando atendimento agora."} />
+            ) : filtrar(filaLista).map((a) => (
+              <ItemConversa key={a.id} atend={a} origem="fila" selecionado={chatAtivo && atendimentoSelecionado?.id === a.id}
+                onAbrir={() => abrir(a, "fila")} onAssumir={() => assumirMutation.mutate({ atendimentoId: a.id })}
+                assumindo={assumirMutation.isPending && assumirMutation.variables?.atendimentoId === a.id} />
+            ))
           )}
 
-          {/* Automático */}
           {abaSelecionada === "automatico" && (
-            <div className="p-3 space-y-2">
-              {(automaticos as any[]).length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-10 text-center">
-                  <div className="text-4xl mb-3">🤖</div>
-                  <p className="text-sm text-muted-foreground">Nenhum atendimento automático</p>
-                  <p className="text-xs text-muted-foreground mt-1">O bot não está respondendo nenhuma conversa</p>
-                </div>
-              ) : (automaticos as any[]).filter(a =>
-                !buscaConversa ||
-                (a.nomeContato ?? "").toLowerCase().includes(buscaConversa.toLowerCase()) ||
-                (a.telefone ?? "").includes(buscaConversa) ||
-                (a.protocolo ?? "").toLowerCase().includes(buscaConversa.toLowerCase())
-              ).map((a: any) => (
-                <CardAutomatico key={a.id} atend={a} onAssumir={(id) => assumirMutation.mutate({ atendimentoId: id })} />
-              ))}
-            </div>
+            filtrar(automaticos as Atendimento[]).length === 0 ? (
+              <ListaVazia icone={<Bot className="h-10 w-10" />} titulo={buscaConversa ? "Nada encontrado" : "O bot não está em nenhuma conversa"} texto={buscaConversa ? undefined : "Conversas que o bot está respondendo aparecem aqui."} />
+            ) : filtrar(automaticos as Atendimento[]).map((a) => (
+              <ItemConversa key={a.id} atend={a} origem="automatico" selecionado={chatAtivo && atendimentoSelecionado?.id === a.id}
+                onAbrir={() => abrir(a, "automatico")} onAssumir={() => assumirMutation.mutate({ atendimentoId: a.id })}
+                assumindo={assumirMutation.isPending && assumirMutation.variables?.atendimentoId === a.id} />
+            ))
           )}
 
           {/* Grupos */}
@@ -1388,16 +1478,15 @@ export default function Atendimento() {
             </div>
           )}
 
-          {/* Supervisão — placeholder */}
           {abaSelecionada === "supervisor" && (
             <div className="flex items-center justify-center h-full text-xs text-muted-foreground p-4 text-center">
-              Painel de supervisão exibido à direita
+              Painel de supervisão exibido ao lado
             </div>
           )}
         </div>
       </div>
 
-      {/* ── Coluna 3: Chat / Supervisão ──────────────────────────────────────── */}
+      {/* ── Coluna 2: Chat / Supervisão ──────────────────────────────────────── */}
       {abaSelecionada === "grupos" ? (
         <div className="flex-1 flex flex-col min-w-0">
           {!grupoSelecionado ? (
@@ -1512,191 +1601,159 @@ export default function Atendimento() {
         <div className="flex-1 flex flex-col min-w-0">
           <div className="flex items-center gap-2 px-4 py-3 border-b bg-background shrink-0">
             <BarChart2 className="h-5 w-5 text-primary" />
-            <h2 className="font-semibold">Painel de Supervisão em Tempo Real</h2>
+            <h2 className="font-semibold">Painel de supervisão em tempo real</h2>
           </div>
           <PainelSupervisor />
         </div>
-      ) : chatAtivo ? (
+      ) : chatAtivo && atendimentoSelecionado ? (
         <>
-          <div className="flex-1 flex flex-col min-w-0">
+          <div
+            className="relative flex-1 flex flex-col min-w-0"
+            onDragOver={(e) => { if (atendendo && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setArrastando(true); } }}
+            onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setArrastando(false); }}
+            onDrop={(e) => {
+              setArrastando(false);
+              if (!atendendo) return;
+              const f = e.dataTransfer.files?.[0];
+              if (!f) return;
+              e.preventDefault();
+              if (f.size > 16 * 1024 * 1024) { toast.error("Arquivo muito grande. Limite: 16 MB"); return; }
+              setArquivoSelecionado(f);
+              inputRef.current?.focus();
+            }}
+          >
             {/* Header do chat */}
-            <div className="flex items-center gap-3 px-4 py-3 border-b bg-background shrink-0">
-              <Avatar className="h-9 w-9">
-                <AvatarFallback className="bg-slate-200 text-slate-700 text-xs">
-                  {initials(nomeAtivo)}
+            <div className="flex items-center gap-3 px-4 py-2.5 border-b bg-background shrink-0">
+              <Avatar className="h-10 w-10">
+                <AvatarFallback className={cn("text-xs font-semibold", corAvatar(atendimentoSelecionado.telefone ?? nomeAtivo))}>
+                  {initials(atendimentoSelecionado.nomeContato || atendimentoSelecionado.devedorNome)}
                 </AvatarFallback>
               </Avatar>
               <div className="flex-1 min-w-0">
                 <p className="font-semibold text-sm truncate">{nomeAtivo}</p>
-                <div className="flex items-center gap-2">
-                  <p className="text-xs text-muted-foreground">{telefoneAtivo}</p>
-                  {atendimentoSelecionado && (
-                    <>
-                      <span className="text-xs font-mono text-muted-foreground">{atendimentoSelecionado.protocolo}</span>
-                      {atendimentoSelecionado.departamentoNome && (
-                        <Badge variant="outline" className="h-4 px-1.5 text-[10px]">{atendimentoSelecionado.departamentoNome}</Badge>
-                      )}
-                    </>
+                <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap text-xs text-muted-foreground">
+                  <span>{telefoneLegivel(atendimentoSelecionado.telefone)}</span>
+                  {atendimentoSelecionado.devedorNome && atendimentoSelecionado.devedorNome !== atendimentoSelecionado.nomeContato && (
+                    <span className="flex items-center gap-1"><User className="h-3 w-3" />{atendimentoSelecionado.devedorNome}</span>
+                  )}
+                  <span className="font-mono">{atendimentoSelecionado.protocolo}</span>
+                  {atendimentoSelecionado.departamentoNome && (
+                    <span className="flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: atendimentoSelecionado.departamentoCor ?? "#6366f1" }} />
+                      {atendimentoSelecionado.departamentoNome}
+                    </span>
                   )}
                 </div>
               </div>
-              {atendimentoSelecionado && (
-                <div className="flex items-center gap-1.5">
+              {atendendo ? (
+                <div className="flex items-center gap-1.5 shrink-0">
                   <Button variant="outline" size="sm" className="h-8 text-xs gap-1" onClick={() => setModalTransferencia(true)}>
                     <Shuffle className="h-3.5 w-3.5" />Transferir
                   </Button>
-                  <Button size="sm" className="h-8 text-xs gap-1.5 bg-red-500 hover:bg-red-600 text-white font-semibold px-3" onClick={() => setModalFinalizacao(true)}>
-                    <XCircle className="h-3.5 w-3.5" />Finalizar
+                  <Button size="sm" className="h-8 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => setModalFinalizacao(true)}>
+                    <CheckCircle2 className="h-3.5 w-3.5" />Finalizar
                   </Button>
-                </div>
-              )}
-            </div>
-
-            {/* Mensagens */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-1"
-              style={{ backgroundImage: "radial-gradient(circle, #e5e7eb 1px, transparent 1px)", backgroundSize: "20px 20px" }}>
-              {(mensagens as any[]).length === 0 && mensagensOtimistas.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-full text-center">
-                  <MessageCircle className="h-12 w-12 text-muted-foreground/20 mb-3" />
-                  <p className="text-sm text-muted-foreground">Nenhuma mensagem ainda</p>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" aria-label={painelAberto ? "Esconder painel do cliente" : "Mostrar painel do cliente"}
+                        onClick={() => { const v = !painelAberto; setPainelAberto(v); gravarPreferencia("atendimento.painel", v); }}>
+                        {painelAberto ? <PanelRightClose className="h-4 w-4" /> : <PanelRightOpen className="h-4 w-4" />}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{painelAberto ? "Esconder painel do cliente" : "Mostrar painel do cliente (débitos, notas, etiquetas)"}</TooltipContent>
+                  </Tooltip>
                 </div>
               ) : (
-                <>
-                  {(mensagens as any[]).map((msg) => (
-                    <div key={msg.id} className={cn("flex", msg.direction === "out" ? "justify-end" : "justify-start")}>
-                      <MsgBubble msg={msg} onReenviar={handleReenviar} />
-                    </div>
-                  ))}
-                  {mensagensOtimistas.map((msg) => (
-                    <div key={msg._tempId} className="flex justify-end">
-                      <MsgBubble msg={msg} onReenviar={handleReenviar} />
-                    </div>
-                  ))}
-                </>
+                <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="Fechar" onClick={() => setSelecao(null)}>
+                  <X className="h-4 w-4" />
+                </Button>
               )}
-              <div ref={messagesEndRef} />
             </div>
 
-            {/* Progresso de upload */}
+            <AreaMensagens
+              chave={conversaIdAtiva ?? 0}
+              mensagens={mensagensChat}
+              carregando={carregandoMensagens}
+              temMais={(mensagens as any[]).length >= limiteMsgs && limiteMsgs < 1000}
+              onCarregarAnteriores={() => setLimiteMsgs((n) => Math.min(n + 100, 1000))}
+              onReenviar={handleReenviar}
+            />
+
             {uploadProgress > 0 && (
               <div className="px-4 py-1 shrink-0"><Progress value={uploadProgress} className="h-1.5" /></div>
             )}
 
-            {/* Preview de arquivo */}
-            {arquivoSelecionado && (
-              <div className="px-4 py-2 border-t shrink-0 flex items-center gap-2">
-                <div className="flex items-center gap-2 bg-muted rounded-xl px-3 py-2 flex-1">
-                  <FileText className="h-4 w-4 text-blue-600 shrink-0" />
-                  <span className="text-xs truncate">{arquivoSelecionado.name}</span>
-                </div>
-                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setArquivoSelecionado(null)}>
-                  <X className="h-4 w-4" />
+            {atendendo ? (
+              <CampoMensagem
+                texto={texto}
+                setTexto={setTexto}
+                arquivo={arquivoSelecionado}
+                setArquivo={setArquivoSelecionado}
+                onEnviar={handleEnviar}
+                mensagensRapidas={mensagensRapidas as any[]}
+                inputRef={inputRef}
+              />
+            ) : (
+              <div className={cn(
+                "flex items-center gap-3 px-4 py-3 border-t shrink-0",
+                origemAtiva === "automatico" ? "bg-violet-50 dark:bg-violet-950/40" : "bg-emerald-50 dark:bg-emerald-950/30",
+              )}>
+                {origemAtiva === "automatico" ? <Bot className="h-5 w-5 text-violet-600 shrink-0" /> : <Eye className="h-5 w-5 text-emerald-700 shrink-0" />}
+                <p className="text-sm flex-1">
+                  {origemAtiva === "automatico"
+                    ? "O bot está atendendo esta conversa. Ao assumir, ele para de responder."
+                    : "Você está vendo a conversa. Assuma para responder o cliente."}
+                </p>
+                <Button
+                  disabled={assumirMutation.isPending}
+                  onClick={() => assumirMutation.mutate({ atendimentoId: atendimentoSelecionado.id })}
+                  className={cn("text-white", origemAtiva === "automatico" ? "bg-violet-600 hover:bg-violet-700" : "bg-emerald-600 hover:bg-emerald-700")}
+                >
+                  {assumirMutation.isPending ? <RefreshCw className="h-4 w-4 animate-spin mr-1.5" /> : null}
+                  {origemAtiva === "automatico" ? "Assumir do bot" : "Assumir atendimento"}
                 </Button>
               </div>
             )}
 
-            {/* Campo de envio */}
-            <div className="flex items-end gap-2 p-3 border-t bg-background shrink-0">
-              <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
-              <input ref={audioInputRef} type="file" accept="audio/*" className="hidden" onChange={handleFileChange} />
-              <input ref={fileInputRef} type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.zip" className="hidden" onChange={handleFileChange} />
-
-              {/* Mensagens rápidas */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-10 w-10 rounded-full shrink-0 text-muted-foreground">
-                    <Zap className="h-5 w-5" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent side="top" align="start" className="w-72 max-h-64 overflow-y-auto">
-                  <DropdownMenuLabel className="text-xs">Mensagens Rápidas</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  {(mensagensRapidas as any[]).length === 0 ? (
-                    <div className="px-3 py-2 text-xs text-muted-foreground">Nenhuma mensagem rápida cadastrada</div>
-                  ) : (mensagensRapidas as any[]).map((mr) => (
-                    <DropdownMenuItem key={mr.id} onClick={() => setTexto(mr.conteudo)} className="flex flex-col items-start gap-0.5 cursor-pointer">
-                      <span className="text-xs font-medium text-primary">{mr.atalho}</span>
-                      <span className="text-xs text-muted-foreground truncate w-full">{mr.titulo}</span>
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-
-              {/* Anexo */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-10 w-10 rounded-full shrink-0 text-muted-foreground">
-                    <Paperclip className="h-5 w-5" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent side="top" align="start" className="w-44">
-                  <DropdownMenuItem onClick={() => imageInputRef.current?.click()} className="gap-2 cursor-pointer">
-                    <div className="w-7 h-7 rounded-full bg-purple-100 flex items-center justify-center"><ImageIcon className="h-3.5 w-3.5 text-purple-600" /></div>
-                    Foto / Imagem
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => audioInputRef.current?.click()} className="gap-2 cursor-pointer">
-                    <div className="w-7 h-7 rounded-full bg-orange-100 flex items-center justify-center"><Mic className="h-3.5 w-3.5 text-orange-600" /></div>
-                    Áudio
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => fileInputRef.current?.click()} className="gap-2 cursor-pointer">
-                    <div className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center"><FileText className="h-3.5 w-3.5 text-blue-600" /></div>
-                    Documento
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-
-              <div className="relative flex-1 flex items-center gap-2 bg-muted rounded-2xl px-3 py-2">
-                {sugestoesRapidas.length > 0 && (
-                  <div className="absolute bottom-full left-0 mb-2 w-full max-w-md rounded-lg border bg-popover shadow-lg p-1 z-20" role="listbox" aria-label="Mensagens rápidas">
-                    {sugestoesRapidas.map((mr: any, i: number) => (
-                      <button key={mr.id} type="button" role="option" aria-selected={i === 0}
-                        className={cn("w-full text-left rounded px-2 py-1.5 text-xs hover:bg-muted", i === 0 && "bg-muted")}
-                        onMouseDown={(ev) => { ev.preventDefault(); setTexto(mr.conteudo); inputRef.current?.focus(); }}>
-                        <span className="font-medium text-primary">{mr.atalho}</span> <span className="text-muted-foreground">{mr.titulo}</span>
-                        <span className="block truncate text-muted-foreground">{mr.conteudo}</span>
-                      </button>
-                    ))}
-                    <p className="px-2 pt-1 text-[10px] text-muted-foreground">Enter ou Tab usa a primeira</p>
-                  </div>
-                )}
-                <Input ref={inputRef} value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={handleKeyDown}
-                  placeholder={arquivoSelecionado ? "Legenda (opcional)..." : "Digite uma mensagem ou / para mensagens rápidas..."}
-                  className="border-0 bg-transparent shadow-none focus-visible:ring-0 p-0 text-sm" />
+            {arrastando && (
+              <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 bg-emerald-600/10 border-2 border-dashed border-emerald-600 rounded-md pointer-events-none">
+                <Upload className="h-8 w-8 text-emerald-700" />
+                <p className="text-sm font-medium text-emerald-800">Solte o arquivo para anexar</p>
               </div>
-
-              <Button onClick={handleEnviar} disabled={!texto.trim() && !arquivoSelecionado}
-                size="icon" className="h-10 w-10 rounded-full bg-green-500 hover:bg-green-600 shrink-0">
-                <Send className="h-4 w-4" />
-              </Button>
-            </div>
+            )}
           </div>
 
-          {/* ── Coluna 4: Detalhes (apenas em atendimentos, não em conversas livres) */}
-          {atendimentoSelecionado && (
-            <div className="w-80 border-l flex flex-col shrink-0 bg-muted/10">
+          {/* ── Coluna 3: Detalhes do atendimento ── */}
+          {atendendo && painelAberto && (
+            <div className="w-72 2xl:w-80 border-l flex flex-col shrink-0 bg-muted/10">
               <PainelDetalhes
                 atendimentoId={atendimentoSelecionado.id}
                 conversaId={atendimentoSelecionado.conversaId}
-                onTransferir={() => setModalTransferencia(true)}
-                onFinalizar={() => setModalFinalizacao(true)}
               />
             </div>
           )}
         </>
       ) : (
         <div className="flex-1 flex flex-col items-center justify-center text-center p-8 bg-muted/10">
-          <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center mb-4">
-            <MessageCircle className="h-10 w-10 text-primary" />
+          <div className="w-20 h-20 rounded-full bg-emerald-600/10 flex items-center justify-center mb-4">
+            <MessageCircle className="h-10 w-10 text-emerald-700" />
           </div>
           <h3 className="text-lg font-semibold mb-1">Central de Atendimento</h3>
           <p className="text-sm text-muted-foreground max-w-xs">
-            {abaSelecionada === "fila" ? "Selecione um atendimento da fila para assumir."
-: "Selecione um atendimento na lista ao lado."}
+            {abaSelecionada === "fila" ? "Clique em um atendimento da fila para ver a conversa antes de assumir."
+              : abaSelecionada === "automatico" ? "Clique em uma conversa para acompanhar o que o bot está respondendo."
+              : "Escolha uma conversa na lista ao lado."}
           </p>
-          <div className="flex gap-2 mt-4">
-            <Button variant="outline" size="sm" className="gap-2" onClick={() => atualizarStatusMutation.mutate({ status: "online" })}>
-              <div className="w-2 h-2 rounded-full bg-green-500" />Ficar Online
-            </Button>
+          <div className="flex flex-wrap justify-center gap-2 mt-5 text-xs">
+            <button type="button" onClick={() => setAbaSelecionada("fila")} className="rounded-lg border bg-background px-3 py-2 hover:bg-muted">
+              <span className="block text-lg font-semibold text-foreground">{filaLista.length}</span>na fila
+            </button>
+            <button type="button" onClick={() => setAbaSelecionada("meus")} className="rounded-lg border bg-background px-3 py-2 hover:bg-muted">
+              <span className="block text-lg font-semibold text-foreground">{meusLista.filter((a) => a.aguardandoRespostaDesde).length}</span>esperando sua resposta
+            </button>
+            <button type="button" onClick={() => setAbaSelecionada("automatico")} className="rounded-lg border bg-background px-3 py-2 hover:bg-muted">
+              <span className="block text-lg font-semibold text-foreground">{(automaticos as any[]).length}</span>com o bot
+            </button>
           </div>
         </div>
       )}
@@ -1712,19 +1769,15 @@ export default function Atendimento() {
             await utils.atendimento.meusAtendimentos.invalidate();
             const { data } = await refetchMeus();
             const novo = (data as Atendimento[] | undefined)?.find(a => a.conversaId === conversa.id);
-            if (novo) {
-              setAtendimentoSelecionado(novo);
-              setAbaSelecionada("meus");
-            } else {
-              setAbaSelecionada("meus");
-            }
+            setAbaSelecionada("meus");
+            if (novo) abrir(novo, "meus");
           }, 800);
         }}
       />
-      {atendimentoSelecionado && (
+      {atendimentoSelecionado && atendendo && (
         <>
-          <ModalTransferencia atendimentoId={atendimentoSelecionado.id} open={modalTransferencia} onClose={() => setModalTransferencia(false)} onSuccess={() => { refetchMeus(); setAtendimentoSelecionado(null); }} />
-          <ModalFinalizacao atendimentoId={atendimentoSelecionado.id} open={modalFinalizacao} onClose={() => setModalFinalizacao(false)} onSuccess={() => { refetchMeus(); setAtendimentoSelecionado(null); }} />
+          <ModalTransferencia atendimentoId={atendimentoSelecionado.id} open={modalTransferencia} onClose={() => setModalTransferencia(false)} onSuccess={() => { refetchMeus(); setSelecao(null); }} />
+          <ModalFinalizacao atendimentoId={atendimentoSelecionado.id} open={modalFinalizacao} onClose={() => setModalFinalizacao(false)} onSuccess={() => { refetchMeus(); setSelecao(null); }} />
         </>
       )}
     </div>
