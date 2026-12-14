@@ -55,6 +55,7 @@ export const ConteudoNoSchema = z.discriminatedUnion("tipo", [
   z.object({
     tipo: z.literal("identificar_devedor"),
     usarTelefone: z.boolean().optional(),
+    pedirUnidade: z.boolean().optional(),
     mensagemCpf: texto().optional(),
     mensagemUnidade: texto().optional(),
     mensagemIdentificado: texto().optional(),

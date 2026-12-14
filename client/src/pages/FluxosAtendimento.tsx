@@ -192,7 +192,7 @@ export default function FluxosAtendimento() {
               {!form.id && (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {([
-                    ["boleto_cpf", "Boleto com CPF", "Em botões: CPF + unidade, 2ª via com copiar código/Pix, já paguei, negociar"],
+                    ["boleto_cpf", "Boleto com CPF", "Em botões: CPF, 2ª via com copiar código/Pix, já paguei, negociar"],
                     ["autoatendimento_cobranca", "Autoatendimento de cobrança", "Débitos, 2ª via, acordo e atendente; reconhece pelo telefone"],
                     ["vazio", "Em branco", "Só o passo de Início"],
                   ] as const).map(([v, t, d]) => (

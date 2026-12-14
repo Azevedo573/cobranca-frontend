@@ -46,8 +46,8 @@ mensagens recebidas não entram no sistema (continuam no celular).
 
 - Tela **Fluxos de Atendimento**: editor com caixas e setas e botão **Testar**
   (simulador de conversa, nada é enviado).
-- Modelo pronto **Boleto com CPF** (recomendado), todo em botões: pede CPF +
-  unidade (não confia só no telefone), menu "2ª via do boleto / Ver meus débitos /
+- Modelo pronto **Boleto com CPF** (recomendado), todo em botões: pede o CPF
+  (não confia só no telefone) e já mostra todas as unidades do titular, menu "2ª via do boleto / Ver meus débitos /
   Mais opções", boleto com botões **Abrir boleto · Copiar código · Copiar Pix**,
   "Já paguei" (cliente manda o comprovante e vai para a equipe), negociação e
   atendente. Se não achar o cadastro: tentar de novo, atendente ou encerrar.
@@ -57,8 +57,11 @@ mensagens recebidas não entram no sistema (continuam no celular).
   Início dá para trocar para "lista numerada" se algum aparelho não mostrar os
   botões — teste no seu celular antes de ligar o fluxo.
 - Modelo pronto **Autoatendimento de cobrança**: identifica o devedor pelo
-  telefone (ou CPF + unidade), mostra os débitos, envia a 2ª via do boleto e
+  telefone (ou pelo CPF), mostra os débitos, envia a 2ª via do boleto e
   registra pedido de acordo como tarefa de cobrança.
+- No passo **Identificar devedor** dá para ligar "Pedir também a unidade":
+  depois do CPF o bot pede apartamento/bloco para confirmar. Desligado (padrão),
+  basta o CPF.
 - Fluxo novo começa **desligado**: teste e ligue quando estiver bom.
 - O bot responde 24 h. Quando a conversa vai para um atendente fora do horário
   da instância, o cliente recebe a mensagem de fora do horário (no máximo uma

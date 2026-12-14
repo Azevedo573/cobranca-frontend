@@ -89,6 +89,8 @@ export interface ConteudoIdentificar extends Base {
   tipo: "identificar_devedor";
   /** Tenta reconhecer pelo telefone cadastrado antes de pedir CPF (padrão: sim) */
   usarTelefone?: boolean;
+  /** Depois do CPF, pede também a unidade para confirmar (padrão: não, basta o CPF) */
+  pedirUnidade?: boolean;
   mensagemCpf?: string;
   mensagemUnidade?: string;
   mensagemIdentificado?: string;
@@ -166,7 +168,7 @@ export const DESCRICAO_TIPO_NO: Record<TipoNo, string> = {
   lista_opcoes: "Menu numerado. O cliente responde com o número.",
   transferir: "Coloca a conversa na fila de um departamento.",
   encerrar: "Envia uma despedida e encerra o atendimento automático.",
-  identificar_devedor: "Reconhece o devedor pelo telefone ou por CPF + unidade.",
+  identificar_devedor: "Reconhece o devedor pelo telefone ou pelo CPF.",
   consultar_debitos: "Lista os débitos em aberto do devedor.",
   segunda_via: "Envia link do boleto, linha digitável e Pix. Sem boleto, cria tarefa.",
   pedido_acordo: "Pergunta a proposta do devedor e cria tarefa para a equipe.",
@@ -183,7 +185,7 @@ export const TEXTOS_PADRAO = {
   cpfInvalido: "Esse número não parece um CPF ou CNPJ válido. Envie apenas os números, por favor.",
   pedirUnidade: "Agora informe o *número da unidade* (apartamento/sala). Se houver bloco, envie junto, ex.: 101 bloco B.",
   identificado: "Obrigado, {{nome}}! Localizei seu cadastro.",
-  naoLocalizado: "Não localizei um cadastro com esses dados. Vamos tentar de novo.",
+  naoLocalizado: "Não localizei um cadastro com esse CPF. Confira os números e envie de novo.",
   falhaIdentificacao: "Não consegui localizar seu cadastro. Vou te encaminhar para um atendente.",
   semDebitos: "Não encontrei débitos em aberto no seu cadastro. 🎉",
   semBoleto:

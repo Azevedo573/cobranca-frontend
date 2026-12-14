@@ -105,7 +105,7 @@ export function SimuladorFluxo({
       <div className="flex-1 overflow-y-auto p-3 space-y-2 bg-[#efeae2] dark:bg-muted/30" aria-live="polite">
         {linhas.length === 0 && (
           <p className="text-xs text-muted-foreground text-center mt-6 px-4">
-            Escreva como se fosse o cliente (ex.: “oi”). Nada é enviado nem gravado. Usa uma devedora de exemplo; no CPF use um CPF válido e a unidade 101.
+            Escreva como se fosse o cliente (ex.: “oi”). Nada é enviado nem gravado. Usa uma devedora de exemplo; qualquer CPF válido é encontrado (o 111.444.777-35 simula “não encontrado”); se o fluxo pedir a unidade, use 101.
           </p>
         )}
         {linhas.map((l, i) => {
