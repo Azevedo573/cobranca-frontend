@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import crypto from "node:crypto";
-import { and, desc, eq, gt, inArray } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { atendimentos, whatsappConversas, whatsappInstancias, whatsappMensagens } from "../drizzle/schema";
 import { getDb } from "./db";
 import { processarMensagemBot } from "./bot-engine";
@@ -340,7 +340,6 @@ async function processarRecebida(db: Db, instancia: Instancia, msg: MensagemRece
 async function avisarForaDoHorario(db: Db, instancia: Instancia, conversa: Conversa) {
   const texto = instancia.mensagemForaHorario?.trim();
   if (!texto) return;
-  const oitoHorasAtras = new Date(Date.now() - 8 * 60 * 60 * 1000);
   const [recente] = await db
     .select({ id: whatsappMensagens.id })
     .from(whatsappMensagens)
@@ -349,7 +348,8 @@ async function avisarForaDoHorario(db: Db, instancia: Instancia, conversa: Conve
         eq(whatsappMensagens.conversaId, conversa.id),
         eq(whatsappMensagens.direction, "out"),
         eq(whatsappMensagens.conteudo, texto),
-        gt(whatsappMensagens.createdAt, oitoHorasAtras),
+        // Conta no próprio banco: createdAt é gravado no fuso do MariaDB
+        gt(whatsappMensagens.createdAt, sql`NOW() - INTERVAL 8 HOUR`),
       ),
     )
     .limit(1);
