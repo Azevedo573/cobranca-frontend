@@ -5124,9 +5124,12 @@ export const appRouter = router({
           anterior > 0 ? Math.round(((atual - anterior) / anterior) * 100) : 0;
 
         // Previsão de receita: parcelas pendentes de acordos ativos
+        // Acordo cancelado (quebrado, consolidado ou cancelado por atraso) não gera receita futura,
+        // mesmo que parcelas antigas tenham ficado como pendentes.
         const parcelasPendentes = await db.select({ acordoId: pa.acordoId, amount: pa.amount })
           .from(pa)
-          .where(eq(pa.status, "pendente"));
+          .innerJoin(ac, eq(pa.acordoId, ac.id))
+          .where(and(eq(pa.status, "pendente"), eq(ac.status, "ativo")));
 
         // Honorário integral (sem desconto) de cada acordo envolvido, distribuído pelas parcelas.
         const acordoIds = Array.from(new Set([...pagas, ...parcelasPendentes].map(r => r.acordoId)));
@@ -5168,17 +5171,18 @@ export const appRouter = router({
         const variacaoHonorarios = variacao(honorariosRecebidos, resumoAnterior.honorarios);
         const parcelasPagasSemComposicao = resumoAtual.semComposicao;
 
-        // Acordos fechados no período
+        // Acordos fechados no período (sem os cancelados: consolidação conta só o acordo novo)
+        const { ne } = await import("drizzle-orm");
         const acordosFechados = await db.select({ qtd: count(ac.id), total: sum(ac.agreedAmount) })
           .from(ac)
-          .where(gte(ac.createdAt, dataInicio));
+          .where(and(gte(ac.createdAt, dataInicio), ne(ac.status, "cancelado")));
         const qtdAcordos = Number(acordosFechados[0]?.qtd ?? 0);
         const ticketMedio = qtdAcordos > 0 ? Math.round(Number(acordosFechados[0]?.total ?? 0) / qtdAcordos) : 0;
 
         // Acordos fechados período anterior
         const acordosFechadosAnt = await db.select({ qtd: count(ac.id) })
           .from(ac)
-          .where(and(gte(ac.createdAt, dataInicioAnterior), lte(ac.createdAt, dataFimAnterior)));
+          .where(and(gte(ac.createdAt, dataInicioAnterior), lte(ac.createdAt, dataFimAnterior), ne(ac.status, "cancelado")));
         const variacaoAcordos = Number(acordosFechadosAnt[0]?.qtd ?? 0) > 0
           ? Math.round(((qtdAcordos - Number(acordosFechadosAnt[0]?.qtd ?? 0)) / Number(acordosFechadosAnt[0]?.qtd ?? 0)) * 100)
           : 0;
@@ -5211,10 +5215,11 @@ export const appRouter = router({
         const acordosAtrasados = await db.select({ qtd: count(ac.id) })
           .from(ac)
           .where(eq(ac.status, "ativo"));
-        // Parcelas atrasadas
+        // Parcelas atrasadas (somente de acordos ativos)
         const parcelasAtrasadas = await db.select({ qtd: count(pa.id), total: sum(pa.amount) })
           .from(pa)
-          .where(and(eq(pa.status, "atrasado")));
+          .innerJoin(ac, eq(pa.acordoId, ac.id))
+          .where(and(eq(pa.status, "atrasado"), eq(ac.status, "ativo")));
         const qtdParcelasAtrasadas = Number(parcelasAtrasadas[0]?.qtd ?? 0);
         const valorParcelasAtrasadas = Number(parcelasAtrasadas[0]?.total ?? 0);
 
@@ -5387,7 +5392,7 @@ export const appRouter = router({
           const acordosFechados = await db.select({ qtd: count(ac.id), total: sum(ac.agreedAmount) })
             .from(ac)
             .innerJoin(tc, eq(ac.devedorId, tc.devedorId))
-            .where(and(eq(tc.userId, col.id), gte(ac.createdAt, dataInicio)));
+            .where(and(eq(tc.userId, col.id), gte(ac.createdAt, dataInicio), sql`${ac.status} <> 'cancelado'`));
           const qtdAcordos = Number(acordosFechados[0]?.qtd ?? 0);
           const valorRecuperado = Number(acordosFechados[0]?.total ?? 0);
 
@@ -5442,18 +5447,22 @@ export const appRouter = router({
         const limite90dias = new Date(agora.getTime() - 90 * 86400000);
         const limite30dias = new Date(agora.getTime() - 30 * 86400000);
 
-        // Acordos cancelados (quebrados)
+        // Acordos cancelados (quebrados). Os substituídos por consolidação não são perda.
         const acordosQuebrados = await db.select({ qtd: count(ac.id), total: sum(ac.agreedAmount) })
           .from(ac)
           .innerJoin(dev, eq(ac.devedorId, dev.id))
-          .where(and(eq(ac.status, "cancelado"), whereCondominio));
+          .where(and(
+            eq(ac.status, "cancelado"),
+            sql`NOT EXISTS (SELECT 1 FROM acordos AS consolidado WHERE consolidado.acordoOrigemId = ${ac.id})`,
+            whereCondominio,
+          ));
 
         // Parcelas atrasadas
         const parcelasAtrasadas = await db.select({ qtd: count(pa.id), total: sum(pa.amount) })
           .from(pa)
           .innerJoin(ac, eq(pa.acordoId, ac.id))
           .innerJoin(dev, eq(ac.devedorId, dev.id))
-          .where(and(eq(pa.status, "atrasado"), whereCondominio));
+          .where(and(eq(pa.status, "atrasado"), eq(ac.status, "ativo"), whereCondominio));
 
         // Devedores sem contato nos últimos 30 dias
         const semContato = await db.select({ qtd: sql<number>`COUNT(DISTINCT ${dev.id})` })
