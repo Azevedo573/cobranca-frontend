@@ -312,9 +312,18 @@ export function PainelPasso({
           <Campo label="Pedido de CPF">
             <Textarea rows={2} className="text-xs" placeholder={TEXTOS_PADRAO.pedirCpf} value={c.mensagemCpf ?? ""} onChange={(e) => set({ mensagemCpf: e.target.value })} />
           </Campo>
-          <Campo label="Pedido da unidade">
-            <Textarea rows={2} className="text-xs" placeholder={TEXTOS_PADRAO.pedirUnidade} value={c.mensagemUnidade ?? ""} onChange={(e) => set({ mensagemUnidade: e.target.value })} />
-          </Campo>
+          <div className="flex items-center justify-between gap-2 rounded-md border p-2">
+            <div>
+              <p className="text-xs font-medium">Pedir também a unidade</p>
+              <p className="text-[11px] text-muted-foreground">Desligado: basta o CPF. Ligado: depois do CPF pede apartamento/bloco para confirmar (mais seguro).</p>
+            </div>
+            <Switch checked={c.pedirUnidade === true} onCheckedChange={(v) => set({ pedirUnidade: v })} />
+          </div>
+          {c.pedirUnidade === true && (
+            <Campo label="Pedido da unidade">
+              <Textarea rows={2} className="text-xs" placeholder={TEXTOS_PADRAO.pedirUnidade} value={c.mensagemUnidade ?? ""} onChange={(e) => set({ mensagemUnidade: e.target.value })} />
+            </Campo>
+          )}
           <Campo label="Quando encontrar" ajuda={MENSAGEM_VARIAVEIS}>
             <Textarea rows={2} className="text-xs" placeholder={TEXTOS_PADRAO.identificado} value={c.mensagemIdentificado ?? ""} onChange={(e) => set({ mensagemIdentificado: e.target.value })} />
           </Campo>
@@ -327,7 +336,7 @@ export function PainelPasso({
 
       {c.tipo === "consultar_debitos" && (
         <>
-          <p className="text-[11px] text-muted-foreground">Se o devedor ainda não foi identificado, o bot identifica antes (telefone ou CPF + unidade).</p>
+          <p className="text-[11px] text-muted-foreground">Se o devedor ainda não foi identificado, o bot identifica antes (telefone ou CPF), com as regras do passo "Identificar devedor".</p>
           <Campo label="Quando não houver débitos">
             <Textarea rows={2} className="text-xs" placeholder={TEXTOS_PADRAO.semDebitos} value={c.mensagemSemDebitos ?? ""} onChange={(e) => set({ mensagemSemDebitos: e.target.value })} />
           </Campo>

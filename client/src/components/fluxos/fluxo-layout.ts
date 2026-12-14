@@ -101,7 +101,8 @@ export function previaDoNo(c: ConteudoNo): string {
     case "encerrar":
       return c.mensagem?.trim() || "Encerra sem mensagem";
     case "identificar_devedor":
-      return c.usarTelefone === false ? "Pede CPF e unidade" : "Telefone do cadastro; senão, CPF e unidade";
+      const doc = c.pedirUnidade ? "CPF e unidade" : "CPF";
+      return c.usarTelefone === false ? `Pede ${doc}` : `Telefone do cadastro; senão, ${doc}`;
     case "consultar_debitos":
       return "Lista os débitos em aberto com valor, vencimento e boleto";
     case "segunda_via":

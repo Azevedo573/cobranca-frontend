@@ -138,6 +138,21 @@ export function criarServicosCobranca(ctx: ContextoServicos): ServicosBot {
         .map((d) => ({ id: d.id, nome: d.nome }));
     },
 
+    async identificarPorCpf(cpf: string) {
+      const digits = somenteDigitos(cpf);
+      if (digits.length !== 11 && digits.length !== 14) return [];
+      const candidatos = await db
+        .select({ id: devedores.id, nome: devedores.name, cpfCnpj: devedores.cpfCnpj })
+        .from(devedores)
+        .where(sql`REGEXP_REPLACE(${devedores.cpfCnpj}, '[^0-9]', '') = ${digits}`)
+        .limit(50);
+      // Todas as unidades do mesmo titular
+      return candidatos
+        .filter((d) => somenteDigitos(d.cpfCnpj ?? "") === digits)
+        .slice(0, 10)
+        .map((d) => ({ id: d.id, nome: d.nome }));
+    },
+
     async identificarPorCpfUnidade(cpf: string, unidade: string) {
       const digits = somenteDigitos(cpf);
       if (digits.length !== 11 && digits.length !== 14) return [];

@@ -10,6 +10,7 @@
 
 import {
   type ConteudoNo,
+  type ConteudoIdentificar,
   type NoFluxo,
   type OpcaoLista,
   NOS_DE_COBRANCA,
@@ -31,8 +32,10 @@ export interface EstadoBot {
   noAtualId: number | null;
   aguardando: Aguardando | null;
   tentativasInvalidas: number;
-  /** CPF + unidade que não foram encontrados nesta identificação */
+  /** CPF (ou CPF + unidade) não encontrados nesta identificação */
   tentativasIdentificacao?: number;
+  /** Esta identificação pede a unidade depois do CPF */
+  pedirUnidade?: boolean;
   devedorIds: number[];
   nome?: string | null;
   cpf?: string | null;
@@ -97,6 +100,8 @@ export function saidaDoBoleto(b: BoletoBot): SaidaBot {
 export interface ServicosBot {
   /** Devedores cujo telefone cadastrado é o desta conversa */
   identificarPorTelefone(): Promise<Array<{ id: number; nome: string | null }>>;
+  /** Devedores com este CPF/CNPJ (todas as unidades do titular) */
+  identificarPorCpf(cpf: string): Promise<Array<{ id: number; nome: string | null }>>;
   identificarPorCpfUnidade(cpf: string, unidade: string): Promise<Array<{ id: number; nome: string | null }>>;
   listarDebitos(devedorIds: number[]): Promise<DebitoBot[]>;
   segundaVia(devedorIds: number[]): Promise<SegundaViaBot>;
@@ -231,6 +236,17 @@ class Execucao {
   }
 
   /** Primeiro menu do fluxo — destino do comando "0"/"menu". */
+  /** Regras do passo de identificação: o próprio passo, ou o primeiro do fluxo (identificação pedida por um passo de cobrança). */
+  regraIdentificacao(c: ConteudoNo): ConteudoIdentificar | null {
+    if (c.tipo === "identificar_devedor") return c;
+    const ident = this.ordenados.find((n) => n.conteudo?.tipo === "identificar_devedor")?.conteudo;
+    return ident?.tipo === "identificar_devedor" ? ident : null;
+  }
+
+  mensagemIdentificado(c: ConteudoNo): string | undefined {
+    return this.regraIdentificacao(c)?.mensagemIdentificado;
+  }
+
   menuPrincipal(): NoFluxo | null {
     const ini = this.inicio();
     let atual = ini ? this.proximo(ini) : null;
@@ -303,6 +319,7 @@ class Execucao {
         retornoNoId: no.id,
         falhaNoId: regra?.proximoNoIdFalha ?? null,
         usarTelefone: regra ? regra.usarTelefone !== false : true,
+        pedirUnidade: regra?.pedirUnidade === true,
         mensagemCpf: regra?.mensagemCpf,
         mensagemIdentificado: regra?.mensagemIdentificado,
       });
@@ -336,6 +353,7 @@ class Execucao {
           retornoNoId: c.proximoNoId ?? null,
           falhaNoId: c.proximoNoIdFalha ?? null,
           usarTelefone: c.usarTelefone !== false,
+          pedirUnidade: c.pedirUnidade === true,
           mensagemCpf: c.mensagemCpf,
           mensagemIdentificado: c.mensagemIdentificado,
           noIdentificacao: no,
@@ -379,12 +397,14 @@ class Execucao {
     retornoNoId: number | null;
     falhaNoId: number | null;
     usarTelefone: boolean;
+    pedirUnidade?: boolean;
     mensagemCpf?: string;
     mensagemIdentificado?: string;
     noIdentificacao?: NoFluxo;
   }): Promise<ResultadoBot> {
     this.estado.retornoNoId = op.retornoNoId;
     this.estado.falhaNoId = op.falhaNoId;
+    this.estado.pedirUnidade = op.pedirUnidade === true;
     if (op.usarTelefone) {
       const encontrados = await this.servicos.identificarPorTelefone();
       if (encontrados.length > 0) {
@@ -459,10 +479,19 @@ class Execucao {
       if (!cpfOuCnpjValido(digits)) {
         return this.invalida(no, () => this.enviar(TEXTOS_PADRAO.cpfInvalido), maxTentativas);
       }
-      this.estado.cpf = digits;
-      this.estado.aguardando = "unidade";
       this.estado.tentativasInvalidas = 0;
-      this.enviar((c.tipo === "identificar_devedor" && c.mensagemUnidade) || TEXTOS_PADRAO.pedirUnidade);
+      if (this.estado.pedirUnidade) {
+        this.estado.cpf = digits;
+        this.estado.aguardando = "unidade";
+        this.enviar(this.regraIdentificacao(c)?.mensagemUnidade || TEXTOS_PADRAO.pedirUnidade);
+        return { tipo: "aguardando" };
+      }
+      // Só o CPF: identifica direto (todas as unidades do titular)
+      const encontrados = await this.servicos.identificarPorCpf(digits);
+      if (encontrados.length > 0) return this.identificado(encontrados, this.mensagemIdentificado(c));
+      this.estado.tentativasIdentificacao = (this.estado.tentativasIdentificacao ?? 0) + 1;
+      if (this.estado.tentativasIdentificacao >= MAX_TENTATIVAS_IDENTIFICACAO) return this.falhaIdentificacao();
+      this.enviar(TEXTOS_PADRAO.naoLocalizado);
       return { tipo: "aguardando" };
     }
 
@@ -471,11 +500,11 @@ class Execucao {
       const encontrados = unidade && this.estado.cpf ? await this.servicos.identificarPorCpfUnidade(this.estado.cpf, unidade) : [];
       if (encontrados.length > 0) {
         this.estado.cpf = null;
-        return this.identificado(encontrados, c.tipo === "identificar_devedor" ? c.mensagemIdentificado : undefined);
+        return this.identificado(encontrados, this.mensagemIdentificado(c));
       }
       this.estado.tentativasIdentificacao = (this.estado.tentativasIdentificacao ?? 0) + 1;
       if (this.estado.tentativasIdentificacao >= MAX_TENTATIVAS_IDENTIFICACAO) return this.falhaIdentificacao();
-      this.enviar(TEXTOS_PADRAO.naoLocalizado);
+      this.enviar("Não localizei um cadastro com esses dados. Vamos tentar de novo.");
       this.enviar(TEXTOS_PADRAO.pedirCpf);
       this.estado.cpf = null;
       this.estado.aguardando = "cpf";

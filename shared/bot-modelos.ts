@@ -7,7 +7,7 @@ import type { NoFluxo } from "./bot-fluxo";
 
 export const MODELO_AUTOATENDIMENTO_COBRANCA: { nome: string; descricao: string; nos: NoFluxo[] } = {
   nome: "Autoatendimento de cobrança",
-  descricao: "Débitos, 2ª via do boleto, pedido de acordo e atendente — com identificação por telefone ou CPF + unidade.",
+  descricao: "Débitos, 2ª via do boleto, pedido de acordo e atendente — com identificação por telefone ou CPF.",
   nos: [
     {
       id: -1,
@@ -101,9 +101,9 @@ export const MODELO_AUTOATENDIMENTO_COBRANCA: { nome: string; descricao: string;
 
 /**
  * Atendimento completo do boleto, todo em botões (até 3 por menu), com
- * identificação obrigatória por CPF + unidade (não confia só no telefone).
+ * identificação obrigatória pelo CPF (não confia só no telefone).
  *
- * Início → CPF → unidade → Menu
+ * Início → CPF → Menu
  *   2ª via do boleto → boletos com botões Abrir / Copiar código / Copiar Pix → "Mais alguma coisa?"
  *   Ver meus débitos → lista dos débitos → "Quer a 2ª via?"
  *   Mais opções → Já paguei (envia comprovante, vai para a equipe) · Negociar a dívida · Falar com atendente
@@ -112,7 +112,7 @@ export const MODELO_AUTOATENDIMENTO_COBRANCA: { nome: string; descricao: string;
 export const MODELO_BOLETO_CPF: { nome: string; descricao: string; nos: NoFluxo[] } = {
   nome: "Boleto com CPF (botões)",
   descricao:
-    "Identifica o cliente por CPF + unidade e oferece, em botões: 2ª via do boleto (com copiar código e Pix), débitos, já paguei (comprovante), negociação e atendente.",
+    "Identifica o cliente pelo CPF e oferece, em botões: 2ª via do boleto (com copiar código e Pix), débitos, já paguei (comprovante), negociação e atendente.",
   nos: [
     {
       id: -1,
@@ -130,14 +130,13 @@ export const MODELO_BOLETO_CPF: { nome: string; descricao: string; nos: NoFluxo[
     {
       id: -2,
       tipo: "identificar_devedor",
-      titulo: "Confirmar CPF e unidade",
+      titulo: "Confirmar CPF",
       ordem: 1,
       conteudo: {
         tipo: "identificar_devedor",
         usarTelefone: false,
         mensagemCpf:
           "Para sua segurança, primeiro preciso confirmar seus dados. 🔒\n\nDigite o *CPF* (ou CNPJ) do titular da unidade, só os números.\n\n_Se o assunto não for boleto ou débito, digite: atendente_",
-        mensagemUnidade: "Obrigado! Agora digite o número da sua *unidade* (apartamento ou sala). Se tiver bloco, envie junto. Ex.: *101 bloco B*",
         mensagemIdentificado: "Pronto, {{nome}}! ✅ Encontrei seu cadastro.",
         proximoNoId: -3,
         proximoNoIdFalha: -20,
@@ -290,7 +289,7 @@ export const MODELO_BOLETO_CPF: { nome: string; descricao: string; nos: NoFluxo[
       ordem: 12,
       conteudo: {
         tipo: "lista_opcoes",
-        mensagem: "Não encontrei um cadastro com esse CPF e essa unidade. 😕",
+        mensagem: "Não encontrei um cadastro com esse CPF. 😕",
         opcoes: [
           { id: "tentar", titulo: "Tentar de novo", tipoAcao: "CONTINUAR_NO", proximoNoId: -2 },
           { id: "atendente", titulo: "Falar com atendente", tipoAcao: "CONTINUAR_NO", proximoNoId: -11 },

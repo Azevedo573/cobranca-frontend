@@ -22,10 +22,16 @@ function debitosExemplo(): DebitoBot[] {
   ];
 }
 
+export const CPF_NAO_ENCONTRADO = "11144477735";
+
 export function criarServicosSimulacao(opcoes: OpcoesSimulacao, efeitos: string[]): ServicosBot {
   return {
     async identificarPorTelefone() {
       return opcoes.reconhecerPeloTelefone ? [DEVEDOR_EXEMPLO] : [];
+    },
+    async identificarPorCpf(cpf) {
+      // No simulador, todo CPF válido é encontrado, menos 111.444.777-35 (para testar o "não encontrado").
+      return cpf.replace(/\D/g, "") === CPF_NAO_ENCONTRADO ? [] : [DEVEDOR_EXEMPLO];
     },
     async identificarPorCpfUnidade(_cpf, unidade) {
       // No simulador, qualquer CPF válido com a unidade 101 é encontrado.
