@@ -28,6 +28,13 @@ export interface OrigemDividaDocumento {
   avisos: string[];
 }
 const valorValido = (valor: unknown): valor is number => typeof valor === "number" && Number.isSafeInteger(valor) && valor >= 0;
+/**
+ * Cada parte do snapshot (principal, juros, multa, correção, honorários) e o
+ * total são arredondados para centavos separadamente na formalização. A soma
+ * das partes pode então passar do total em até 2 centavos (5 partes com erro
+ * de até meio centavo cada, mais o do total), sem que o snapshot esteja errado.
+ */
+export const TOLERANCIA_ARREDONDAMENTO_CENTAVOS = 2;
 const CAMPOS_SNAPSHOT = ["snapshotPrincipal", "snapshotJuros", "snapshotMulta", "snapshotCorrecao", "snapshotHonorarios", "snapshotValorAtualizado"] as const;
 
 export function montarOrigemDividaAcordo(vinculos: VinculoOrigemDocumento[], snapshots: SnapshotOrigemDocumento[]): OrigemDividaDocumento {
@@ -62,7 +69,7 @@ export function montarOrigemDividaAcordo(vinculos: VinculoOrigemDocumento[], sna
   const consistente = !!primeiro && principal != null && CAMPOS_SNAPSHOT.every(c => valorValido(primeiro[c]))
     && candidatos.every(s => CAMPOS_SNAPSHOT.every(c => s[c] === primeiro[c]))
     && primeiro.snapshotPrincipal === principal
-    && primeiro.snapshotValorAtualizado! >= primeiro.snapshotPrincipal! + primeiro.snapshotJuros! + primeiro.snapshotMulta! + primeiro.snapshotCorrecao! + primeiro.snapshotHonorarios!;
+    && primeiro.snapshotValorAtualizado! + TOLERANCIA_ARREDONDAMENTO_CENTAVOS >= primeiro.snapshotPrincipal! + primeiro.snapshotJuros! + primeiro.snapshotMulta! + primeiro.snapshotCorrecao! + primeiro.snapshotHonorarios!;
   if (!consistente) avisos.push("Encargos e base histórica dos títulos sem snapshot agregado consistente; não foram recalculados.");
   if (candidatos.length && candidatos.length < snapshots.length) avisos.push("Algumas parcelas não têm snapshot; foram usados somente registros agregados consistentes disponíveis.");
   if (!itens.length) avisos.push("Não há dívidas de origem vinculadas disponíveis neste acordo.");
