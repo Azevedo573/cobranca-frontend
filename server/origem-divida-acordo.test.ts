@@ -22,6 +22,21 @@ describe("origem documental do acordo", () => {
     expect(origem.multa).toBeNull();
     expect(origem.avisos.length).toBeGreaterThan(0);
   });
+  it("aceita diferença de arredondamento de até 2 centavos entre partes e total (caso real do acordo #21)", () => {
+    const real = { snapshotPrincipal: 200999, snapshotJuros: 2345, snapshotMulta: 4020, snapshotCorrecao: 724, snapshotHonorarios: 20809, snapshotValorAtualizado: 228896 };
+    const origem = montarOrigemDividaAcordo([vinculo(1, 200999)], [real]);
+    expect(origem.totalFechamento).toBe(228896);
+    expect(origem.juros).toBe(2345);
+    expect(origem.honorarios).toBe(20809);
+    expect(origem.avisos).toEqual([]);
+    const doisCentavos = montarOrigemDividaAcordo([vinculo(1, 200999)], [{ ...real, snapshotValorAtualizado: 228895 }]);
+    expect(doisCentavos.totalFechamento).toBe(228895);
+  });
+  it("continua rejeitando total menor que as partes além do arredondamento", () => {
+    const origem = montarOrigemDividaAcordo([vinculo(1, 200999)], [{ snapshotPrincipal: 200999, snapshotJuros: 2345, snapshotMulta: 4020, snapshotCorrecao: 724, snapshotHonorarios: 20809, snapshotValorAtualizado: 228894 }]);
+    expect(origem.totalFechamento).toBeNull();
+    expect(origem.juros).toBeNull();
+  });
   it("rejeita snapshots rateados antigos mesmo quando repetidos", () => {
     const origem = montarOrigemDividaAcordo([vinculo(1), vinculo(2)], [{ ...snapshot, snapshotPrincipal: 10000 }, { ...snapshot, snapshotPrincipal: 10000 }]);
     expect(origem.totalFechamento).toBeNull();

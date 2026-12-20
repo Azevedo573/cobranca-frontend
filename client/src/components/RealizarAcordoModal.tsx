@@ -33,7 +33,7 @@ import EnviarEmailModal from "@/components/EnviarEmailModal";
 import { CustasJudiciais } from "@/components/CustasJudiciais";
 import { BTGEnviarParcelasAcordoModal } from "@/components/BTGEnviarParcelasAcordoModal";
 import { calcularPlanoAcordo, formatarMoedaAcordo } from "@/../../shared/calculos-acordo";
-import { criarSnapshotBaseAcordo } from "@/../../shared/snapshot-acordo";
+import { criarSnapshotBaseAcordo, valoresBaseDosTitulos } from "@/../../shared/snapshot-acordo";
 import { format } from "date-fns";
 import { formatarDataVencimento } from "@/lib/dateUtils";
 import { Link } from "wouter";
@@ -336,22 +336,9 @@ export function RealizarAcordoModal({
 
     // Calcular snapshot agregado das cobranças selecionadas (valores em centavos)
     const titulosSelecionados = titulos.filter((t) => selecionadas.has(t.id));
-    const snapPrincipal = Math.round(titulosSelecionados.reduce((s, t) => s + t.valorOriginal, 0) * 100);
-    const snapJuros = Math.round(titulosSelecionados.reduce((s, t) => s + t.juros, 0) * 100);
-    const snapMulta = Math.round(titulosSelecionados.reduce((s, t) => s + t.multa, 0) * 100);
-    const snapCorrecao = Math.round(titulosSelecionados.reduce((s, t) => s + t.corMonetaria, 0) * 100);
-    const snapHonorarios = Math.round(titulosSelecionados.reduce((s, t) => s + t.honorario, 0) * 100);
-    const snapValorAtualizado = Math.round(titulosSelecionados.reduce((s, t) => s + t.total, 0) * 100);
     const snapDescricao = titulosSelecionados.map((t) => t.titulo).join(" | ");
-    const snapshotBaseAcordo = criarSnapshotBaseAcordo({
-      principal: snapPrincipal,
-      juros: snapJuros,
-      multa: snapMulta,
-      correcao: snapCorrecao,
-      honorarios: snapHonorarios,
-      valorAtualizado: snapValorAtualizado,
-      descricao: snapDescricao,
-    });
+    // Partes e total em centavos que sempre fecham (sem diferença de arredondamento).
+    const snapshotBaseAcordo = criarSnapshotBaseAcordo(valoresBaseDosTitulos(titulosSelecionados, snapDescricao));
 
     // Parcela de entrada (installmentNumber = 0)
     const parcelaEntrada = temEntrada && parseFloat(valorEntrada || "0") > 0 ? [{
