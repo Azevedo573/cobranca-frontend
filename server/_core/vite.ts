@@ -5,6 +5,7 @@ import { nanoid } from "nanoid";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import viteConfig from "../../vite.config";
+import { assetsComprimidos, CACHE_ASSETS } from "./seguranca-http";
 
 export async function setupVite(app: Express, server: Server) {
   const serverOptions = {
@@ -47,21 +48,29 @@ export async function setupVite(app: Express, server: Server) {
   });
 }
 
-export function serveStatic(app: Express) {
-  const distPath =
-    process.env.NODE_ENV === "development"
+export function serveStatic(app: Express, pastaBuild?: string) {
+  const distPath = pastaBuild ??
+    (process.env.NODE_ENV === "development"
       ? path.resolve(import.meta.dirname, "../..", "dist", "public")
-      : path.resolve(import.meta.dirname, "public");
+      : path.resolve(import.meta.dirname, "public"));
   if (!fs.existsSync(distPath)) {
     console.error(
       `Could not find the build directory: ${distPath}, make sure to build the client first`
     );
   }
 
-  app.use(express.static(distPath));
+  app.use("/assets", assetsComprimidos(distPath));
+  app.use(express.static(distPath, {
+    index: false,
+    setHeaders(res, arquivo) {
+      if (arquivo.includes(`${path.sep}assets${path.sep}`)) res.setHeader("Cache-Control", CACHE_ASSETS);
+    },
+  }));
 
   // fall through to index.html if the file doesn't exist
+  // O HTML sempre é revalidado, para o navegador pegar a versão nova após um deploy.
   app.use("*", (_req, res) => {
+    res.setHeader("Cache-Control", "no-cache");
     res.sendFile(path.resolve(distPath, "index.html"));
   });
 }

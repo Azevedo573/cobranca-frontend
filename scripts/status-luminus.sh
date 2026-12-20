@@ -33,7 +33,8 @@ const fs=require("fs");const e=require("dotenv").parse(fs.readFileSync(".env","u
   const n=async(sql,p=[])=>{const r=await q(sql,p);return r===null?null:Number(Object.values(r[0])[0]??0)};
   const L=(k,v)=>console.log("  "+k.padEnd(32)+" "+(v===null?"— (ainda não existe)":v));
   const brl=v=>v===null?null:(v/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
-  const dt=d=>d?new Date(d).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"nunca";
+  // O app grava ultimaExecucao com new Date() (texto em UTC); exibe no horário de Brasília.
+  const dt=s=>s?new Date(String(s).replace(" ","T")+"Z").toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"nunca";
   const abertos=["aberto","em_andamento","aguardando_condominio"];
   console.log(" CADASTROS");
   L("Condomínios ativos:",await n("SELECT COUNT(*) FROM condominios WHERE statusCadastro=?",["ativo"]));
@@ -47,7 +48,7 @@ const fs=require("fs");const e=require("dotenv").parse(fs.readFileSync(".env","u
   L("Acordos ativos:",await n("SELECT COUNT(*) FROM acordos WHERE status=?",["ativo"]));
   L("E-mails enviados (7 dias):",await n("SELECT COUNT(*) FROM emailsEnviados WHERE status=? AND enviadoEm>=NOW()-INTERVAL 7 DAY",["enviado"]));
   console.log(" RÉGUAS E BOLETOS");
-  const reguas=await q("SELECT nome,ativa,ultimaExecucao FROM reguasCobranca ORDER BY ativa DESC,prioridade DESC,id LIMIT 8");
+  const reguas=await q("SELECT nome,ativa,DATE_FORMAT(ultimaExecucao,\"%Y-%m-%d %H:%i:%s\") AS ultimaExecucao FROM reguasCobranca ORDER BY ativa DESC,prioridade DESC,id LIMIT 8");
   if(reguas===null) L("Réguas:",null);
   else if(!reguas.length) L("Réguas:","nenhuma criada");
   else for(const r of reguas) L((r.nome.length>30?r.nome.slice(0,29)+"…":r.nome)+":",(r.ativa?"ATIVA":"desativada")+" · última execução "+dt(r.ultimaExecucao));
