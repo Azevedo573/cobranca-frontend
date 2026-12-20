@@ -62,7 +62,7 @@ import { Button } from "./ui/button";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "./ui/command";
 import { useSidebarContext } from "./Layout";
 import { useTheme } from "@/contexts/ThemeContext";
-import { useState, useEffect, Fragment } from "react";
+import { useState, useEffect, useRef, Fragment } from "react";
 import { trpc } from "@/lib/trpc";
 import { usePermissions, type Modulo } from "@/hooks/usePermissions";
 
@@ -420,6 +420,19 @@ export default function Sidebar() {
 
   // Busca rápida de telas (Ctrl+K / ⌘K)
   const [buscaAberta, setBuscaAberta] = useState(false);
+  // Ao fechar sem escolher tela, o foco volta ao botão "Buscar tela" (navegação por teclado).
+  const botaoBuscaRef = useRef<HTMLButtonElement>(null);
+  const navegouPelaBusca = useRef(false);
+  const buscaJaAbriu = useRef(false);
+  useEffect(() => {
+    if (buscaAberta) { buscaJaAbriu.current = true; navegouPelaBusca.current = false; return; }
+    if (!buscaJaAbriu.current || navegouPelaBusca.current) return;
+    const id = window.setTimeout(() => {
+      const botao = botaoBuscaRef.current;
+      if (botao && botao.offsetParent !== null) botao.focus();
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [buscaAberta]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -493,6 +506,7 @@ export default function Sidebar() {
     .filter((g) => g.itens.length > 0);
 
   const abrirTela = (href: string) => {
+    navegouPelaBusca.current = true;
     setBuscaAberta(false);
     navigate(href);
   };
@@ -543,13 +557,15 @@ export default function Sidebar() {
       <div className="px-2 pt-3">
         <button
           type="button"
+          ref={botaoBuscaRef}
           onClick={() => setBuscaAberta(true)}
           className={cn(
             "w-full flex items-center gap-3 rounded-lg border border-border bg-background px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
             collapsed && "justify-center px-0"
           )}
           title="Buscar tela (Ctrl+K)"
-          aria-label="Buscar tela"
+          aria-label={collapsed ? "Buscar tela" : undefined}
+          aria-keyshortcuts="Control+K Meta+K"
         >
           <Search className="h-4 w-4 flex-shrink-0" />
           {!collapsed && (

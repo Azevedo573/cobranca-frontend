@@ -2,6 +2,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
 import { Route, Switch, Redirect } from "wouter";
+import { useTituloDaPagina } from "@/hooks/useTituloDaPagina";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import Layout from "./components/Layout";
@@ -529,6 +530,11 @@ function Router() {
 //   to keep consistent foreground/background color across components
 // - If you want to make theme switchable, pass `switchable` ThemeProvider and use `useTheme` hook
 
+function TituloDaPagina() {
+  useTituloDaPagina();
+  return null;
+}
+
 function App() {
   return (
     <ErrorBoundary>
@@ -538,6 +544,7 @@ function App() {
       >
         <TooltipProvider>
           <Toaster />
+          <TituloDaPagina />
           <Layout>
             <div className="flex-1 min-h-0 flex flex-col">
               <Router />

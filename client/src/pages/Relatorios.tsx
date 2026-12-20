@@ -655,9 +655,9 @@ export default function Relatorios() {
                 {/* Linha 1: Condomínio + Unidade + Categoria */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="space-y-1">
-                    <Label className="text-xs font-medium">1. Condomínio</Label>
+                    <Label htmlFor="inad-condominio" className="text-xs font-medium">Condomínio</Label>
                     <Select value={inadCondominioId} onValueChange={v => { setInadCondominioId(v); setInadDevedorId(""); }}>
-                      <SelectTrigger className="h-9"><SelectValue placeholder="Todos os condomínios..." /></SelectTrigger>
+                      <SelectTrigger id="inad-condominio" className="h-9"><SelectValue placeholder="Todos os condomínios..." /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="todos">Todos os condomínios</SelectItem>
                         {(listaCondominios as any[]).map((c: any) => (
@@ -667,9 +667,9 @@ export default function Relatorios() {
                     </Select>
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs font-medium">2. Unidade</Label>
+                    <Label htmlFor="inad-unidade" className="text-xs font-medium">Unidade</Label>
                     <Select value={inadDevedorId} onValueChange={setInadDevedorId} disabled={!inadCondominioIdNum}>
-                      <SelectTrigger className="h-9"><SelectValue placeholder={inadCondominioIdNum ? "Todas as unidades" : "Selecione um condomínio"} /></SelectTrigger>
+                      <SelectTrigger id="inad-unidade" className="h-9"><SelectValue placeholder={inadCondominioIdNum ? "Todas as unidades" : "Selecione um condomínio"} /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="todos">Todas as unidades</SelectItem>
                         {(inadListaDevedores as any[]).map((d: any) => (
@@ -681,9 +681,9 @@ export default function Relatorios() {
                     </Select>
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs font-medium">6. Categoria</Label>
+                    <Label htmlFor="inad-categoria" className="text-xs font-medium">Categoria</Label>
                     <Select value={inadCategoria} onValueChange={v => setInadCategoria(v as any)}>
-                      <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                      <SelectTrigger id="inad-categoria" className="h-9"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="todos">Todos (Padrão + Ajuizados)</SelectItem>
                         <SelectItem value="padrao">Somente Padrão</SelectItem>
@@ -695,22 +695,22 @@ export default function Relatorios() {
                 {/* Linha 2: Período + Atualização */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="space-y-1">
-                    <Label className="text-xs font-medium">3. Período — Início do vencimento</Label>
-                    <Input type="date" value={inadDataInicio} onChange={e => setInadDataInicio(e.target.value)} className="h-9" />
+                    <Label htmlFor="inad-inicio" className="text-xs font-medium">Vencimento a partir de</Label>
+                    <Input id="inad-inicio" type="date" value={inadDataInicio} onChange={e => setInadDataInicio(e.target.value)} className="h-9" />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs font-medium">3. Período — Fim do vencimento</Label>
-                    <Input type="date" value={inadDataFim} onChange={e => setInadDataFim(e.target.value)} className="h-9" />
+                    <Label htmlFor="inad-fim" className="text-xs font-medium">Vencimento até</Label>
+                    <Input id="inad-fim" type="date" value={inadDataFim} onChange={e => setInadDataFim(e.target.value)} className="h-9" />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs font-medium">4. Atualizado até *</Label>
-                    <Input type="date" value={inadAtualizadoAte} onChange={e => setInadAtualizadoAte(e.target.value)} className="h-9" />
+                    <Label htmlFor="inad-atualizado" className="text-xs font-medium">Atualizado até *</Label>
+                    <Input id="inad-atualizado" type="date" value={inadAtualizadoAte} onChange={e => setInadAtualizadoAte(e.target.value)} className="h-9" />
                     <p className="text-[10px] text-muted-foreground">Data base para cálculo de juros, multa e correção</p>
                   </div>
                 </div>
                 {/* Linha 3: Tipos de cobrança */}
                 <div className="space-y-2">
-                  <Label className="text-xs font-medium">5. Tipos de Cobrança</Label>
+                  <Label className="text-xs font-medium">Tipos de cobrança</Label>
                   <div className="flex flex-wrap gap-3">
                     <label className="flex items-center gap-1.5 cursor-pointer text-sm">
                       <Checkbox checked={inadTiposCobranca.includes("todos")} onCheckedChange={() => toggleInadTipo("todos")} />
@@ -727,7 +727,7 @@ export default function Relatorios() {
                 <Separator />
                 {/* Linha 4: Acréscimos */}
                 <div>
-                  <Label className="text-xs font-medium mb-2 block">7. Acréscimos adicionais</Label>
+                  <Label className="text-xs font-medium mb-2 block">Acréscimos adicionais</Label>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="space-y-1">
                       <Label className="text-xs text-muted-foreground">Honorários (%)</Label>
