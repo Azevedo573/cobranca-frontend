@@ -2900,7 +2900,10 @@ export const appRouter = router({
   scoring: router({
     atualizarScore: protectedProcedure.input(z.object({
       devedorId: z.number(),
-    })).mutation(async ({ input }) => {
+    })).mutation(async ({ input, ctx }) => {
+      if (ctx.user.role === "sindico") {
+        await (await import("./tenant-guard")).assertDevedorAcessivel(ctx.user, input.devedorId);
+      }
       const { atualizarScoreDevedor } = await import("./db-scoring");
       return await atualizarScoreDevedor(input.devedorId);
     }),
@@ -2910,9 +2913,12 @@ export const appRouter = router({
     }),
     listarPorPrioridade: protectedProcedure.input(z.object({
       condominioId: z.number().optional(),
-    })).query(async ({ input }) => {
+    })).query(async ({ input, ctx }) => {
       const { buscarDevedoresPorPrioridade } = await import("./db-scoring");
-      return await buscarDevedoresPorPrioridade(input.condominioId);
+      // Síndico só vê os condomínios com vínculo ativo, mesmo no escopo legado.
+      const { prepararFiltroRelatorio } = await import("./db-relatorios-extra");
+      const carteira = await prepararFiltroRelatorio(ctx.user, { condominioId: input.condominioId });
+      return await buscarDevedoresPorPrioridade(input.condominioId, carteira?.condominioIds);
     }),
   }),
   
@@ -5061,7 +5067,7 @@ export const appRouter = router({
       return agregarCarteira(linhas, new Map(nomes.map((c) => [c.id, c.name])));
     }),
     // KPIs estratégicos do dono da operação
-    kpisEstrategicos: protectedProcedure
+    kpisEstrategicos: adminProcedure
       .input(z.object({
         periodo: z.enum(["hoje", "semana", "mes", "trimestre"]).default("mes"),
       }))
@@ -5259,7 +5265,7 @@ export const appRouter = router({
       }),
 
     // Funil de cobrança
-    funilCobranca: protectedProcedure
+    funilCobranca: adminProcedure
       .input(z.object({ condominioId: z.number().optional() }))
       .query(async ({ input, ctx }) => {
         const db = await (await import("./db")).getDb();
@@ -5342,7 +5348,7 @@ export const appRouter = router({
       }),
 
     // Produtividade da equipe
-    produtividadeEquipe: protectedProcedure
+    produtividadeEquipe: adminProcedure
       .input(z.object({
         periodo: z.enum(["hoje", "semana", "mes"]).default("mes"),
       }))
@@ -5434,7 +5440,7 @@ export const appRouter = router({
       }),
 
     // Painel de perdas
-    painelPerdas: protectedProcedure
+    painelPerdas: adminProcedure
       .input(z.object({ condominioId: z.number().optional() }))
       .query(async ({ input, ctx }) => {
         const db = await (await import("./db")).getDb();
@@ -5510,7 +5516,7 @@ export const appRouter = router({
       }),
 
     // Performance por carteira (condomínio)
-    performanceCarteira: protectedProcedure
+    performanceCarteira: adminProcedure
       .query(async ({ ctx }) => {
         const db = await (await import("./db")).getDb();
         if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "DB indisponível" });
@@ -6489,7 +6495,7 @@ export const appRouter = router({
   }),
   // ─── E-mail Microsoft 365 ─────────────────────────────────────────────────
   emailConfig: router({
-    get: protectedProcedure.query(async () => {
+    get: adminProcedure.query(async () => {
       const { getEmailConfig } = await import("./email-service");
       const config = await getEmailConfig();
       if (!config) return null;
@@ -6505,7 +6511,7 @@ export const appRouter = router({
       };
     }),
 
-    save: protectedProcedure
+    save: adminProcedure
       .input(z.object({
         tenantId: z.string().min(1),
         clientId: z.string().min(1),
@@ -6530,7 +6536,7 @@ export const appRouter = router({
         }
       }),
 
-    testar: protectedProcedure.mutation(async () => {
+    testar: adminProcedure.mutation(async () => {
       const { testarConexaoEmail } = await import("./email-service");
       return testarConexaoEmail();
     }),
@@ -6555,6 +6561,8 @@ export const appRouter = router({
         })).optional(),
       }))
       .mutation(async ({ ctx, input }) => {
+        // Mesma regra de acesso da ficha do devedor, de onde o e-mail é enviado.
+        await (await import("./tenant-guard")).assertDevedorAcessivel(ctx.user, input.devedorId);
         const { enviarEmailMicrosoft365, urlParaBase64 } = await import("./email-service");
 
         // Resolver anexos: baixar URLs e converter para base64
