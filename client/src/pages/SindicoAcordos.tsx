@@ -19,6 +19,12 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
 const fmt = (v: number) => (v / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+/** Data de vencimento em dd/MM/yyyy; valor ausente ou inválido vira "—" em vez de derrubar a tela. */
+const formatarData = (valor: Date | string | null | undefined) => {
+  if (!valor) return "—";
+  const data = new Date(valor);
+  return Number.isNaN(data.getTime()) ? "—" : format(data, "dd/MM/yyyy", { locale: ptBR });
+};
 
 const STATUS_CONFIG = {
   ativo:     { label: "Ativo",     color: "#22c55e", badge: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400" },
@@ -254,13 +260,13 @@ export default function SindicoAcordos() {
                 </div>
               ) : (
                 <div className="space-y-2 max-h-48 overflow-y-auto">
-                  {parcelasVencidas.slice(0, 5).map((p: any) => (
-                    <div key={p.id} className="flex items-center justify-between text-xs p-2 rounded bg-red-50 dark:bg-red-900/10 border border-red-100 dark:border-red-900/20">
+                  {parcelasVencidas.slice(0, 5).map((p) => (
+                    <div key={p.parcelaId} className="flex items-center justify-between text-xs p-2 rounded bg-red-50 dark:bg-red-900/10 border border-red-100 dark:border-red-900/20">
                       <div>
                         <p className="font-medium">{p.devedorNome || `Devedor #${p.devedorId}`}</p>
-                        <p className="text-muted-foreground">Venceu: {format(new Date(p.dueDate), "dd/MM/yyyy", { locale: ptBR })}</p>
+                        <p className="text-muted-foreground">Venceu: {formatarData(p.dataVencimento)}</p>
                       </div>
-                      <span className="font-semibold text-red-600">{fmt(p.amount ?? 0)}</span>
+                      <span className="font-semibold text-red-600">{fmt(p.parcelaValor ?? 0)}</span>
                     </div>
                   ))}
                   {parcelasVencidas.length > 5 && (
@@ -290,13 +296,13 @@ export default function SindicoAcordos() {
                 </div>
               ) : (
                 <div className="space-y-2 max-h-48 overflow-y-auto">
-                  {parcelasVencendo.slice(0, 5).map((p: any) => (
-                    <div key={p.id} className="flex items-center justify-between text-xs p-2 rounded bg-amber-50 dark:bg-amber-900/10 border border-amber-100 dark:border-amber-900/20">
+                  {parcelasVencendo.slice(0, 5).map((p) => (
+                    <div key={p.parcelaId} className="flex items-center justify-between text-xs p-2 rounded bg-amber-50 dark:bg-amber-900/10 border border-amber-100 dark:border-amber-900/20">
                       <div>
                         <p className="font-medium">{p.devedorNome || `Devedor #${p.devedorId}`}</p>
-                        <p className="text-muted-foreground">Vence: {format(new Date(p.dueDate), "dd/MM/yyyy", { locale: ptBR })}</p>
+                        <p className="text-muted-foreground">Vence: {formatarData(p.dataVencimento)}</p>
                       </div>
-                      <span className="font-semibold text-amber-600">{fmt(p.amount ?? 0)}</span>
+                      <span className="font-semibold text-amber-600">{fmt(p.parcelaValor ?? 0)}</span>
                     </div>
                   ))}
                   {parcelasVencendo.length > 5 && (

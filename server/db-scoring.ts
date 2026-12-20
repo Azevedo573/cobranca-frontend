@@ -1,6 +1,6 @@
 import { getDb } from "./db";
 import { devedores, cobrancas, tentativasCobranca, condominios } from "../drizzle/schema";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, inArray, sql } from "drizzle-orm";
 import { calcularScore } from "../shared/scoring";
 import { calcularValorDevidoComIndice } from "../shared/calculos";
 import { obterSeriesIndices } from "./indices-bcb";
@@ -126,13 +126,16 @@ export async function atualizarScoreTodosDevedores() {
 /**
  * Busca devedores ordenados por prioridade e score
  */
-export async function buscarDevedoresPorPrioridade(condominioId?: number) {
+export async function buscarDevedoresPorPrioridade(condominioId?: number, condominiosPermitidos?: number[]) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  
-  const query = condominioId
-    ? and(eq(devedores.status, "ativo"), eq(devedores.condominioId, condominioId))
-    : eq(devedores.status, "ativo");
+  if (condominiosPermitidos && condominiosPermitidos.length === 0) return [];
+
+  const query = and(
+    eq(devedores.status, "ativo"),
+    condominioId ? eq(devedores.condominioId, condominioId) : undefined,
+    condominiosPermitidos ? inArray(devedores.condominioId, condominiosPermitidos) : undefined,
+  );
 
   const devedoresOrdenados = await db.select().from(devedores).where(query).orderBy(
     sql`CASE ${devedores.prioridade} WHEN 'alta' THEN 1 WHEN 'media' THEN 2 WHEN 'baixa' THEN 3 END`,

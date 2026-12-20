@@ -2,7 +2,7 @@ import { getDb } from "./db";
 import { and, eq, gte, lte, inArray, desc, like } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { prepararFiltroCarteira, getCarteiraExplicita, type FiltroCarteiraExplicita } from "./escopo-explicito";
-import { assertDevedorAcessivel, resolveCondominioEfetivo, type TenantActor } from "./tenant-guard";
+import { assertDevedorAcessivel, getCarteiraCondominialAtual, resolveCondominioEfetivo, type TenantActor } from "./tenant-guard";
 import {
   cobrancas, devedores, condominios, acordos, users, tentativasCobranca,
   acordoCobrancas, parcelasAcordo,
@@ -17,7 +17,9 @@ type FiltroBase = {
 
 /** Preflight anterior a dados nominais, renderização e armazenamento; NULL conserva a consulta antiga. */
 export async function prepararFiltroRelatorio(actor: TenantActor, filtro: FiltroBase) {
-  const carteira = await prepararFiltroCarteira(actor, filtro.condominioId);
+  const carteira = actor.role === "sindico"
+    ? await filtroCarteiraDoSindico(actor, filtro.condominioId)
+    : await prepararFiltroCarteira(actor, filtro.condominioId);
   if (carteira && filtro.devedorId != null) {
     const devedor = await assertDevedorAcessivel(actor, filtro.devedorId);
     if (!carteira.condominioIds.includes(devedor.condominioId)) {
@@ -25,6 +27,21 @@ export async function prepararFiltroRelatorio(actor: TenantActor, filtro: Filtro
     }
   }
   return carteira;
+}
+
+/**
+ * Síndico é cliente externo: nunca consulta sem filtro, mesmo com escopo legado
+ * (NULL). Só enxerga os condomínios com vínculo ativo, e um condomínio pedido
+ * fora desse vínculo é recusado.
+ */
+async function filtroCarteiraDoSindico(actor: TenantActor, solicitado?: number): Promise<FiltroCarteiraExplicita> {
+  const { ids } = await getCarteiraCondominialAtual(actor);
+  if (!ids.length) throw new TRPCError({ code: "FORBIDDEN", message: "Usuário sem vínculo ativo com condomínio." });
+  if (solicitado == null) return { condominioIds: ids };
+  if (!ids.includes(Number(solicitado))) {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Você não possui vínculo ativo com o condomínio solicitado." });
+  }
+  return { condominioIds: [Number(solicitado)] };
 }
 
 /** Exportações de um condomínio mantêm a preferência histórica somente no ramo NULL/admin. */
