@@ -67,6 +67,13 @@ export function serveStatic(app: Express, pastaBuild?: string) {
     },
   }));
 
+  // Arquivo de /assets que não existe (ex.: versão anterior após um deploy)
+  // responde 404, e não o index.html: assim o navegador detecta e recarrega.
+  app.use("/assets", (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.status(404).end();
+  });
+
   // fall through to index.html if the file doesn't exist
   // O HTML sempre é revalidado, para o navegador pegar a versão nova após um deploy.
   app.use("*", (_req, res) => {

@@ -71,6 +71,12 @@ describe("arquivos estáticos", () => {
     expect(r.headers.get("content-encoding")).toBeNull();
   });
 
+  it("arquivo de /assets inexistente responde 404, e não o HTML", async () => {
+    const r = await fetch(`${base}/assets/versao-antiga-xyz.js`);
+    expect(r.status).toBe(404);
+    expect(r.headers.get("cache-control")).toBe("no-store");
+  });
+
   it("o HTML sempre é revalidado", async () => {
     const r = await fetch(`${base}/devedores`);
     expect(r.headers.get("cache-control")).toBe("no-cache");

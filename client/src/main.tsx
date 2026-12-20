@@ -10,6 +10,18 @@ import "./index.css";
 
 const queryClient = new QueryClient();
 
+// Após um deploy, uma aba aberta com a versão anterior pode pedir um arquivo
+// de tela que não existe mais. Recarrega uma vez para pegar a versão nova;
+// se falhar de novo em seguida, deixa a tela de erro aparecer (sem laço).
+window.addEventListener("vite:preloadError", (evento) => {
+  const CHAVE = "recarga-versao-nova";
+  const ultima = Number(sessionStorage.getItem(CHAVE) ?? 0);
+  if (Date.now() - ultima < 30_000) return;
+  sessionStorage.setItem(CHAVE, String(Date.now()));
+  evento.preventDefault();
+  window.location.reload();
+});
+
 const redirectToLoginIfUnauthorized = (error: unknown) => {
   if (!(error instanceof TRPCClientError)) return;
   if (typeof window === "undefined") return;

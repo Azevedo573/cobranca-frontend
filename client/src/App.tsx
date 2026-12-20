@@ -1,6 +1,7 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/NotFound";
+import { lazy, Suspense } from "react";
 import { Route, Switch, Redirect } from "wouter";
 import { useTituloDaPagina } from "@/hooks/useTituloDaPagina";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -8,101 +9,114 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import Layout from "./components/Layout";
 import { useAuth } from "./_core/hooks/useAuth";
 import Login from "./pages/Login";
-import AdminDashboard from "./pages/AdminDashboard";
-import SindicoDashboard from "./pages/SindicoDashboard";
-import SindicoSelecionarCondominio from "./pages/SindicoSelecionarCondominio";
-import CobradorDashboard from "./pages/CobradorDashboard";
-import Condominios from "./pages/admin/Condominios";
-import CondominioForm from "./pages/admin/CondominioForm";
-import UserForm from "./pages/admin/UserForm";
-import Devedores from "./pages/Devedores";
-import DevedorForm from "./pages/DevedorForm";
-import DevedorDetalhes from "./pages/DevedorDetalhes";
-import ImportarDividas from "./pages/ImportarDividas";
-import TentativaForm from "./pages/TentativaForm";
-import TentativaRapida from "./pages/TentativaRapida";
-import ProcessosCobranca from "./pages/ProcessosCobranca";
-import ProcessoCobrancaForm from "./pages/ProcessoCobrancaForm";
-import ProcessoCobrancaDetalhes from "./pages/ProcessoCobrancaDetalhes";
-import RelatorioProdutividade from "./pages/admin/RelatorioProdutividade";
-import Relatorios from "./pages/Relatorios";
-import RelatorioInadimplencia from "./pages/RelatorioInadimplencia";
-import RelatorioCobranca from "./pages/RelatorioCobranca";
-import RelatorioAcordosDetalhado from "./pages/RelatorioAcordosDetalhado";
-import ImportarDevedores from "./pages/admin/ImportarDevedores";
-import ImportarCondominios from "./pages/admin/ImportarCondominios";
-import ReguaCobranca from "./pages/admin/ReguaCobranca";
-import EmailsEnviados from "./pages/admin/EmailsEnviados";
-import Chamados from "./pages/chamados/Chamados";
-import ChamadoDetalhe from "./pages/chamados/ChamadoDetalhe";
-import HistoricoDisparos from "./pages/admin/HistoricoDisparos";
-import CNAB240 from "./pages/admin/CNAB240";
-import HistoricoImportacoes from "./pages/admin/HistoricoImportacoes";
-import CasosPrioritarios from "./pages/CasosPrioritarios";
-import Acordos from "./pages/Acordos";
-import AcordosAcompanhamento from "./pages/AcordosAcompanhamento";
-import AcordoDetalhes from "./pages/AcordoDetalhes";
-import TentativasCobranca from "./pages/TentativasCobranca";
-import Vencimentos from "./pages/Vencimentos";
-import CobrancaAtiva from "./pages/operacoes/CobrancaAtiva";
-import CobrancaPassiva from "./pages/operacoes/CobrancaPassiva";
-import Operacoes from "./pages/operacoes/Operacoes";
-import TarefasCobranca from "./pages/cobranca/TarefasCobranca";
-import ConfiguracaoBoleto from "./pages/admin/ConfiguracaoBoleto";
-import EmailConfig from "./pages/configuracoes/EmailConfig";
-import RetornoCNAB from "./pages/admin/RetornoCNAB";
-import ForgotPassword from "./pages/ForgotPassword";
-import ResetPassword from "./pages/ResetPassword";
-import SindicoPipeline from "./pages/SindicoPipeline";
-import SindicoAcordos from "./pages/SindicoAcordos";
-import ExecutivoDashboard from "./pages/admin/ExecutivoDashboard";
-import Auditoria from "./pages/admin/Auditoria";
-import Agendamentos from "./pages/admin/Agendamentos";
-import ModelosDocumento from "./pages/ModelosDocumento";
-import ModeloEditor from "./pages/ModeloEditor";
-import PreencherModeloJuridico from "./pages/PreencherModeloJuridico";
-import TicketDetalhes from "./pages/juridico/TicketDetalhes";
-import KanbanJuridico from "./pages/juridico/KanbanJuridico";
-import ProfileEditor from "./pages/admin/ProfileEditor";
-import UsuariosPerfis from "./pages/admin/UsuariosPerfis";
-import ColaboradorDashboard from "./pages/colaborador/ColaboradorDashboard";
-import AdvogadoDashboard from "./pages/advogado/AdvogadoDashboard";
-import WhatsApp from "./pages/WhatsApp";
-import WhatsAppGrupos from "./pages/WhatsAppGrupos";
-import WhatsAppConfig from "./pages/configuracoes/WhatsAppConfig";
-import WhatsAppFilaConfig from "./pages/configuracoes/WhatsAppFilaConfig";
-import Atendimento from "./pages/Atendimento";
-import AtendimentoConfig from "./pages/AtendimentoConfig";
-import FluxosAtendimento from "./pages/FluxosAtendimento";
-import BTGConfig from "./pages/configuracoes/BTGConfig";
-import IndicesCorrecao from "./pages/configuracoes/IndicesCorrecao";
-import ExclusaoMassa from "./pages/admin/ExclusaoMassa";
-import BTGConciliacao from "./pages/admin/BTGConciliacao";
-import BTGRemessas from "./pages/admin/BTGRemessas";
-import CentralDemandas from "./pages/admin/juridico/CentralDemandas";
-import KanbanDemandas from "./pages/admin/juridico/KanbanDemandas";
-import MinhasTarefas from "./pages/MinhasTarefas";
-import MonitoramentoDOERJ from "./pages/MonitoramentoDOERJ";
-import DemandaDetalhes from "./pages/admin/juridico/DemandaDetalhes";
-import Assembleias from "./pages/admin/juridico/Assembleias";
-import DashboardJuridico from "./pages/admin/juridico/DashboardJuridico";
-import ProcessosJudiciais from "./pages/admin/juridico/ProcessosJudiciais";
-import ProcessoDetalhes from "./pages/admin/juridico/ProcessoDetalhes";
-import PrazosJuridicos from "./pages/admin/juridico/PrazosJuridicos";
-import FluxosTarefas from "./pages/admin/juridico/FluxosTarefas";
-import AgendaJuridica from "./pages/admin/juridico/AgendaJuridica";
-import MeuDia from "./pages/juridico/MeuDia";
-import BuscaAdvogado from "./pages/admin/juridico/BuscaAdvogado";
-import CentralIntimacoes from "./pages/admin/juridico/CentralIntimacoes";
-import ConfiguracoesMNI from "./pages/admin/juridico/ConfiguracoesMNI";
-import CondominiosJuridico from "./pages/admin/juridico/CondominiosJuridico";
-import DashboardJuridicoCondominio from "./pages/admin/juridico/DashboardJuridicoCondominio";
-import DashboardPublicacoes from "./pages/admin/juridico/DashboardPublicacoes";
-import MonitoramentosPublicacoes from "./pages/admin/juridico/MonitoramentosPublicacoes";
-import KanbanPublicacoes from "./pages/admin/juridico/KanbanPublicacoes";
-import PublicacaoDetalhes from "./pages/admin/juridico/PublicacaoDetalhes";
-import AlertasInadimplencia from "./pages/AlertasInadimplencia";
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+const SindicoDashboard = lazy(() => import("./pages/SindicoDashboard"));
+const SindicoSelecionarCondominio = lazy(() => import("./pages/SindicoSelecionarCondominio"));
+const CobradorDashboard = lazy(() => import("./pages/CobradorDashboard"));
+const Condominios = lazy(() => import("./pages/admin/Condominios"));
+const CondominioForm = lazy(() => import("./pages/admin/CondominioForm"));
+const UserForm = lazy(() => import("./pages/admin/UserForm"));
+const Devedores = lazy(() => import("./pages/Devedores"));
+const DevedorForm = lazy(() => import("./pages/DevedorForm"));
+const DevedorDetalhes = lazy(() => import("./pages/DevedorDetalhes"));
+const ImportarDividas = lazy(() => import("./pages/ImportarDividas"));
+const TentativaForm = lazy(() => import("./pages/TentativaForm"));
+const TentativaRapida = lazy(() => import("./pages/TentativaRapida"));
+const ProcessosCobranca = lazy(() => import("./pages/ProcessosCobranca"));
+const ProcessoCobrancaForm = lazy(() => import("./pages/ProcessoCobrancaForm"));
+const ProcessoCobrancaDetalhes = lazy(() => import("./pages/ProcessoCobrancaDetalhes"));
+const RelatorioProdutividade = lazy(() => import("./pages/admin/RelatorioProdutividade"));
+const Relatorios = lazy(() => import("./pages/Relatorios"));
+const RelatorioInadimplencia = lazy(() => import("./pages/RelatorioInadimplencia"));
+const RelatorioCobranca = lazy(() => import("./pages/RelatorioCobranca"));
+const RelatorioAcordosDetalhado = lazy(() => import("./pages/RelatorioAcordosDetalhado"));
+const ImportarDevedores = lazy(() => import("./pages/admin/ImportarDevedores"));
+const ImportarCondominios = lazy(() => import("./pages/admin/ImportarCondominios"));
+const ReguaCobranca = lazy(() => import("./pages/admin/ReguaCobranca"));
+const EmailsEnviados = lazy(() => import("./pages/admin/EmailsEnviados"));
+const Chamados = lazy(() => import("./pages/chamados/Chamados"));
+const ChamadoDetalhe = lazy(() => import("./pages/chamados/ChamadoDetalhe"));
+const HistoricoDisparos = lazy(() => import("./pages/admin/HistoricoDisparos"));
+const CNAB240 = lazy(() => import("./pages/admin/CNAB240"));
+const HistoricoImportacoes = lazy(() => import("./pages/admin/HistoricoImportacoes"));
+const CasosPrioritarios = lazy(() => import("./pages/CasosPrioritarios"));
+const Acordos = lazy(() => import("./pages/Acordos"));
+const AcordosAcompanhamento = lazy(() => import("./pages/AcordosAcompanhamento"));
+const AcordoDetalhes = lazy(() => import("./pages/AcordoDetalhes"));
+const TentativasCobranca = lazy(() => import("./pages/TentativasCobranca"));
+const Vencimentos = lazy(() => import("./pages/Vencimentos"));
+const CobrancaAtiva = lazy(() => import("./pages/operacoes/CobrancaAtiva"));
+const CobrancaPassiva = lazy(() => import("./pages/operacoes/CobrancaPassiva"));
+const Operacoes = lazy(() => import("./pages/operacoes/Operacoes"));
+const TarefasCobranca = lazy(() => import("./pages/cobranca/TarefasCobranca"));
+const ConfiguracaoBoleto = lazy(() => import("./pages/admin/ConfiguracaoBoleto"));
+const EmailConfig = lazy(() => import("./pages/configuracoes/EmailConfig"));
+const RetornoCNAB = lazy(() => import("./pages/admin/RetornoCNAB"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const SindicoPipeline = lazy(() => import("./pages/SindicoPipeline"));
+const SindicoAcordos = lazy(() => import("./pages/SindicoAcordos"));
+const ExecutivoDashboard = lazy(() => import("./pages/admin/ExecutivoDashboard"));
+const Auditoria = lazy(() => import("./pages/admin/Auditoria"));
+const Agendamentos = lazy(() => import("./pages/admin/Agendamentos"));
+const ModelosDocumento = lazy(() => import("./pages/ModelosDocumento"));
+const ModeloEditor = lazy(() => import("./pages/ModeloEditor"));
+const PreencherModeloJuridico = lazy(() => import("./pages/PreencherModeloJuridico"));
+const TicketDetalhes = lazy(() => import("./pages/juridico/TicketDetalhes"));
+const KanbanJuridico = lazy(() => import("./pages/juridico/KanbanJuridico"));
+const ProfileEditor = lazy(() => import("./pages/admin/ProfileEditor"));
+const UsuariosPerfis = lazy(() => import("./pages/admin/UsuariosPerfis"));
+const ColaboradorDashboard = lazy(() => import("./pages/colaborador/ColaboradorDashboard"));
+const AdvogadoDashboard = lazy(() => import("./pages/advogado/AdvogadoDashboard"));
+const WhatsApp = lazy(() => import("./pages/WhatsApp"));
+const WhatsAppGrupos = lazy(() => import("./pages/WhatsAppGrupos"));
+const WhatsAppConfig = lazy(() => import("./pages/configuracoes/WhatsAppConfig"));
+const WhatsAppFilaConfig = lazy(() => import("./pages/configuracoes/WhatsAppFilaConfig"));
+const Atendimento = lazy(() => import("./pages/Atendimento"));
+const AtendimentoConfig = lazy(() => import("./pages/AtendimentoConfig"));
+const FluxosAtendimento = lazy(() => import("./pages/FluxosAtendimento"));
+const BTGConfig = lazy(() => import("./pages/configuracoes/BTGConfig"));
+const IndicesCorrecao = lazy(() => import("./pages/configuracoes/IndicesCorrecao"));
+const ExclusaoMassa = lazy(() => import("./pages/admin/ExclusaoMassa"));
+const BTGConciliacao = lazy(() => import("./pages/admin/BTGConciliacao"));
+const BTGRemessas = lazy(() => import("./pages/admin/BTGRemessas"));
+const CentralDemandas = lazy(() => import("./pages/admin/juridico/CentralDemandas"));
+const KanbanDemandas = lazy(() => import("./pages/admin/juridico/KanbanDemandas"));
+const MinhasTarefas = lazy(() => import("./pages/MinhasTarefas"));
+const MonitoramentoDOERJ = lazy(() => import("./pages/MonitoramentoDOERJ"));
+const DemandaDetalhes = lazy(() => import("./pages/admin/juridico/DemandaDetalhes"));
+const Assembleias = lazy(() => import("./pages/admin/juridico/Assembleias"));
+const DashboardJuridico = lazy(() => import("./pages/admin/juridico/DashboardJuridico"));
+const ProcessosJudiciais = lazy(() => import("./pages/admin/juridico/ProcessosJudiciais"));
+const ProcessoDetalhes = lazy(() => import("./pages/admin/juridico/ProcessoDetalhes"));
+const PrazosJuridicos = lazy(() => import("./pages/admin/juridico/PrazosJuridicos"));
+const FluxosTarefas = lazy(() => import("./pages/admin/juridico/FluxosTarefas"));
+const AgendaJuridica = lazy(() => import("./pages/admin/juridico/AgendaJuridica"));
+const MeuDia = lazy(() => import("./pages/juridico/MeuDia"));
+const BuscaAdvogado = lazy(() => import("./pages/admin/juridico/BuscaAdvogado"));
+const CentralIntimacoes = lazy(() => import("./pages/admin/juridico/CentralIntimacoes"));
+const ConfiguracoesMNI = lazy(() => import("./pages/admin/juridico/ConfiguracoesMNI"));
+const CondominiosJuridico = lazy(() => import("./pages/admin/juridico/CondominiosJuridico"));
+const DashboardJuridicoCondominio = lazy(() => import("./pages/admin/juridico/DashboardJuridicoCondominio"));
+const DashboardPublicacoes = lazy(() => import("./pages/admin/juridico/DashboardPublicacoes"));
+const MonitoramentosPublicacoes = lazy(() => import("./pages/admin/juridico/MonitoramentosPublicacoes"));
+const KanbanPublicacoes = lazy(() => import("./pages/admin/juridico/KanbanPublicacoes"));
+const PublicacaoDetalhes = lazy(() => import("./pages/admin/juridico/PublicacaoDetalhes"));
+const AlertasInadimplencia = lazy(() => import("./pages/AlertasInadimplencia"));
 import PermissionRoute from "./components/PermissionRoute";
+
+// Cada tela vira um arquivo separado, baixado só quando é aberta (login e
+// estrutura de navegação continuam no carregamento inicial).
+function CarregandoTela() {
+  return (
+    <div role="status" aria-live="polite" className="flex-1 flex items-center justify-center py-24">
+      <div className="text-center">
+        <div aria-hidden="true" className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary mx-auto"></div>
+        <p className="mt-4 text-sm text-muted-foreground">Carregando tela...</p>
+      </div>
+    </div>
+  );
+}
 
 function ProtectedRoute({ component: Component, allowedRoles }: { component: React.ComponentType; allowedRoles?: string[] }) {
   const { user, loading } = useAuth();
@@ -144,6 +158,7 @@ function Router() {
   }
 
   return (
+    <Suspense fallback={<CarregandoTela />}>
     <Switch>
       <Route path="/login" component={Login} />
       {/* Endereços antigos: todos levam à tela única de login */}
@@ -522,6 +537,7 @@ function Router() {
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
     </Switch>
+    </Suspense>
   );
 }
 
