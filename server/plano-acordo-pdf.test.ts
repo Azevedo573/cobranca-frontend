@@ -230,6 +230,19 @@ describe("gerarPlanoCompletoAcordoPDF", () => {
     expect(pdf.length).toBeGreaterThan(1_000);
   });
 
+  it("com composição registrada, mostra o desconto concedido e a conta da base até o total negociado", async () => {
+    const origem = origemPdf({ totalFechamento: 11701 });
+    const base = inputPdf({ origemDivida: origem });
+    const pdf = await gerarPlanoCompletoAcordoPDF({
+      ...base,
+      acordo: { ...base.acordo, descontoValor: 400, descontoPercentual: null, custasAvulsasValor: 0, outrasDespesasValor: 0, taxaCobrancaValor: 0 },
+    });
+    const texto = extrairPaginasPdf(pdf).paginas.join("\n").replace(/\s+/g, " ");
+    expect(texto).toContain("desconto concedido R$ 4,00");
+    expect(texto).toContain("Composição: Base dos títulos R$ 117,01 - desconto concedido R$ 4,00 = total negociado R$ 113,01.");
+    expect(texto).not.toMatch(/Não é possível inferir desconto/);
+  });
+
   it("exibe resumo, valores preservados e snapshots somente agregados antes das parcelas", async () => {
     const origem = origemPdf({ totalFechamento: 11701 });
     const pdf = await gerarPlanoCompletoAcordoPDF(inputPdf({ origemDivida: origem }));
