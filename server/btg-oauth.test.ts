@@ -134,4 +134,40 @@ describe("OAuth BTG — Authorization Code", () => {
       .rejects
       .toMatchObject({ code: "TOKEN_EXCHANGE_FAILED", message: "Não foi possível concluir a autorização no BTG." });
   });
+  it("guarda só o código OAuth curto e o status HTTP como detalhe de log", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      error: "invalid_client",
+      error_description: "texto livre com client-secret-teste",
+    }), { status: 401, headers: { "content-type": "application/json" } }));
+
+    const erro = await trocarCodigoBtg(CONFIG_SANDBOX, "codigo", fetchMock).catch((e) => e);
+    expect(erro).toBeInstanceOf(BtgOAuthError);
+    expect(erro.detalhe).toBe("http=401 erro=invalid_client");
+    expect(erro.detalhe).not.toContain("secret");
+  });
+
+  it("não registra campo error com texto livre", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      error: "segredo vazado aqui",
+    }), { status: 400, headers: { "content-type": "application/json" } }));
+
+    const erro = await trocarCodigoBtg(CONFIG_SANDBOX, "codigo", fetchMock).catch((e) => e);
+    expect(erro.detalhe).toBe("http=400 erro=nao_informado");
+  });
+
+  it("indica resposta sem refresh_token", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      access_token: "access", expires_in: 3600,
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+
+    const erro = await trocarCodigoBtg(CONFIG_SANDBOX, "codigo", fetchMock).catch((e) => e);
+    expect(erro).toMatchObject({ code: "TOKEN_EXCHANGE_FAILED", detalhe: "resposta_sem_refresh_token" });
+  });
+
+  it("indica falha de rede pelo código do erro", async () => {
+    const fetchMock = vi.fn().mockRejectedValue(Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND" } }));
+
+    const erro = await trocarCodigoBtg(CONFIG_SANDBOX, "codigo", fetchMock).catch((e) => e);
+    expect(erro.detalhe).toBe("rede=ENOTFOUND");
+  });
 });

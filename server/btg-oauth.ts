@@ -24,6 +24,8 @@ export class BtgOAuthError extends Error {
   constructor(
     public readonly code: BtgOAuthErrorCode,
     message: string,
+    /** Detalhe técnico seguro para log (sem tokens, segredos ou textos livres do provedor). */
+    public readonly detalhe?: string,
   ) {
     super(message);
     this.name = "BtgOAuthError";
@@ -214,6 +216,11 @@ function basicAuth(config: BtgOAuthConfig): string {
   return `Basic ${Buffer.from(`${config.clientId}:${config.clientSecret}`).toString("base64")}`;
 }
 
+/** Aceita apenas códigos OAuth curtos (ex.: invalid_client) para não registrar texto livre. */
+function codigoErroSeguro(value: unknown): string | null {
+  return typeof value === "string" && /^[a-z0-9_.-]{1,60}$/i.test(value) ? value : null;
+}
+
 async function solicitarTokenBtg(
   config: BtgOAuthConfig,
   params: URLSearchParams,
@@ -221,6 +228,8 @@ async function solicitarTokenBtg(
   failureMessage: string,
   fetchImpl: FetchLike = globalThis.fetch,
 ): Promise<BtgTokenResponse> {
+  const falha = (detalhe: string) => new BtgOAuthError(failureCode, failureMessage, detalhe);
+
   let response: Response;
   try {
     response = await fetchImpl(config.tokenUrl, {
@@ -232,19 +241,27 @@ async function solicitarTokenBtg(
       },
       body: params.toString(),
     });
-  } catch {
-    throw new BtgOAuthError(failureCode, failureMessage);
+  } catch (error) {
+    const causa = (error as { cause?: { code?: unknown } } | null)?.cause?.code;
+    throw falha(`rede=${codigoErroSeguro(causa) ?? "falha_de_conexao"}`);
   }
 
   if (!response.ok) {
-    throw new BtgOAuthError(failureCode, failureMessage);
+    let erroProvedor: string | null = null;
+    try {
+      const body = await response.json() as Record<string, unknown>;
+      erroProvedor = codigoErroSeguro(body?.error);
+    } catch {
+      erroProvedor = null;
+    }
+    throw falha(`http=${response.status} erro=${erroProvedor ?? "nao_informado"}`);
   }
 
   let payload: Record<string, unknown>;
   try {
     payload = await response.json() as Record<string, unknown>;
   } catch {
-    throw new BtgOAuthError(failureCode, failureMessage);
+    throw falha(`http=${response.status} resposta_nao_json`);
   }
 
   const accessToken = typeof payload.access_token === "string" ? payload.access_token : null;
@@ -252,9 +269,9 @@ async function solicitarTokenBtg(
   const expiresIn = typeof payload.expires_in === "number" ? payload.expires_in : Number(payload.expires_in);
   const scope = typeof payload.scope === "string" ? payload.scope : null;
 
-  if (!accessToken || !refreshToken || !Number.isFinite(expiresIn) || expiresIn <= 0) {
-    throw new BtgOAuthError(failureCode, failureMessage);
-  }
+  if (!accessToken) throw falha("resposta_sem_access_token");
+  if (!refreshToken) throw falha("resposta_sem_refresh_token");
+  if (!Number.isFinite(expiresIn) || expiresIn <= 0) throw falha("resposta_sem_expires_in");
 
   return { accessToken, refreshToken, expiresIn, scope };
 }
