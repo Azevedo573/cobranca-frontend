@@ -1,3 +1,5 @@
+import type { ComposicaoAcordoRegistrada } from "../shared/composicao-acordo";
+
 export type StatusParcelaBoletoAcordo = "pendente" | "pago" | "atrasado" | "cancelado";
 
 export interface ParcelaBoletoAcordo {
@@ -27,6 +29,8 @@ export interface ContextoBoletoAcordo {
   totalNegociado: number;
   saldoAposEstePagamento: number;
   parcelas: LinhaPlanoBoletoAcordo[];
+  /** Desconto e acréscimos registrados na formalização; null em acordos anteriores ao registro. */
+  composicao?: ComposicaoAcordoRegistrada | null;
 }
 
 function rotuloEtapa(parcela: ParcelaBoletoAcordo, totalParcelasRegulares: number): string {
@@ -48,6 +52,19 @@ function rotuloSituacao(parcela: ParcelaBoletoAcordo): string {
   }
 }
 
+/** Só repassa a composição quando o desconto foi registrado (acordos novos). */
+export function composicaoRegistrada(c?: Partial<ComposicaoAcordoRegistrada> | null): ComposicaoAcordoRegistrada | null {
+  if (!c || c.descontoValor == null || !Number.isSafeInteger(c.descontoValor) || c.descontoValor < 0) return null;
+  const inteiro = (v: unknown) => (Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : 0);
+  return {
+    descontoValor: c.descontoValor,
+    descontoPercentual: c.descontoPercentual ?? null,
+    custasAvulsasValor: inteiro(c.custasAvulsasValor),
+    outrasDespesasValor: inteiro(c.outrasDespesasValor),
+    taxaCobrancaValor: inteiro(c.taxaCobrancaValor),
+  };
+}
+
 /**
  * Monta exclusivamente o contexto de apresentação do boleto de uma parcela.
  * O valor bancário permanece externo e deve ser sempre igual a `valorDocumento`.
@@ -58,6 +75,7 @@ export function montarContextoBoletoAcordo(input: {
   totalNegociado: number;
   parcelaAtualId: number;
   parcelas: ParcelaBoletoAcordo[];
+  composicao?: Partial<ComposicaoAcordoRegistrada> | null;
 }): ContextoBoletoAcordo {
   const parcelasOrdenadas = [...input.parcelas].sort((a, b) => {
     if (a.installmentNumber !== b.installmentNumber) {
@@ -86,6 +104,7 @@ export function montarContextoBoletoAcordo(input: {
     valorOrigem: input.valorOrigem ?? input.totalNegociado,
     totalNegociado: input.totalNegociado,
     saldoAposEstePagamento: Math.max(0, input.totalNegociado - valorJaConsiderado),
+    composicao: composicaoRegistrada(input.composicao),
     parcelas: parcelasOrdenadas.map((parcela) => ({
       id: parcela.id,
       installmentNumber: parcela.installmentNumber,

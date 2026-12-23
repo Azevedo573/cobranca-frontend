@@ -1512,8 +1512,22 @@ export const appRouter = router({
         snapshotValorAtualizado: z.number().optional(),
         snapshotDescricao: z.string().optional(),
       })),
+      // Composição da formalização (centavos): desconto concedido e acréscimos somados à base dos títulos.
+      composicao: z.object({
+        descontoValor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+        descontoPercentual: z.number().min(0).max(100).nullable().optional(),
+        custasAvulsasValor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+        outrasDespesasValor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+        taxaCobrancaValor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+      }).optional(),
     })).mutation(async ({ input, ctx }) => {
       await (await import("./escopo-financeiro")).preflightCriacaoAcordoFinanceiro(ctx.user, input);
+      if (input.composicao) {
+        const base = input.parcelas.find((p) => p.snapshotValorAtualizado != null)?.snapshotValorAtualizado;
+        if (base != null && input.composicao.descontoValor > base) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "O desconto não pode ser maior que a base dos títulos." });
+        }
+      }
       const { createAcordo, createParcelas, createAcordoCobrancas, getAcordosAtivosComParcelas, updateAcordo } = await import("./db-acordos");
       
       // Verificar se há acordos ativos e cancelar (se for consolidação)
@@ -1537,6 +1551,14 @@ export const appRouter = router({
         firstPaymentDate: input.firstPaymentDate,
         paymentFrequency: input.paymentFrequency,
         notes: input.notes,
+        ...(input.composicao ? {
+          descontoValor: input.composicao.descontoValor,
+          descontoPercentual: input.composicao.descontoPercentual != null && input.composicao.descontoPercentual > 0
+            ? input.composicao.descontoPercentual.toFixed(4) : null,
+          custasAvulsasValor: input.composicao.custasAvulsasValor,
+          outrasDespesasValor: input.composicao.outrasDespesasValor,
+          taxaCobrancaValor: input.composicao.taxaCobrancaValor,
+        } : {}),
       });
       console.log('[DEBUG] Resultado do createAcordo:', JSON.stringify(acordoResult, null, 2));
       // Drizzle retorna um array com o resultado, acessar o primeiro elemento
@@ -1607,7 +1629,7 @@ export const appRouter = router({
         console.warn('[ACORDO] Não foi possível vincular custas ao acordo:', e);
       }
       
-      await logAudit(ctx, { action: "create", entity: "acordo", entityId: String(acordoId), condominioId: input.condominioId, afterData: { devedorId: input.devedorId, totalAmount: input.totalAmount, agreedAmount: input.agreedAmount, installments: input.installments }, severity: "info" });
+      await logAudit(ctx, { action: "create", entity: "acordo", entityId: String(acordoId), condominioId: input.condominioId, afterData: { devedorId: input.devedorId, totalAmount: input.totalAmount, agreedAmount: input.agreedAmount, installments: input.installments, ...(input.composicao ? { composicao: input.composicao } : {}) }, severity: "info" });
       return { success: true, acordoId };
     }),
     getParcelas: requirePermission("acordos", "visualizar").input(z.object({ acordoId: z.number() })).query(async ({ input, ctx }) => {
@@ -1668,6 +1690,11 @@ export const appRouter = router({
             valorPago: acordo.valorPago,
             notes: acordo.notes,
             createdAt: acordo.createdAt,
+            descontoValor: acordo.descontoValor,
+            descontoPercentual: acordo.descontoPercentual,
+            custasAvulsasValor: acordo.custasAvulsasValor,
+            outrasDespesasValor: acordo.outrasDespesasValor,
+            taxaCobrancaValor: acordo.taxaCobrancaValor,
           },
           condominio: { name: condominio.name, cnpj: condominio.cnpj },
           devedor: {
@@ -1906,6 +1933,7 @@ export const appRouter = router({
           acordoId: acordo.id,
           valorOrigem: origemDivida.totalFechamento ?? origemDivida.principal ?? 0,
           totalNegociado: acordo.agreedAmount,
+          composicao: acordo,
           parcelaAtualId: parcela.id,
           parcelas: planoParcelas.map((item) => ({
             id: item.id,
@@ -2063,6 +2091,7 @@ export const appRouter = router({
           acordoId: acordo.id,
           valorOrigem: valorOrigemLote,
           totalNegociado: acordo.agreedAmount,
+          composicao: acordo,
           parcelaAtualId: parcela.id,
           parcelas: parcelas.map((item) => ({
             id: item.id,

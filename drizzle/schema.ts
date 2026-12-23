@@ -200,6 +200,13 @@ export const acordos = mysqlTable("acordos", {
   motivoQuebra: text("motivoQuebra"), // Motivo da quebra do acordo
   dataQuebra: timestamp("dataQuebra"),  // Data em que o acordo foi quebrado
   valorPagoAcordo: int("valorPagoAcordo").default(0), // Total efetivamente pago nas parcelas do acordo
+  // Composição registrada na formalização (centavos). null = acordo criado antes do registro.
+  // total antes do parcelamento = base dos títulos − desconto + custas avulsas + outras despesas + taxa de cobrança
+  descontoValor: int("descontoValor"),
+  descontoPercentual: decimal("descontoPercentual", { precision: 7, scale: 4 }),
+  custasAvulsasValor: int("custasAvulsasValor"),
+  outrasDespesasValor: int("outrasDespesasValor"),
+  taxaCobrancaValor: int("taxaCobrancaValor"),
   notes: text("notes"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
