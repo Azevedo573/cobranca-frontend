@@ -37,7 +37,7 @@ import { DashboardDevedorMetricas } from "@/components/DashboardDevedorMetricas"
 import { HistoricoDevedor } from "@/components/cobranca/HistoricoDevedor";
 import { AcordosDevedor } from "@/components/AcordosDevedor";
 import { RealizarAcordoModal } from "@/components/RealizarAcordoModal";
-import { useMemo, useState, useRef } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { toast } from "sonner";
 import { NovaDividaModal } from "@/components/NovaDividaModal";
 import { NovaTentativaModal } from "@/components/NovaTentativaModal";
@@ -72,6 +72,16 @@ export default function DevedorDetalhes() {
   const [filtroStatus, setFiltroStatus] = useState<string>("todos");
   const [mostrarTodas, setMostrarTodas] = useState(false);
   const [modalAcordoOpen, setModalAcordoOpen] = useState(false);
+  // Atalho vindo do simulador da cobrança: ?acordo=1 abre a tela completa de acordo uma vez.
+  useEffect(() => {
+    if (!user || user.role === "sindico") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("acordo") !== "1") return;
+    setModalAcordoOpen(true);
+    params.delete("acordo");
+    const resto = params.toString();
+    window.history.replaceState(null, "", window.location.pathname + (resto ? `?${resto}` : ""));
+  }, [user]);
   const [custasOpen, setCustasOpen] = useState(false);
   const [modalEscalarOpen, setModalEscalarOpen] = useState(false);
   const [escalarAssunto, setEscalarAssunto] = useState("");

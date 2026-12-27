@@ -65,10 +65,21 @@ function memoryDb() {
         if (projection) rows = rows.map(row => Object.fromEntries(Object.entries(projection).map(([key, column]: [string, any]) => [key, column?.table ? row[getTableName(column.table)]?.[column.name] ?? row[column.name] : row[key]])));
         return Promise.resolve(rows);
       };
-      const q: any = { from(table: any) { name = getTableName(table); return q; }, where(c: any) { condition = c; return q; }, innerJoin(t: any) { joins.push(getTableName(t)); return q; }, leftJoin(t: any) { joins.push(getTableName(t)); return q; }, limit(n: number) { limit = n; return q; }, orderBy() { return q; }, then(resolve: any, reject: any) { return execute().then(resolve, reject); } };
+      const q: any = { from(table: any) { name = getTableName(table); return q; }, where(c: any) { condition = c; return q; }, innerJoin(t: any) { joins.push(getTableName(t)); return q; }, leftJoin(t: any) { joins.push(getTableName(t)); return q; }, limit(n: number) { limit = n; return q; }, orderBy() { return q; }, for() { return q; }, then(resolve: any, reject: any) { return execute().then(resolve, reject); } };
       return q;
     },
-    update(table: any) { let data: any; return { set(value: any) { data = value; return { where(condition: any) { mutations.push({ table: getTableName(table), data, condition }); return Promise.resolve([]); } }; } }; },
+    update(table: any) { let data: any; return { set(value: any) { data = value; return { where(condition: any) {
+      const name = getTableName(table); mutations.push({ table: name, data, condition });
+      // Aplica a escrita na memória: leituras seguintes da mesma transação enxergam o novo estado.
+      const query = dialect.sqlToQuery(condition);
+      for (const row of tables[name] ?? []) if (matches(row, query.sql, query.params)) Object.assign(row, data);
+      return Promise.resolve([]); } }; } }; },
+    insert(table: any) { return { values(value: any) {
+      const name = getTableName(table); const rows = Array.isArray(value) ? value : [value];
+      mutations.push({ table: name, insert: rows });
+      const insertId = name === "acordos" ? 99 : 0;
+      tables[name] = [...(tables[name] ?? []), ...rows.map((r, i) => ({ id: insertId || 500 + i, ...r }))];
+      return Promise.resolve([{ insertId }]); } }; },
   };
 }
 beforeEach(() => {
@@ -122,7 +133,16 @@ describe("escopo financeiro — consumidores reais com ORM mockado", () => {
   it.each(["getParcelas", "getHistorico", "gerarRelatorioAdministradora"] as const)("acordos.%s nega antes de parcelas/PDF/storage", async action => { await expect(appRouter.createCaller(context()).acordos[action]({ acordoId: 3000 })).rejects.toMatchObject({ code: "NOT_FOUND" }); expect(f.parcelas).not.toHaveBeenCalled(); expect(f.historico).not.toHaveBeenCalled(); expect(f.storage).not.toHaveBeenCalled(); expect(selects.some(q => q.table === "parcelasAcordo")).toBe(false); });
   it("histórico valida também origem de outro devedor autorizado", async () => { tables.acordos[0].acordoOrigemId = 2000; await expect(appRouter.createCaller(context("advogado", "todos")).acordos.getHistorico({ acordoId: 1000 })).rejects.toMatchObject({ code: "NOT_FOUND" }); expect(f.historico).not.toHaveBeenCalled(); });
   it.each(["devedor", "cobranca", "origem", "ativo", "custa"])("create preflight inteiro recusa %s incoerente antes de cancelamento/sequencial/write", async target => { const input = createInput(); if (target === "devedor") input.devedorId = 20; if (target === "cobranca") input.cobrancaIds = [100, 200]; if (target === "origem") input.acordoOrigemId = 2000; if (target === "ativo") tables.acordos.push({ id: 4000, condominioId: 2, devedorId: 10, status: "ativo" }); if (target === "custa") tables.custasJudiciais.push({ condominioId: 2, devedorId: 10, acordoId: null }); await expect(appRouter.createCaller(context("advogado", "todos", null)).acordos.create(input)).rejects.toMatchObject({ code: "NOT_FOUND" }); noWrites(); expect(f.ativos).not.toHaveBeenCalled(); });
-  it("create válido mantém payload/snapshot/estados sem transformar ator em admin", async () => { f.ativos.mockResolvedValue([{ id: 1000 }]); const input = createInput(); await appRouter.createCaller(context("colaborador", "todos", null)).acordos.create(input); expect(f.updateAcordo).toHaveBeenCalledWith(1000, { status: "cancelado" }); expect(f.createParcelas.mock.calls[0][0][0]).toMatchObject({ amount: 10000, snapshotPrincipal: 10000, snapshotDescricao: "Dívida fictícia", canalBancario: null, statusRemessa: "nao_enviado" }); expect(f.updateCobranca).toHaveBeenCalledWith(100, { status: "em_acordo" }); });
+  it("create válido mantém payload/snapshot/estados sem transformar ator em admin", async () => {
+    tables.cobrancas[0].status = "em_acordo"; // consolidação: a dívida está no acordo de origem
+    const input = createInput(); await appRouter.createCaller(context("colaborador", "todos", null)).acordos.create(input);
+    expect(f.transaction).toHaveBeenCalledTimes(1);
+    expect(mutations.find(m => m.table === "acordos" && m.data)?.data).toEqual({ status: "cancelado" });
+    expect(tables.acordos.find(a => a.id === 1000)?.status).toBe("cancelado");
+    expect(mutations.find(m => m.table === "parcelasAcordo")?.insert[0]).toMatchObject({ acordoId: 99, amount: 10000, snapshotPrincipal: 10000, snapshotDescricao: "Dívida fictícia", canalBancario: null, statusRemessa: "nao_enviado" });
+    expect(mutations.find(m => m.table === "cobrancas")?.data).toEqual({ status: "em_acordo" });
+    expect(mutations.find(m => m.table === "acordoCobrancas")?.insert).toEqual([{ acordoId: 99, cobrancaId: 100, valorOriginal: 10000 }]);
+  });
   it.each(["updateParcela", "darBaixaParcela", "gerarBoletoPDFParcela"] as const)("%s valida parent antes de writes/storage", async action => { await expect(appRouter.createCaller(context()).acordos[action]({ id: 3, parcelaId: 3 } as any)).rejects.toMatchObject({ code: "NOT_FOUND" }); noWrites(); });
   it.each(["darBaixaParcela", "quebrarAcordo"] as const)("%s valida TODAS cobranças relacionadas antes do primeiro write", async action => { tables.acordoCobrancas.push({ acordoId: 1000, cobrancaId: 200 }); await expect(appRouter.createCaller(context("colaborador", "todos")).acordos[action]({ parcelaId: 1, acordoId: 1000 } as any)).rejects.toMatchObject({ code: "NOT_FOUND" }); noWrites(); });
   it("quebrarAcordo valida custas a liberar antes de qualquer write", async () => { tables.custasJudiciais.push({ acordoId: 1000, condominioId: 2, devedorId: 20 }); await expect(appRouter.createCaller(context("advogado", "todos")).acordos.quebrarAcordo({ acordoId: 1000 })).rejects.toMatchObject({ code: "NOT_FOUND" }); noWrites(); });
@@ -174,7 +194,8 @@ describe("escopo financeiro — consumidores reais com ORM mockado", () => {
     expect(result).toMatchObject({ caso: 1, novoStatus: "cancelado", valorJaPago: 0, cobrancasReativadas: 1, parcelasCanceladas: 1 });
     expect(mutations[0]).toMatchObject({ table: "cobrancas", data: { status: "em_cobranca" } });
     expect(mutations[1]).toMatchObject({ table: "parcelasAcordo", data: { status: "cancelado" } });
-    expect(f.custas).toHaveBeenCalledWith(1000);
+    expect(mutations.find(m => m.table === "custasJudiciais")).toMatchObject({ data: { acordoId: null } });
+    expect(f.transaction).toHaveBeenCalledTimes(1);
   });
   it("quebra parcial mantém algoritmo de abatimento e status original", async () => {
     tables.parcelasAcordo[0].status = "pago"; tables.parcelasAcordo[0].amount = 3000;

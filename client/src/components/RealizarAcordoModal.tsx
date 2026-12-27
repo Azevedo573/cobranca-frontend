@@ -32,7 +32,7 @@ import { GerarDocumentoModal } from "@/components/GerarDocumentoModal";
 import EnviarEmailModal from "@/components/EnviarEmailModal";
 import { CustasJudiciais } from "@/components/CustasJudiciais";
 import { BTGEnviarParcelasAcordoModal } from "@/components/BTGEnviarParcelasAcordoModal";
-import { calcularPlanoAcordo, formatarMoedaAcordo } from "@/../../shared/calculos-acordo";
+import { calcularPlanoAcordo, entradaEmCentavos, formatarMoedaAcordo, frequenciaDoPlano, problemaDoPlano } from "@/../../shared/calculos-acordo";
 import { criarSnapshotBaseAcordo, valoresBaseDosTitulos } from "@/../../shared/snapshot-acordo";
 import { calcularComposicaoAcordo } from "@/../../shared/composicao-acordo";
 import { format } from "date-fns";
@@ -294,22 +294,23 @@ export function RealizarAcordoModal({
   const plano = useMemo(() => {
     const totalCentavos = composicao.totalAntesDoParcelamento;
     if (totalCentavos === 0) return null;
-    const entradaCentavos = Math.round(parseFloat(valorEntrada || "0") * 100);
-    const nparcelas = Math.max(1, parseInt(numeroParcelas || "1"));
-    const dataBase = new Date(dataPagamento + "T12:00:00");
-    if (tipoParcelas === "mensal") {
-      dataBase.setMonth(dataBase.getMonth() - 1);
-    } else {
-      dataBase.setDate(dataBase.getDate() - parseInt(intervaloDias || "30"));
-    }
+    // A entrada só existe com a caixa "Entrada" marcada: o valor digitado antes de
+    // desmarcar não pode sair do parcelamento sem virar parcela.
+    const entradaCentavos = entradaEmCentavos(temEntrada, valorEntrada);
+    const nparcelas = Math.max(1, parseInt(numeroParcelas || "1") || 1);
+    const primeiroVencimento = new Date(dataPagamento + "T12:00:00");
+    const intervalo = parseInt(intervaloDias || "30");
+    const juros = parseFloat((jurosParcelamentoPct || "0").replace(",", "."));
     return calcularPlanoAcordo({
       valorTotal: totalCentavos,
       valorEntrada: entradaCentavos,
       numeroParcelas: nparcelas,
-      taxaJurosMensal: parseFloat(jurosParcelamentoPct || "0"),
-      dataInicio: dataBase,
+      taxaJurosMensal: Number.isFinite(juros) && juros > 0 ? juros : 0,
+      dataInicio: primeiroVencimento,
+      primeiroVencimento,
+      intervaloDias: tipoParcelas === "dias" && Number.isInteger(intervalo) && intervalo > 0 ? intervalo : undefined,
     });
-  }, [composicao, valorEntrada, numeroParcelas, dataPagamento, jurosParcelamentoPct, tipoParcelas, intervaloDias]);
+  }, [composicao, temEntrada, valorEntrada, numeroParcelas, dataPagamento, jurosParcelamentoPct, tipoParcelas, intervaloDias]);
 
   // ── Estados dos modais de ação final ─────────────────────────────────────
   const [acordoCriadoId, setAcordoCriadoId] = useState<number | null>(null);
@@ -350,7 +351,20 @@ export function RealizarAcordoModal({
       toast.error("Configure as parcelas antes de criar o acordo");
       return;
     }
-    const notes = `Acordo de ${selecionadas.size} título(s). ${observacao}`.trim();
+    const problema = problemaDoPlano(plano);
+    if (problema) {
+      toast.error(problema);
+      return;
+    }
+    if (temEntrada && entradaEmCentavos(temEntrada, valorEntrada) > 0 && !dataVencimentoEntrada) {
+      toast.error("Informe o vencimento da entrada.");
+      return;
+    }
+    const intervalo = parseInt(intervaloDias || "30");
+    const { frequencia, observacao: obsFrequencia } = frequenciaDoPlano(
+      tipoParcelas === "dias" && Number.isInteger(intervalo) && intervalo > 0 ? intervalo : undefined
+    );
+    const notes = [`Acordo de ${selecionadas.size} título(s).`, obsFrequencia, observacao].filter(Boolean).join(" ").trim();
 
     // Calcular snapshot agregado das cobranças selecionadas (valores em centavos)
     const titulosSelecionados = titulos.filter((t) => selecionadas.has(t.id));
@@ -359,9 +373,10 @@ export function RealizarAcordoModal({
     const snapshotBaseAcordo = criarSnapshotBaseAcordo(valoresBaseDosTitulos(titulosSelecionados, snapDescricao));
 
     // Parcela de entrada (installmentNumber = 0)
-    const parcelaEntrada = temEntrada && parseFloat(valorEntrada || "0") > 0 ? [{
+    const entradaCentavos = entradaEmCentavos(temEntrada, valorEntrada);
+    const parcelaEntrada = entradaCentavos > 0 ? [{
       installmentNumber: 0,
-      amount: Math.round(parseFloat(valorEntrada) * 100),
+      amount: entradaCentavos,
       dueDate: new Date(dataVencimentoEntrada + "T12:00:00"),
       ...snapshotBaseAcordo,
       snapshotDescricao: `Entrada — ${snapDescricao}`,
@@ -374,10 +389,10 @@ export function RealizarAcordoModal({
       totalAmount: plano.valorTotal,
       agreedAmount: plano.valorTotal,
       installments: plano.numeroParcelas,
-      firstPaymentDate: temEntrada && parseFloat(valorEntrada || "0") > 0
-        ? new Date(dataVencimentoEntrada + "T12:00:00")
+      firstPaymentDate: parcelaEntrada.length
+        ? parcelaEntrada[0].dueDate
         : plano.parcelas[0]?.dataVencimento || new Date(),
-      paymentFrequency: "mensal",
+      paymentFrequency: frequencia,
       notes,
       composicao: {
         descontoValor: composicao.desconto,

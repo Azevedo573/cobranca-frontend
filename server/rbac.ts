@@ -12,7 +12,8 @@
  * Regras:
  *   - role === "admin"       → sempre permitido (bypass total)
  *   - role === "colaborador" ou "advogado" → verificado contra profile_permissions
- *   - sindico/cobrador       → controle próprio por role e tenancy
+ *   - sindico                → só visualizar/exportar, abrir chamados e solicitações jurídicas
+ *   - cobrador               → controle próprio por role e tenancy
  *   - colaborador/advogado sem perfil → FORBIDDEN
  *   - permissão não encontrada no perfil → FORBIDDEN
  */
@@ -98,6 +99,18 @@ export async function invalidatePermCacheForProfile(profileId: number) {
  * Verifica se um usuário tem uma permissão específica.
  * Admin sempre retorna true. Colaborador e advogado sem perfil retornam false.
  */
+/**
+ * Síndico é usuário externo (cliente). Mantém o que as telas dele já fazem
+ * (consultar, registrar dívidas e tentativas, abrir chamados), mas não mexe no
+ * financeiro dos acordos: criar, dar baixa, quebrar, editar ou excluir acordo é
+ * ação do escritório. Configuração de boleto e CNAB usam escritorioProcedure.
+ */
+const MODULOS_SOMENTE_LEITURA_SINDICO = new Set(["acordos"]);
+const ACOES_LEITURA = new Set(["visualizar", "exportar"]);
+export function sindicoPode(modulo: string, acao: string): boolean {
+  return !MODULOS_SOMENTE_LEITURA_SINDICO.has(modulo) || ACOES_LEITURA.has(acao);
+}
+
 export async function hasPermission(
   userId: number,
   role: string,
@@ -106,7 +119,8 @@ export async function hasPermission(
 ): Promise<boolean> {
   // Admin tem acesso total
   if (role === "admin") return true;
-  // Síndico e cobrador têm controle próprio por role e tenancy.
+  if (role === "sindico") return sindicoPode(modulo, acao);
+  // Cobrador tem controle próprio por role e tenancy.
   if (role !== "colaborador" && role !== "advogado") return true;
 
   const perms = await getUserPermissions(userId);
@@ -123,7 +137,11 @@ export async function hasPermission(
  * @example
  *   requirePermission("cobrancas", "criar").mutation(async ({ ctx }) => { ... })
  */
-export function requirePermission(modulo: ModuloId, acao: AcaoId) {
+/**
+ * @param opcoes.somenteLeituraParaSindico procedure que, apesar da permissão de escrita
+ *   exigida dos colaboradores, apenas gera documento (não grava nada): o síndico mantém acesso.
+ */
+export function requirePermission(modulo: ModuloId, acao: AcaoId, opcoes?: { somenteLeituraParaSindico?: boolean }) {
   return protectedProcedure.use(async ({ ctx, next }) => {
     const { getCurrentAuthorizationUser } = await import("./_core/auth-helper");
     const user = await getCurrentAuthorizationUser(ctx.user);
@@ -133,7 +151,13 @@ export function requirePermission(modulo: ModuloId, acao: AcaoId) {
     // Admin: bypass total
     if (user.role === "admin") return next({ ctx: currentCtx });
 
-    // Síndico e cobrador: controle por role e tenancy já aplicado nas procedures.
+    // Síndico (externo): não executa ação financeira em acordos.
+    if (user.role === "sindico") {
+      if (opcoes?.somenteLeituraParaSindico || sindicoPode(modulo, acao)) return next({ ctx: currentCtx });
+      throw new TRPCError({ code: "FORBIDDEN", message: "Ação restrita à equipe do escritório." });
+    }
+
+    // Cobrador: controle por role e tenancy já aplicado nas procedures.
     if (user.role !== "colaborador" && user.role !== "advogado") return next({ ctx: currentCtx });
 
     // Colaborador e advogado: verificar permissão no perfil

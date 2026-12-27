@@ -1522,114 +1522,13 @@ export const appRouter = router({
       }).optional(),
     })).mutation(async ({ input, ctx }) => {
       await (await import("./escopo-financeiro")).preflightCriacaoAcordoFinanceiro(ctx.user, input);
-      if (input.composicao) {
-        const base = input.parcelas.find((p) => p.snapshotValorAtualizado != null)?.snapshotValorAtualizado;
-        if (base != null && input.composicao.descontoValor > base) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "O desconto não pode ser maior que a base dos títulos." });
-        }
-      }
-      const { createAcordo, createParcelas, createAcordoCobrancas, getAcordosAtivosComParcelas, updateAcordo } = await import("./db-acordos");
-      
-      // Verificar se há acordos ativos e cancelar (se for consolidação)
-      // Usa acordoOrigemId como flag confiável de consolidação (não depende do texto das notes)
-      const acordosAtivos = await getAcordosAtivosComParcelas(input.devedorId);
-      if (acordosAtivos.length > 0 && input.acordoOrigemId) {
-        // Cancelar todos os acordos ativos do devedor
-        for (const acordo of acordosAtivos) {
-          await updateAcordo(acordo.id, { status: 'cancelado' });
-          console.log(`[DEBUG] Acordo #${acordo.id} cancelado por consolidação`);
-        }
-      }
-      
-      const acordoResult = await createAcordo({
-        devedorId: input.devedorId,
-        condominioId: input.condominioId,
-        acordoOrigemId: input.acordoOrigemId,
-        totalAmount: input.totalAmount,
-        agreedAmount: input.agreedAmount,
-        installments: input.installments,
-        firstPaymentDate: input.firstPaymentDate,
-        paymentFrequency: input.paymentFrequency,
-        notes: input.notes,
-        ...(input.composicao ? {
-          descontoValor: input.composicao.descontoValor,
-          descontoPercentual: input.composicao.descontoPercentual != null && input.composicao.descontoPercentual > 0
-            ? input.composicao.descontoPercentual.toFixed(4) : null,
-          custasAvulsasValor: input.composicao.custasAvulsasValor,
-          outrasDespesasValor: input.composicao.outrasDespesasValor,
-          taxaCobrancaValor: input.composicao.taxaCobrancaValor,
-        } : {}),
-      });
-      console.log('[DEBUG] Resultado do createAcordo:', JSON.stringify(acordoResult, null, 2));
-      // Drizzle retorna um array com o resultado, acessar o primeiro elemento
-      const insertResult = Array.isArray(acordoResult) ? acordoResult[0] : acordoResult;
-      const acordoId = Number(insertResult?.insertId || 0);
-      console.log('[DEBUG] acordoId extraído:', acordoId);
-      
-      if (acordoId === 0) {
-        throw new Error('Falha ao obter ID do acordo criado');
-      }
-      
-      // Tentar gerar nossos números automáticos via configuração BTG
-      let nossoNumeroBase: number | null = null;
-      try {
-        const { getConfiguracaoBoleto, incrementarSequencialArquivo } = await import("./db-configuracao-boleto");
-        const configBoleto = await getConfiguracaoBoleto(input.condominioId);
-        if (configBoleto) {
-          const seq = await incrementarSequencialArquivo(input.condominioId, input.parcelas.length);
-          nossoNumeroBase = seq.nossoNumeroInicio;
-        }
-      } catch (e) {
-        // Configuração BTG não disponível — parcelas ficam sem nossoNumero por enquanto
-        console.log('[ACORDO] Configuração BTG não encontrada, parcelas sem nossoNumero');
-      }
-
-      // Criar todas as parcelas com nossoNumero (se disponível) e snapshot de breakdown
-      const parcelasData = input.parcelas.map((p, idx) => ({
-        acordoId,
-        installmentNumber: p.installmentNumber,
-        amount: p.amount,
-        dueDate: p.dueDate,
-        status: 'pendente' as const,
-        nossoNumero: nossoNumeroBase !== null
-          ? String(nossoNumeroBase + idx).padStart(10, '0')
-          : undefined,
-        nossoNumeroOrigem: nossoNumeroBase !== null ? 'reserva_local' as const : null,
-        canalBancario: null,
-        statusRemessa: 'nao_enviado' as const,
-        // Snapshot de breakdown capturado no momento do acordo
-        snapshotPrincipal: p.snapshotPrincipal ?? null,
-        snapshotJuros: p.snapshotJuros ?? null,
-        snapshotMulta: p.snapshotMulta ?? null,
-        snapshotCorrecao: p.snapshotCorrecao ?? null,
-        snapshotHonorarios: p.snapshotHonorarios ?? null,
-        snapshotValorAtualizado: p.snapshotValorAtualizado ?? null,
-        snapshotDescricao: p.snapshotDescricao ?? null,
-      }));
-      
-      console.log('[DEBUG] Criando', parcelasData.length, 'parcelas para acordo', acordoId);
-      await createParcelas(parcelasData);
-      console.log('[DEBUG] Parcelas criadas com sucesso', nossoNumeroBase ? `(nossoNumero: ${nossoNumeroBase}..${nossoNumeroBase + input.parcelas.length - 1})` : '(sem nossoNumero)');
-      
-      // Criar relacionamentos entre acordo e cobranças
-      await createAcordoCobrancas(acordoId, input.cobrancaIds);
-      
-      // Atualizar status de todas as cobranças para 'em_acordo'
-      const { updateCobranca } = await import("./db-cobrancas");
-      for (const cobrancaId of input.cobrancaIds) {
-        await updateCobranca(cobrancaId, { status: "em_acordo" });
-      }
-
-      // Vincular custas judiciais livres do devedor a este acordo
-      // (evita cobrança duplicada em novo acordo enquanto este estiver ativo)
-      try {
-        const { vincularCustasAoAcordo } = await import("./db-custas");
-        await vincularCustasAoAcordo(input.devedorId, acordoId);
-      } catch (e) {
-        console.warn('[ACORDO] Não foi possível vincular custas ao acordo:', e);
-      }
-      
-      await logAudit(ctx, { action: "create", entity: "acordo", entityId: String(acordoId), condominioId: input.condominioId, afterData: { devedorId: input.devedorId, totalAmount: input.totalAmount, agreedAmount: input.agreedAmount, installments: input.installments, ...(input.composicao ? { composicao: input.composicao } : {}) }, severity: "info" });
+      const { criarAcordoTransacional } = await import("./criar-acordo");
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Banco indisponível." });
+      // Tudo ou nada: acordo, parcelas, vínculos, status das cobranças, custas,
+      // consolidação e reserva de nosso número na mesma transação.
+      const { acordoId, custasVinculadas } = await criarAcordoTransacional(db, input);
+      await logAudit(ctx, { action: "create", entity: "acordo", entityId: String(acordoId), condominioId: input.condominioId, afterData: { devedorId: input.devedorId, totalAmount: input.totalAmount, agreedAmount: input.agreedAmount, installments: input.installments, custasVinculadas, ...(input.acordoOrigemId ? { acordoOrigemId: input.acordoOrigemId } : {}), ...(input.composicao ? { composicao: input.composicao } : {}) }, severity: "info" });
       return { success: true, acordoId };
     }),
     getParcelas: requirePermission("acordos", "visualizar").input(z.object({ acordoId: z.number() })).query(async ({ input, ctx }) => {
@@ -1998,7 +1897,8 @@ export const appRouter = router({
         };
       }),
     // Gerar boletos em lote para todas as parcelas de um acordo
-    gerarBoletosLoteAcordo: requirePermission("acordos", "criar").input(z.object({
+    // Só gera PDFs (não grava parcelas): o síndico continua podendo baixar o lote.
+    gerarBoletosLoteAcordo: requirePermission("acordos", "criar", { somenteLeituraParaSindico: true }).input(z.object({
       acordoId: z.number(),
     })).mutation(async ({ input, ctx }) => {
       const { assertAcordoAcessivel } = await import("./tenant-guard");
@@ -2163,105 +2063,35 @@ export const appRouter = router({
       };
     }),
 
+    previaQuebra: requirePermission("acordos", "aprovar").input(z.object({
+      acordoId: z.number().int().positive(),
+    })).query(async ({ input, ctx }) => {
+      await (await import("./escopo-financeiro")).preflightAcordoFinanceiro(ctx.user, input.acordoId);
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database connection failed" });
+      return (await import("./quebrar-acordo")).previaQuebraAcordo(db, input.acordoId);
+    }),
+
     quebrarAcordo: requirePermission("acordos", "aprovar").input(z.object({
       acordoId: z.number(),
       motivo: z.string().optional(),
+      /** Operador ciente de que cancelará direto no BTG os boletos ainda registrados. */
+      cienteBoletosBtgAtivos: z.boolean().optional(),
     })).mutation(async ({ input, ctx }) => {
       await (await import("./escopo-financeiro")).preflightAcordoFinanceiro(ctx.user, input.acordoId, true);
-      const { getDb } = await import("./db");
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database connection failed" });
-
-      const { acordos, acordoCobrancas, parcelasAcordo, cobrancas } = await import("../drizzle/schema");
-      const { eq, and, inArray } = await import("drizzle-orm");
-
-      // 1. Buscar o acordo
-      const acordoRows = await db.select().from(acordos).where(eq(acordos.id, input.acordoId)).limit(1);
-      if (!acordoRows.length) throw new TRPCError({ code: "NOT_FOUND", message: "Acordo não encontrado" });
-      const acordo = acordoRows[0];
-
-      if (acordo.status === "pago") throw new TRPCError({ code: "BAD_REQUEST", message: "Não é possível quebrar um acordo já quitado" });
-
-      // 2. Buscar parcelas do acordo
-      const parcelas = await db.select().from(parcelasAcordo).where(eq(parcelasAcordo.acordoId, input.acordoId));
-      const parcelasPagas = parcelas.filter(p => p.status === "pago");
-      const parcelasPendentes = parcelas.filter(p => p.status !== "pago");
-
-      // 3. Calcular valor total já pago nas parcelas
-      const valorJaPago = parcelasPagas.reduce((acc, p) => acc + p.amount, 0);
-
-      // 4. Buscar cobranças originais vinculadas ao acordo
-      const vinculadas = await db.select().from(acordoCobrancas).where(eq(acordoCobrancas.acordoId, input.acordoId));
-      const cobrancaIds = vinculadas.map(v => v.cobrancaId);
-
-      if (cobrancaIds.length > 0) {
-        const cobsOriginais = await db.select().from(cobrancas).where(inArray(cobrancas.id, cobrancaIds));
-        const totalOriginal = cobsOriginais.reduce((acc, c) => acc + c.amount, 0);
-
-        if (parcelasPagas.length === 0) {
-          // CASO 1: Nenhuma parcela paga → dívidas voltam para em_cobranca
-          for (const cid of cobrancaIds) {
-            await db.update(cobrancas)
-              .set({ status: "em_cobranca" })
-              .where(eq(cobrancas.id, cid));
-          }
-        } else {
-          // CASO 2: Parcialmente pago → dívidas voltam com abatimento do valor já pago
-          // Distribuir o abatimento proporcionalmente entre as cobranças originais
-          const fatorAbatimento = valorJaPago / totalOriginal;
-          for (const cob of cobsOriginais) {
-            const abatimento = Math.round(cob.amount * fatorAbatimento);
-            const novoValor = Math.max(0, cob.amount - abatimento);
-            await db.update(cobrancas)
-              .set({
-                status: "em_cobranca",
-                amount: novoValor,
-                description: `${cob.description || ''} [Acordo #${input.acordoId} quebrado — abatimento R$ ${(abatimento / 100).toFixed(2)}]`.trim(),
-              })
-              .where(eq(cobrancas.id, cob.id));
-          }
-        }
-      }
-
-      // 5. Cancelar parcelas pendentes
-      if (parcelasPendentes.length > 0) {
-        const pendentesIds = parcelasPendentes.map(p => p.id);
-        await db.update(parcelasAcordo)
-          .set({ status: "cancelado" })
-          .where(inArray(parcelasAcordo.id, pendentesIds));
-      }
-
-      // 6. Atualizar status do acordo
-      const novoStatus = parcelasPagas.length === 0 ? "cancelado" : "inadimplente";
-      await db.update(acordos)
-        .set({
-          status: novoStatus,
-          motivoQuebra: input.motivo || (parcelasPagas.length === 0 ? "Nenhuma parcela paga" : "Parcialmente pago"),
-          dataQuebra: new Date(),
-          valorPagoAcordo: valorJaPago,
-        })
-        .where(eq(acordos.id, input.acordoId));
-
-      // 7. Liberar custas judiciais vinculadas a este acordo
-      // (ficam disponíveis para inclusão em novo acordo)
-      try {
-        const { liberarCustasDoAcordo } = await import("./db-custas");
-        await liberarCustasDoAcordo(input.acordoId);
-      } catch (e) {
-        console.warn('[QUEBRA ACORDO] Não foi possível liberar custas do acordo:', e);
-      }
-
+      const { quebrarAcordoTransacional } = await import("./quebrar-acordo");
+      // Tudo numa transação: status do acordo, parcelas, dívidas originais e custas.
+      const r = await quebrarAcordoTransacional(db, input);
+      const acordoRow = await (await import("./db-acordos")).getAcordoById(input.acordoId);
+      await logAudit(ctx, { action: "update", entity: "acordo", entityId: String(input.acordoId), condominioId: acordoRow?.condominioId, afterData: { evento: "quebra", ...r, motivo: input.motivo ?? null }, severity: r.boletosBtgAtivos > 0 ? "warning" : "info" });
       return {
         success: true,
-        caso: parcelasPagas.length === 0 ? 1 : 2,
-        novoStatus,
-        parcelasPagas: parcelasPagas.length,
-        parcelasCanceladas: parcelasPendentes.length,
-        valorJaPago,
-        cobrancasReativadas: cobrancaIds.length,
-        mensagem: parcelasPagas.length === 0
-          ? `Acordo cancelado. ${cobrancaIds.length} cobrança(s) original(is) reativada(s) em cobrança.`
-          : `Acordo marcado como inadimplente. ${cobrancaIds.length} cobrança(s) original(is) reativada(s) com abatimento de R$ ${(valorJaPago / 100).toFixed(2)} já pago.`,
+        ...r,
+        mensagem: r.caso === 1
+          ? `Acordo cancelado. ${r.cobrancasReativadas} cobrança(s) original(is) reativada(s) em cobrança.`
+          : `Acordo marcado como inadimplente. ${r.cobrancasReativadas} cobrança(s) original(is) reativada(s) com abatimento de R$ ${(r.valorJaPago / 100).toFixed(2)} já pago.`,
       };
     }),
 
@@ -3613,7 +3443,7 @@ export const appRouter = router({
         return await getConfiguracaoBoleto(condId);
       }),
 
-    salvarConfiguracaoBoleto: protectedProcedure
+    salvarConfiguracaoBoleto: escritorioProcedure // síndico (externo) não altera banco, remessa nem retorno
       .input(z.object({
         condominioId: z.number(),
         // Portador
@@ -3664,7 +3494,7 @@ export const appRouter = router({
       }),
 
     // Marcar cobranças como enviadas ao banco após envio da remessa
-    marcarComoEnviado: protectedProcedure
+    marcarComoEnviado: escritorioProcedure // síndico (externo) não altera banco, remessa nem retorno
       .input(z.object({
         cobrancaIds: z.array(z.number()).min(1),
         remessaId: z.number().optional(),
@@ -3797,7 +3627,7 @@ export const appRouter = router({
         return listarRetornosCNAB(condId);
       }),
 
-    gerarRemessa: protectedProcedure
+    gerarRemessa: escritorioProcedure // síndico (externo) não altera banco, remessa nem retorno
       .input(z.object({
         condominioId: z.number(),
         cobrancaIds: z.array(z.number()).min(1).max(1000),
@@ -3968,7 +3798,7 @@ export const appRouter = router({
         };
       }),
 
-    processarRetorno: protectedProcedure
+    processarRetorno: escritorioProcedure // síndico (externo) não altera banco, remessa nem retorno
       .input(z.object({
         condominioId: z.number().optional(), // opcional — 0 ou omitido = global
         nomeArquivo: z.string(),
@@ -4339,7 +4169,7 @@ export const appRouter = router({
       }),
 
     // Registra decisão de revisão humana. Esta procedure não altera cobrança, acordo ou baixa financeira.
-    revisarExcecaoRetorno: protectedProcedure
+    revisarExcecaoRetorno: escritorioProcedure // síndico (externo) não altera banco, remessa nem retorno
       .input(z.object({
         retornoItemId: z.number().int().positive(),
         acao: z.enum(["em_revisao", "ignorada", "demanda_criada"]),
@@ -4431,7 +4261,7 @@ export const appRouter = router({
       }),
 
     // Gera arquivo de remessa CNAB 240 a partir de parcelas de acordo selecionadas
-    gerarRemessaAcordos: protectedProcedure
+    gerarRemessaAcordos: escritorioProcedure // síndico (externo) não altera banco, remessa nem retorno
       .input(z.object({
         condominioId: z.number().int().positive(),
         parcelaIds: z.array(z.number().int().positive()).min(1).max(500),
@@ -4609,7 +4439,7 @@ export const appRouter = router({
       }),
 
     // Gera remessa CNAB 240 global (todos os condomínios) a partir de parcelas selecionadas
-    gerarRemessaAcordosGlobal: protectedProcedure
+    gerarRemessaAcordosGlobal: escritorioProcedure // síndico (externo) não altera banco, remessa nem retorno
       .input(z.object({
         parcelaIds: z.array(z.number().int().positive()).min(1).max(1000),
       }))
