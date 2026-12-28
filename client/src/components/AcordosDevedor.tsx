@@ -236,7 +236,10 @@ function ModalQuebrarAcordo({
               <ul className="text-sm space-y-1 text-muted-foreground list-disc list-inside">
                 <li>Acordo será marcado como <strong>Inadimplente</strong></li>
                 <li>Parcelas não pagas serão canceladas</li>
-                <li>Dívidas originais voltam para <strong>Em Cobrança</strong> com abatimento proporcional do valor já pago</li>
+                <li>Dívidas originais voltam para <strong>Em Cobrança</strong> com o valor original e os encargos desde o vencimento</li>
+                {previa.data && previa.data.valorJaPago > 0 && (
+                  <li>O valor já pago (<strong>{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(previa.data.valorJaPago / 100)}</strong>) vira crédito, descontado automaticamente no próximo acordo dessas dívidas</li>
+                )}
               </ul>
             )}
           </div>

@@ -1,7 +1,11 @@
 /**
  * Composição do valor de um acordo a partir da base dos títulos, em centavos.
  *
- * total antes do parcelamento = base dos títulos − desconto + custas avulsas + outras despesas + taxa de cobrança
+ * total antes do parcelamento = base dos títulos − desconto − crédito de acordo anterior
+ *                               + custas avulsas + outras despesas + taxa de cobrança
+ *
+ * Crédito de acordo anterior: o que o devedor já pagou em acordo quebrado das
+ * mesmas dívidas (elas voltam com o valor original; ver shared/credito-acordo.ts).
  *
  * Cada parcela é arredondada para centavos uma única vez e o total é a soma
  * dessas parcelas inteiras: o que fica gravado sempre fecha com o que é cobrado.
@@ -12,6 +16,7 @@ export interface ComposicaoAcordoCentavos {
   custasAvulsas: number;
   outrasDespesas: number;
   taxaCobranca: number;
+  creditoAnterior: number;
   totalAntesDoParcelamento: number;
 }
 
@@ -28,6 +33,8 @@ export function calcularComposicaoAcordo(input: {
   custasAvulsasReais: number;
   outrasDespesasReais: number;
   taxaCobrancaReais: number;
+  /** Já em centavos (vem do servidor). */
+  creditoAnteriorCentavos?: number;
 }): ComposicaoAcordoCentavos {
   const baseTitulos = Number.isSafeInteger(input.baseTitulosCentavos) && input.baseTitulosCentavos > 0
     ? input.baseTitulosCentavos
@@ -37,13 +44,19 @@ export function calcularComposicaoAcordo(input: {
   const custasAvulsas = reaisParaCentavos(input.custasAvulsasReais);
   const outrasDespesas = reaisParaCentavos(input.outrasDespesasReais);
   const taxaCobranca = reaisParaCentavos(input.taxaCobrancaReais);
+  const antesDoCredito = baseTitulos - desconto + custasAvulsas + outrasDespesas + taxaCobranca;
+  const creditoInformado = Number.isSafeInteger(input.creditoAnteriorCentavos) && (input.creditoAnteriorCentavos as number) > 0
+    ? (input.creditoAnteriorCentavos as number) : 0;
+  // O crédito nunca deixa o total negativo (a tela e o servidor recusam total zerado).
+  const creditoAnterior = Math.min(creditoInformado, antesDoCredito);
   return {
     baseTitulos,
     desconto,
     custasAvulsas,
     outrasDespesas,
     taxaCobranca,
-    totalAntesDoParcelamento: baseTitulos - desconto + custasAvulsas + outrasDespesas + taxaCobranca,
+    creditoAnterior,
+    totalAntesDoParcelamento: antesDoCredito - creditoAnterior,
   };
 }
 
@@ -54,6 +67,8 @@ export interface ComposicaoAcordoRegistrada {
   custasAvulsasValor: number | null;
   outrasDespesasValor: number | null;
   taxaCobrancaValor: number | null;
+  /** Valor já pago em acordo quebrado das mesmas dívidas (null/0 = nenhum). */
+  creditoAnteriorValor?: number | null;
 }
 
 /**
@@ -69,24 +84,27 @@ export function explicarDiferencaAcordo(input: {
   registrada: boolean;
   diferenca: number | null;
   desconto: number | null;
+  creditoAnterior: number | null;
   acrescimos: number | null;
   ajusteParcelamento: number | null;
 } {
   const c = input.composicao;
   const registrada = !!c && Number.isSafeInteger(c.descontoValor) && (c.descontoValor as number) >= 0;
   if (input.baseTitulos == null) {
-    return { registrada, diferenca: null, desconto: registrada ? (c!.descontoValor as number) : null, acrescimos: null, ajusteParcelamento: null };
+    return { registrada, diferenca: null, desconto: registrada ? (c!.descontoValor as number) : null, creditoAnterior: null, acrescimos: null, ajusteParcelamento: null };
   }
   const diferenca = input.totalNegociado - input.baseTitulos;
-  if (!registrada) return { registrada, diferenca, desconto: null, acrescimos: null, ajusteParcelamento: null };
+  if (!registrada) return { registrada, diferenca, desconto: null, creditoAnterior: null, acrescimos: null, ajusteParcelamento: null };
   const desconto = c!.descontoValor as number;
+  const creditoAnterior = Number.isSafeInteger(c!.creditoAnteriorValor) && (c!.creditoAnteriorValor as number) > 0 ? (c!.creditoAnteriorValor as number) : 0;
   const acrescimos = (c!.custasAvulsasValor ?? 0) + (c!.outrasDespesasValor ?? 0) + (c!.taxaCobrancaValor ?? 0);
   return {
     registrada,
     diferenca,
     desconto,
+    creditoAnterior,
     acrescimos,
-    ajusteParcelamento: input.totalNegociado - (input.baseTitulos - desconto + acrescimos),
+    ajusteParcelamento: input.totalNegociado - (input.baseTitulos - desconto - creditoAnterior + acrescimos),
   };
 }
 
@@ -115,6 +133,7 @@ export function textoComposicaoAcordo(input: {
   }
   const partes = [`Base dos títulos ${reais(input.baseTitulos)}`];
   if (e.desconto! > 0) partes.push(`- desconto concedido ${reais(e.desconto!)}`);
+  if (e.creditoAnterior! > 0) partes.push(`- valor já pago em acordo anterior ${reais(e.creditoAnterior!)}`);
   if (e.acrescimos! > 0) partes.push(`+ custas, despesas e taxa ${reais(e.acrescimos!)}`);
   if (e.ajusteParcelamento !== 0) {
     partes.push(`${e.ajusteParcelamento! > 0 ? "+" : "-"} juros/arredondamento do parcelamento ${reais(Math.abs(e.ajusteParcelamento!))}`);

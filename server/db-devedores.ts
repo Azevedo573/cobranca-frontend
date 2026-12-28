@@ -1,3 +1,4 @@
+import { acordoVivo } from "../shared/acordo-vivo";
 import { eq, and, desc, inArray } from "drizzle-orm";
 import { devedores, InsertDevedor, cobrancas, condominios, demandas, processosJudiciais, tentativasCobranca, acordos, whatsappConversas, atendimentos } from "../drizzle/schema";
 import { getDb } from "./db";
@@ -169,7 +170,7 @@ export async function getVisao360Devedor(id: number) {
       totalTitulos: titulos.length,
       titulosEmAberto: titulosEmAberto.length,
       valorNominalEmAberto: titulosEmAberto.reduce((total, titulo) => total + titulo.amount, 0),
-      acordosAtivos: acordosDoDevedor.filter((acordo) => acordo.status === "ativo" || acordo.status === "inadimplente").length,
+      acordosAtivos: acordosDoDevedor.filter((acordo) => acordoVivo(acordo)).length,
       demandasAbertas: demandasDoDevedor.filter((demanda) => demanda.status === "aberta" || demanda.status === "em_andamento").length,
       processosAtivos: processos.filter((processo) => processo.status === "ativo" || processo.status === "suspenso").length,
     },

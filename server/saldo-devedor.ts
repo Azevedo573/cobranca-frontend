@@ -14,6 +14,7 @@ import type {
   ParcelaAcordo,
 } from "../drizzle/schema";
 import { calcularValorDevido, type TaxasCondominio } from "../shared/calculos";
+import { acordoVivo } from "../shared/acordo-vivo";
 import type { getDb } from "./db";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -29,7 +30,7 @@ type OrigemSaldo = Pick<
 type PlanoSaldo = Pick<
   Acordo,
   "id" | "condominioId" | "devedorId" | "agreedAmount" | "status"
->;
+> & { dataQuebra?: Date | null };
 type ParcelaSaldo = Pick<
   ParcelaAcordo,
   "id" | "acordoId" | "amount" | "status"
@@ -45,8 +46,8 @@ export type DadosSaldoDevedor = {
   parcelas: ParcelaSaldo[];
   vinculos: VinculoSaldo[];
 };
-const vivo = (a: PlanoSaldo) =>
-  a.status === "ativo" || a.status === "inadimplente";
+// Acordo quebrado é histórico (as dívidas voltaram ao valor original).
+const vivo = (a: PlanoSaldo) => acordoVivo(a);
 const aberta = (c: OrigemSaldo) =>
   c.status !== "pago" && c.status !== "cancelado";
 const negociada = (c: OrigemSaldo) =>

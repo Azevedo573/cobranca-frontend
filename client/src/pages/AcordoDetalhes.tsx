@@ -349,6 +349,12 @@ export default function AcordoDetalhes() {
                   </p>
                 </div>
               )}
+              {(acordo.creditoAnteriorValor ?? 0) > 0 && (
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">Já pago em acordo anterior</p>
+                  <p className="font-semibold text-lg">{formatCurrency(acordo.creditoAnteriorValor ?? 0)}</p>
+                </div>
+              )}
               {acordo.descontoValor != null && ((acordo.custasAvulsasValor ?? 0) + (acordo.outrasDespesasValor ?? 0) + (acordo.taxaCobrancaValor ?? 0)) > 0 && (
                 <div>
                   <p className="text-sm text-muted-foreground mb-1">Custas, despesas e taxa</p>

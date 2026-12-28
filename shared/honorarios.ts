@@ -85,3 +85,14 @@ export function somarHonorarios(
   }
   return { honorarios, valor, semComposicao };
 }
+
+/**
+ * Honorários que este acordo ainda deve gerar: o integral menos a parte já
+ * recebida em acordo quebrado das mesmas dívidas (gravada em
+ * acordos.creditoAnteriorHonorarios). Evita contar o mesmo honorário duas vezes.
+ */
+export function honorariosLiquidosDoAcordo(total: number | null, creditoAnteriorHonorarios: number | null | undefined): number | null {
+  if (total === null) return null;
+  const credito = inteiroValido(creditoAnteriorHonorarios) ? creditoAnteriorHonorarios : 0;
+  return Math.max(0, total - credito);
+}

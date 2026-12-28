@@ -1519,6 +1519,7 @@ export const appRouter = router({
         custasAvulsasValor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
         outrasDespesasValor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
         taxaCobrancaValor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+        creditoAnteriorValor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
       }).optional(),
     })).mutation(async ({ input, ctx }) => {
       await (await import("./escopo-financeiro")).preflightCriacaoAcordoFinanceiro(ctx.user, input);
@@ -1527,10 +1528,22 @@ export const appRouter = router({
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Banco indisponível." });
       // Tudo ou nada: acordo, parcelas, vínculos, status das cobranças, custas,
       // consolidação e reserva de nosso número na mesma transação.
-      const { acordoId, custasVinculadas } = await criarAcordoTransacional(db, input);
-      await logAudit(ctx, { action: "create", entity: "acordo", entityId: String(acordoId), condominioId: input.condominioId, afterData: { devedorId: input.devedorId, totalAmount: input.totalAmount, agreedAmount: input.agreedAmount, installments: input.installments, custasVinculadas, ...(input.acordoOrigemId ? { acordoOrigemId: input.acordoOrigemId } : {}), ...(input.composicao ? { composicao: input.composicao } : {}) }, severity: "info" });
+      const { acordoId, custasVinculadas, creditoAnterior } = await criarAcordoTransacional(db, input);
+      await logAudit(ctx, { action: "create", entity: "acordo", entityId: String(acordoId), condominioId: input.condominioId, afterData: { devedorId: input.devedorId, totalAmount: input.totalAmount, agreedAmount: input.agreedAmount, installments: input.installments, custasVinculadas, ...(creditoAnterior.valor ? { creditoAnterior } : {}), ...(input.acordoOrigemId ? { acordoOrigemId: input.acordoOrigemId } : {}), ...(input.composicao ? { composicao: input.composicao } : {}) }, severity: "info" });
       return { success: true, acordoId };
     }),
+    /** Valor já pago em acordo quebrado destas dívidas (vira crédito no novo acordo). */
+    creditoAnterior: requirePermission("acordos", "criar").input(z.object({
+      devedorId: z.number().int().positive(),
+      condominioId: z.number().int().positive(),
+      cobrancaIds: z.array(z.number().int().positive()).max(500),
+    })).query(async ({ input, ctx }) => {
+      await (await import("./escopo-financeiro")).preflightCriacaoAcordoFinanceiro(ctx.user, input);
+      const db = await getDb();
+      if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Banco indisponível." });
+      return (await import("./credito-acordo")).carregarCreditoAnterior(db, input.devedorId, input.cobrancaIds);
+    }),
+
     getParcelas: requirePermission("acordos", "visualizar").input(z.object({ acordoId: z.number() })).query(async ({ input, ctx }) => {
       await (await import("./escopo-financeiro")).preflightAcordoFinanceiro(ctx.user, input.acordoId);
       const { getParcelasByAcordo } = await import("./db-acordos");
@@ -1594,6 +1607,7 @@ export const appRouter = router({
             custasAvulsasValor: acordo.custasAvulsasValor,
             outrasDespesasValor: acordo.outrasDespesasValor,
             taxaCobrancaValor: acordo.taxaCobrancaValor,
+            creditoAnteriorValor: acordo.creditoAnteriorValor,
           },
           condominio: { name: condominio.name, cnpj: condominio.cnpj },
           devedor: {
@@ -2091,7 +2105,7 @@ export const appRouter = router({
         ...r,
         mensagem: r.caso === 1
           ? `Acordo cancelado. ${r.cobrancasReativadas} cobrança(s) original(is) reativada(s) em cobrança.`
-          : `Acordo marcado como inadimplente. ${r.cobrancasReativadas} cobrança(s) original(is) reativada(s) com abatimento de R$ ${(r.valorJaPago / 100).toFixed(2)} já pago.`,
+          : `Acordo quebrado. ${r.cobrancasReativadas} cobrança(s) voltaram com o valor original; R$ ${(r.valorJaPago / 100).toFixed(2).replace(".", ",")} já pagos viram crédito no próximo acordo.`,
       };
     }),
 
@@ -4965,7 +4979,7 @@ export const appRouter = router({
         }
 
         // Parcelas pagas, pela data do pagamento (paymentDate; createdAt só em registros sem data).
-        const { somarHonorarios, honorariosTotaisDoAcordo } = await import("../shared/honorarios");
+        const { somarHonorarios, honorariosTotaisDoAcordo, honorariosLiquidosDoAcordo } = await import("../shared/honorarios");
         type AcordoHonorarios = import("../shared/honorarios").AcordoHonorarios;
         const { or, isNull } = await import("drizzle-orm");
         const { acordoCobrancas: acc } = await import("../drizzle/schema");
@@ -5004,7 +5018,7 @@ export const appRouter = router({
           const [parcelasLote, acordosLote, vinculosLote] = await Promise.all([
             db.select({ acordoId: pa.acordoId, amount: pa.amount, snapshotHonorarios: pa.snapshotHonorarios, snapshotPrincipal: pa.snapshotPrincipal })
               .from(pa).where(inArray(pa.acordoId, lote)),
-            db.select({ id: ac.id, installments: ac.installments, createdAt: ac.createdAt })
+            db.select({ id: ac.id, installments: ac.installments, createdAt: ac.createdAt, creditoAnteriorHonorarios: ac.creditoAnteriorHonorarios })
               .from(ac).where(inArray(ac.id, lote)),
             db.select({ acordoId: acc.acordoId, total: sum(acc.valorOriginal) })
               .from(acc).where(inArray(acc.acordoId, lote)).groupBy(acc.acordoId),
@@ -5016,13 +5030,14 @@ export const appRouter = router({
             const comSnapshot = parcelasDoAcordo.find(r => r.snapshotHonorarios !== null);
             honorariosPorAcordo.set(id, {
               valorParcelas: parcelasDoAcordo.reduce((s, r) => s + Number(r.amount ?? 0), 0),
-              honorarios: honorariosTotaisDoAcordo({
+              // Honorários já recebidos em acordo quebrado das mesmas dívidas não contam de novo.
+              honorarios: honorariosLiquidosDoAcordo(honorariosTotaisDoAcordo({
                 snapshotsHonorarios: parcelasDoAcordo.map(r => r.snapshotHonorarios),
                 snapshotPrincipal: comSnapshot?.snapshotPrincipal ?? null,
                 installments: acordoPorId.get(id)?.installments ?? null,
                 principalVinculos: vinculosPorId.get(id) ?? null,
                 criadoEm: acordoPorId.get(id)?.createdAt ?? null,
-              }),
+              }), acordoPorId.get(id)?.creditoAnteriorHonorarios),
             });
           }
         }
