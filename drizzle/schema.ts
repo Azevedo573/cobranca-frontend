@@ -207,6 +207,10 @@ export const acordos = mysqlTable("acordos", {
   custasAvulsasValor: int("custasAvulsasValor"),
   outrasDespesasValor: int("outrasDespesasValor"),
   taxaCobrancaValor: int("taxaCobrancaValor"),
+  // Crédito de acordo quebrado das mesmas dívidas (valor já pago) e a parte
+  // de honorários contida nele; abatidos do total e dos honorários deste acordo.
+  creditoAnteriorValor: int("creditoAnteriorValor"),
+  creditoAnteriorHonorarios: int("creditoAnteriorHonorarios"),
   notes: text("notes"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),

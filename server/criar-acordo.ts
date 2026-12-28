@@ -9,6 +9,9 @@ import {
   parcelasAcordo,
 } from "../drizzle/schema";
 import type { getDb } from "./db";
+import { condicaoAcordoVivo } from "./acordo-vivo-sql";
+import { carregarCreditoAnterior } from "./credito-acordo";
+import type { CreditoAnterior } from "../shared/credito-acordo";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
@@ -31,6 +34,8 @@ export interface ComposicaoNovoAcordo {
   custasAvulsasValor: number;
   outrasDespesasValor: number;
   taxaCobrancaValor: number;
+  /** Valor já pago em acordo quebrado das mesmas dívidas, como a tela calculou. */
+  creditoAnteriorValor?: number;
 }
 
 export interface NovoAcordoInput {
@@ -94,7 +99,7 @@ export function validarNovoAcordo(input: NovoAcordoInput): void {
  * vínculos, status das cobranças, custas, cancelamento do acordo consolidado e
  * reserva de nosso número), ou nada é.
  */
-export async function criarAcordoTransacional(db: Db, input: NovoAcordoInput): Promise<{ acordoId: number; custasVinculadas: number }> {
+export async function criarAcordoTransacional(db: Db, input: NovoAcordoInput): Promise<{ acordoId: number; custasVinculadas: number; creditoAnterior: CreditoAnterior }> {
   validarNovoAcordo(input);
   return db.transaction(async (tx) => {
     // 1. Acordos ativos do devedor travados primeiro: a baixa (recebimento-acordo.ts)
@@ -130,7 +135,7 @@ export async function criarAcordoTransacional(db: Db, input: NovoAcordoInput): P
     const emUso = await tx.select({ cobrancaId: acordoCobrancas.cobrancaId, acordoId: acordos.id, status: acordos.status })
       .from(acordoCobrancas)
       .innerJoin(acordos, eq(acordos.id, acordoCobrancas.acordoId))
-      .where(and(inArray(acordoCobrancas.cobrancaId, input.cobrancaIds), inArray(acordos.status, ["ativo", "inadimplente"])));
+      .where(and(inArray(acordoCobrancas.cobrancaId, input.cobrancaIds), condicaoAcordoVivo()));
     if (emUso.length) {
       const u = emUso[0];
       throw new TRPCError({
@@ -153,6 +158,19 @@ export async function criarAcordoTransacional(db: Db, input: NovoAcordoInput): P
       custasVinculadas = livres.length;
     }
 
+    // 4b. Crédito do valor já pago em acordo quebrado dessas dívidas: recalculado aqui,
+    //     com as dívidas travadas. Tela desatualizada (ou sem o crédito) é recusada.
+    const credito = await carregarCreditoAnterior(tx, input.devedorId, input.cobrancaIds);
+    const creditoTela = input.composicao?.creditoAnteriorValor ?? 0;
+    if (credito.valor !== creditoTela) {
+      throw new TRPCError({
+        code: "CONFLICT",
+        message: credito.valor > 0
+          ? `Estas dívidas têm R$ ${(credito.valor / 100).toFixed(2).replace(".", ",")} já pagos em acordo anterior, que precisam entrar como crédito. Feche e abra o acordo de novo.`
+          : "O crédito de acordo anterior mudou desde que a tela foi aberta. Feche e abra o acordo de novo.",
+      });
+    }
+
     // 5. Acordo.
     const [res] = await tx.insert(acordos).values({
       devedorId: input.devedorId,
@@ -171,6 +189,8 @@ export async function criarAcordoTransacional(db: Db, input: NovoAcordoInput): P
         custasAvulsasValor: input.composicao.custasAvulsasValor,
         outrasDespesasValor: input.composicao.outrasDespesasValor,
         taxaCobrancaValor: input.composicao.taxaCobrancaValor,
+        creditoAnteriorValor: credito.valor,
+        creditoAnteriorHonorarios: credito.honorarios,
       } : {}),
     });
     const acordoId = Number((res as { insertId?: number }).insertId ?? 0);
@@ -218,6 +238,6 @@ export async function criarAcordoTransacional(db: Db, input: NovoAcordoInput): P
       await tx.update(custasJudiciais).set({ acordoId })
         .where(and(inArray(custasJudiciais.id, livres.map((c) => c.id)), isNull(custasJudiciais.acordoId)));
     }
-    return { acordoId, custasVinculadas };
+    return { acordoId, custasVinculadas, creditoAnterior: credito };
   });
 }

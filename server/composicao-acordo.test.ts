@@ -49,7 +49,7 @@ describe("calcularComposicaoAcordo", () => {
     const c = calcularComposicaoAcordo({
       baseTitulosCentavos: 597360, descontoReais: 0.1, custasAvulsasReais: 0, outrasDespesasReais: 0, taxaCobrancaReais: 0,
     });
-    expect(c).toEqual({ baseTitulos: 597360, desconto: 10, custasAvulsas: 0, outrasDespesas: 0, taxaCobranca: 0, totalAntesDoParcelamento: 597350 });
+    expect(c).toEqual({ baseTitulos: 597360, desconto: 10, custasAvulsas: 0, outrasDespesas: 0, taxaCobranca: 0, creditoAnterior: 0, totalAntesDoParcelamento: 597350 });
   });
 
   it("o total é sempre a soma exata das partes gravadas (percentuais com frações de centavo)", () => {
@@ -118,7 +118,7 @@ describe("explicação da diferença entre base e total negociado", () => {
     expect(composicaoRegistrada(null)).toBeNull();
     expect(composicaoRegistrada({ descontoValor: -1 })).toBeNull();
     expect(composicaoRegistrada({ descontoValor: 10, custasAvulsasValor: null, outrasDespesasValor: 2.5, taxaCobrancaValor: 3 }))
-      .toEqual({ descontoValor: 10, descontoPercentual: null, custasAvulsasValor: 0, outrasDespesasValor: 0, taxaCobrancaValor: 3 });
+      .toEqual({ descontoValor: 10, descontoPercentual: null, custasAvulsasValor: 0, outrasDespesasValor: 0, taxaCobrancaValor: 3, creditoAnteriorValor: 0 });
   });
 });
 

@@ -62,6 +62,7 @@ export function composicaoRegistrada(c?: Partial<ComposicaoAcordoRegistrada> | n
     custasAvulsasValor: inteiro(c.custasAvulsasValor),
     outrasDespesasValor: inteiro(c.outrasDespesasValor),
     taxaCobrancaValor: inteiro(c.taxaCobrancaValor),
+    creditoAnteriorValor: inteiro(c.creditoAnteriorValor),
   };
 }
 

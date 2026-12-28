@@ -703,7 +703,8 @@ export async function gerarBoletoPDF(dados: DadosBoleto): Promise<Buffer> {
         `Principal preservado: ${fmtOrigem(origemDivida.principal)} · Correção: ${fmtOrigem(origemDivida.correcao)}`,
         `Multa: ${fmtOrigem(origemDivida.multa)} · Juros: ${fmtOrigem(origemDivida.juros)} · Honorários: ${fmtOrigem(origemDivida.honorarios)}`,
         `Base dos títulos na formalização: ${fmtOrigem(origemDivida.totalFechamento)} · ${contextoAcordo?.composicao
-          ? `Desconto concedido: ${fmtOrigem(contextoAcordo.composicao.descontoValor)}`
+          ? `Desconto concedido: ${fmtOrigem(contextoAcordo.composicao.descontoValor)}${(contextoAcordo.composicao.creditoAnteriorValor ?? 0) > 0
+            ? ` · Já pago em acordo anterior: ${fmtOrigem(contextoAcordo.composicao.creditoAnteriorValor ?? 0)}` : ""}`
           : "Descontos: não discriminados no histórico."}`,
       ];
       const aviso = "A origem explica o acordo e não altera o valor deste boleto. Dívidas e parcelas completas no Demonstrativo completo do acordo.";

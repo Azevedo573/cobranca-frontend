@@ -14,6 +14,7 @@ import {
 } from "../drizzle/schema";
 import type { getDb } from "./db";
 import { recalcularSaldoDevedorTx } from "./saldo-devedor";
+import { condicaoAcordoVivo } from "./acordo-vivo-sql";
 
 // Tipo transacional real do Drizzle; este serviço nunca abre conexão/transação.
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -290,7 +291,8 @@ export async function aplicarRecebimentoAcordo(
           origens.map(o => o.cobranca.id)
         ),
         ne(acordoCobrancas.acordoId, acordo.id),
-        inArray(acordos.status, ["ativo", "inadimplente"])
+        // Acordo quebrado é histórico: não prende a dívida renegociada.
+        condicaoAcordoVivo()
       )
     );
   if (reutilizadas.length) return recusar("ORIGIN_REUSED_BY_ACTIVE_AGREEMENT");

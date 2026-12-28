@@ -197,12 +197,14 @@ describe("escopo financeiro — consumidores reais com ORM mockado", () => {
     expect(mutations.find(m => m.table === "custasJudiciais")).toMatchObject({ data: { acordoId: null } });
     expect(f.transaction).toHaveBeenCalledTimes(1);
   });
-  it("quebra parcial mantém algoritmo de abatimento e status original", async () => {
+  it("quebra parcial devolve a dívida com o valor original (o pago vira crédito no próximo acordo)", async () => {
     tables.parcelasAcordo[0].status = "pago"; tables.parcelasAcordo[0].amount = 3000;
     tables.parcelasAcordo.push({ id: 4, acordoId: 1000, amount: 7000, status: "pendente", dueDate: now });
     const result = await appRouter.createCaller(context()).acordos.quebrarAcordo({ acordoId: 1000 });
     expect(result).toMatchObject({ caso: 2, novoStatus: "inadimplente", valorJaPago: 3000, parcelasCanceladas: 1 });
-    expect(mutations[0]).toMatchObject({ table: "cobrancas", data: { status: "em_cobranca", amount: 7000 } });
+    expect(mutations[0]).toMatchObject({ table: "cobrancas", data: { status: "em_cobranca" } });
+    expect(mutations.filter(m => m.table === "cobrancas").every(m => !("amount" in m.data))).toBe(true);
+    expect(tables.cobrancas.find(c => c.id === 100)?.amount).toBe(10000);
   });
   it.each(["criar", "editar", "excluir"])("carteira todos não libera ação %s negada nas cobranças", async acao => {
     tables[getTableName(schema.profilePermissions)].find(p => p.modulo === "cobrancas" && p.acao === acao).permitido = 0;

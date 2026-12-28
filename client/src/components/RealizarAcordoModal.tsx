@@ -255,6 +255,14 @@ export function RealizarAcordoModal({
   // Buscar custas LIVRES do devedor (sem acordo ativo vinculado) para incluir no acordo
   // Custas já incluídas em acordo ativo não são cobradas novamente
   const { data: custasData, refetch: refetchCustas } = trpc.custas.getLivresByDevedor.useQuery({ devedorId });
+  // Valor já pago em acordo quebrado destas dívidas: entra sempre como crédito
+  // (calculado pelo servidor; o operador não altera).
+  const idsSelecionados = useMemo(() => Array.from(selecionadas).sort((a, b) => a - b), [selecionadas]);
+  const creditoQuery = trpc.acordos.creditoAnterior.useQuery(
+    { devedorId, condominioId, cobrancaIds: idsSelecionados },
+    { enabled: open && idsSelecionados.length > 0, staleTime: 0 },
+  );
+  const creditoServidor = idsSelecionados.length ? (creditoQuery.data?.valor ?? 0) : 0;
   const custasAvulsasBruto = useMemo(() => {
     if (!custasData) return 0;
     return custasData.reduce((s: number, c: any) => s + (c.valor || 0), 0) / 100;
@@ -283,7 +291,9 @@ export function RealizarAcordoModal({
     custasAvulsasReais: custasAvulsasBruto,
     outrasDespesasReais: outrasDespesasBruto,
     taxaCobrancaReais: taxaCobrancaBruto,
-  }), [baseTitulosCentavos, descontoGlobalBruto, custasAvulsasBruto, outrasDespesasBruto, taxaCobrancaBruto]);
+    creditoAnteriorCentavos: creditoServidor,
+  }), [baseTitulosCentavos, descontoGlobalBruto, custasAvulsasBruto, outrasDespesasBruto, taxaCobrancaBruto, creditoServidor]);
+  const creditoAnterior = composicao.creditoAnterior / 100;
   const descontoGlobal = composicao.desconto / 100;
   const totalTitulosComDesconto = (composicao.baseTitulos - composicao.desconto) / 100;
   const totalCustasJudiciais = composicao.custasAvulsas / 100;
@@ -351,6 +361,18 @@ export function RealizarAcordoModal({
       toast.error("Configure as parcelas antes de criar o acordo");
       return;
     }
+    if (idsSelecionados.length && (creditoQuery.isLoading || creditoQuery.isFetching)) {
+      toast.error("Aguarde a conferência de pagamentos em acordos anteriores.");
+      return;
+    }
+    if (creditoQuery.isError) {
+      toast.error("Não foi possível conferir pagamentos em acordos anteriores. Feche e abra o acordo de novo.");
+      return;
+    }
+    if (creditoServidor > composicao.creditoAnterior) {
+      toast.error("O valor já pago em acordo anterior cobre todo o valor destas dívidas. Não há saldo para um novo acordo.");
+      return;
+    }
     const problema = problemaDoPlano(plano);
     if (problema) {
       toast.error(problema);
@@ -403,6 +425,7 @@ export function RealizarAcordoModal({
         custasAvulsasValor: composicao.custasAvulsas,
         outrasDespesasValor: composicao.outrasDespesas,
         taxaCobrancaValor: composicao.taxaCobranca,
+        creditoAnteriorValor: composicao.creditoAnterior,
       },
       parcelas: [
         ...parcelaEntrada,
@@ -601,10 +624,20 @@ export function RealizarAcordoModal({
                         <td className="p-2 text-right font-bold text-green-700 dark:text-green-400">- {fmt(descontoGlobal)}</td>
                       </tr>
                     )}
-                    {descontoGlobal > 0 && (
+                    {creditoAnterior > 0 && (
+                      <tr className="border-t bg-green-50/60 dark:bg-green-900/10">
+                        <td colSpan={10} className="p-2 text-right text-xs font-semibold text-green-700 dark:text-green-400">
+                          Valor já pago em acordo anterior ({creditoQuery.data?.origens.map((o) => `#${o.acordoId}${o.parcial ? ", proporcional" : ""}`).join("; ")}):
+                        </td>
+                        <td className="p-2 text-right font-bold text-green-700 dark:text-green-400">- {fmt(creditoAnterior)}</td>
+                      </tr>
+                    )}
+                    {(descontoGlobal > 0 || creditoAnterior > 0) && (
                       <tr className="border-t bg-primary/5">
-                        <td colSpan={10} className="p-2 text-right text-xs font-bold text-primary">Total títulos após desconto:</td>
-                        <td className="p-2 text-right font-bold text-primary">{fmt(totalTitulosComDesconto)}</td>
+                        <td colSpan={10} className="p-2 text-right text-xs font-bold text-primary">
+                          {creditoAnterior > 0 ? "Total títulos após desconto e valor já pago:" : "Total títulos após desconto:"}
+                        </td>
+                        <td className="p-2 text-right font-bold text-primary">{fmt(totalTitulosComDesconto - creditoAnterior)}</td>
                       </tr>
                     )}
                   </tfoot>
@@ -1126,6 +1159,7 @@ export function RealizarAcordoModal({
                     <strong className="text-foreground">{selecionadas.size}</strong> título(s) selecionado(s) •
                     Títulos: <strong>{fmt(baseTitulosCentavos / 100)}</strong>
                     {descontoGlobal > 0 && <span className="ml-2 text-green-600">− Desconto: <strong>{fmt(descontoGlobal)}</strong></span>}
+                    {creditoAnterior > 0 && <span className="ml-2 text-green-600">− Já pago: <strong>{fmt(creditoAnterior)}</strong></span>}
                     {(totalCustasJudiciais > 0 || outrasDespesasValor > 0 || taxaCobrancaValor > 0) && (
                       <>
                         {totalCustasJudiciais > 0 && <span className="ml-2 text-amber-600">+ Custas: <strong>{fmt(totalCustasJudiciais)}</strong></span>}
@@ -1136,7 +1170,7 @@ export function RealizarAcordoModal({
                       </>
                     )}
                     {totalCustasJudiciais === 0 && outrasDespesasValor === 0 && taxaCobrancaValor === 0 && (
-                      <> • Total: <strong className="text-primary text-base">{fmt(totalTitulosComDesconto)}</strong></>
+                      <> • Total: <strong className="text-primary text-base">{fmt(totalComExtras)}</strong></>
                     )}
                   </span>
                 </div>

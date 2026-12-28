@@ -113,25 +113,13 @@ export async function quebrarAcordoTransacional(
     const cobrancaIds = Array.from(new Set(vinculos.map((v) => v.cobrancaId))).sort((a, b) => a - b);
 
     if (cobrancaIds.length > 0) {
-      const originais = await tx.select().from(cobrancas).where(inArray(cobrancas.id, cobrancaIds))
+      // Regra: as dívidas voltam com o valor original (encargos recalculados desde o
+      // vencimento original). O que já foi pago NÃO abate o principal: vira crédito
+      // no próximo acordo (shared/credito-acordo.ts), calculado a partir deste acordo.
+      await tx.select({ id: cobrancas.id }).from(cobrancas).where(inArray(cobrancas.id, cobrancaIds))
         .orderBy(asc(cobrancas.id)).for("update");
-      if (pagas.length === 0) {
-        // Caso 1: nenhuma parcela paga → dívidas voltam para em_cobranca.
-        await tx.update(cobrancas).set({ status: "em_cobranca" })
-          .where(and(inArray(cobrancas.id, cobrancaIds), inArray(cobrancas.status, ["em_acordo", "acordo", "acordo_atrasado"])));
-      } else {
-        // Caso 2: abatimento proporcional do valor já pago (regra existente, inalterada).
-        const totalOriginal = originais.reduce((s, c) => s + c.amount, 0);
-        const fator = totalOriginal > 0 ? valorJaPago / totalOriginal : 0;
-        for (const cob of originais) {
-          const abatimento = Math.round(cob.amount * fator);
-          await tx.update(cobrancas).set({
-            status: "em_cobranca",
-            amount: Math.max(0, cob.amount - abatimento),
-            description: `${cob.description || ""} [Acordo #${input.acordoId} quebrado — abatimento R$ ${(abatimento / 100).toFixed(2)}]`.trim(),
-          }).where(eq(cobrancas.id, cob.id));
-        }
-      }
+      await tx.update(cobrancas).set({ status: "em_cobranca" })
+        .where(and(inArray(cobrancas.id, cobrancaIds), inArray(cobrancas.status, ["em_acordo", "acordo", "acordo_atrasado"])));
     }
 
     // Só parcelas ainda em aberto são canceladas: a condição no WHERE impede
