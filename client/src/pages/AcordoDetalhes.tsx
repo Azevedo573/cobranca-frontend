@@ -336,6 +336,27 @@ export default function AcordoDetalhes() {
                   {formatCurrency(acordo.agreedAmount)}
                 </p>
               </div>
+              {acordo.descontoValor != null && (
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">Desconto concedido</p>
+                  <p className="font-semibold text-lg">
+                    {formatCurrency(acordo.descontoValor)}
+                    {acordo.descontoPercentual != null && Number(acordo.descontoPercentual) > 0 && (
+                      <span className="ml-1 text-sm font-normal text-muted-foreground">
+                        ({Number(acordo.descontoPercentual).toLocaleString("pt-BR", { maximumFractionDigits: 4 })}%)
+                      </span>
+                    )}
+                  </p>
+                </div>
+              )}
+              {acordo.descontoValor != null && ((acordo.custasAvulsasValor ?? 0) + (acordo.outrasDespesasValor ?? 0) + (acordo.taxaCobrancaValor ?? 0)) > 0 && (
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">Custas, despesas e taxa</p>
+                  <p className="font-semibold text-lg">
+                    {formatCurrency((acordo.custasAvulsasValor ?? 0) + (acordo.outrasDespesasValor ?? 0) + (acordo.taxaCobrancaValor ?? 0))}
+                  </p>
+                </div>
+              )}
               <div>
                 <p className="text-sm text-muted-foreground mb-1">Primeiro Pagamento</p>
                 <p className="font-semibold text-lg">

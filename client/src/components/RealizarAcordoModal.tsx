@@ -32,8 +32,9 @@ import { GerarDocumentoModal } from "@/components/GerarDocumentoModal";
 import EnviarEmailModal from "@/components/EnviarEmailModal";
 import { CustasJudiciais } from "@/components/CustasJudiciais";
 import { BTGEnviarParcelasAcordoModal } from "@/components/BTGEnviarParcelasAcordoModal";
-import { calcularPlanoAcordo, formatarMoedaAcordo } from "@/../../shared/calculos-acordo";
+import { calcularPlanoAcordo, entradaEmCentavos, formatarMoedaAcordo, frequenciaDoPlano, problemaDoPlano } from "@/../../shared/calculos-acordo";
 import { criarSnapshotBaseAcordo, valoresBaseDosTitulos } from "@/../../shared/snapshot-acordo";
+import { calcularComposicaoAcordo } from "@/../../shared/composicao-acordo";
 import { format } from "date-fns";
 import { formatarDataVencimento } from "@/lib/dateUtils";
 import { Link } from "wouter";
@@ -211,15 +212,18 @@ export function RealizarAcordoModal({
   }, [titulos, selecionadas]);
 
   // Desconto global — aplicado sobre o total dos títulos selecionados + honorários
-  const descontoGlobal = useMemo(() => {
+  const descontoGlobalBruto = useMemo(() => {
     const parseDecimal = (v: string) => parseFloat((v || "0").replace(/,/g, "."));
     const pct = parseDecimal(descontoPct);
     const rs = parseDecimal(descontoRS);
     return (pct / 100) * totais.total + rs;
   }, [descontoPct, descontoRS, totais.total]);
 
-  // Total líquido dos títulos após desconto global
-  const totalTitulosComDesconto = Math.max(0, totais.total - descontoGlobal);
+  // Base dos títulos em centavos: o mesmo valor gravado no snapshot das parcelas.
+  const baseTitulosCentavos = useMemo(
+    () => valoresBaseDosTitulos(titulos.filter((t) => selecionadas.has(t.id))).valorAtualizado,
+    [titulos, selecionadas]
+  );
 
   // ── Simulação de parcelas ──────────────────────────────────────────────────
   // ── Custas Judiciais e Outras Despesas ──────────────────────────────────
@@ -251,47 +255,62 @@ export function RealizarAcordoModal({
   // Buscar custas LIVRES do devedor (sem acordo ativo vinculado) para incluir no acordo
   // Custas já incluídas em acordo ativo não são cobradas novamente
   const { data: custasData, refetch: refetchCustas } = trpc.custas.getLivresByDevedor.useQuery({ devedorId });
-  const totalCustasJudiciais = useMemo(() => {
+  const custasAvulsasBruto = useMemo(() => {
     if (!custasData) return 0;
     return custasData.reduce((s: number, c: any) => s + (c.valor || 0), 0) / 100;
   }, [custasData]);
 
   // Valor de outras despesas
-  const outrasDespesasValor = useMemo(() => {
+  const outrasDespesasBruto = useMemo(() => {
     const pct = parseFloat((outrasDespesasPct || "0").replace(',', '.'));
     const rs = parseFloat((outrasDespesasRS || "0").replace(',', '.'));
     return (pct / 100) * totais.total + rs;
   }, [outrasDespesasPct, outrasDespesasRS, totais.total]);
 
   // Taxa de cobrança (aplicada sobre o total dos títulos)
-  const taxaCobrancaValor = useMemo(() => {
+  const taxaCobrancaBruto = useMemo(() => {
     const pct = parseFloat((taxaCobrancaPct || "0").replace(',', '.'));
     const rs = parseFloat((taxaCobrancaRS || "0").replace(',', '.'));
     return (pct / 100) * totais.total + rs;
   }, [taxaCobrancaPct, taxaCobrancaRS, totais.total]);
 
   // Total com extras (títulos com desconto + custas + outras despesas + taxa de cobrança)
-  const totalComExtras = totalTitulosComDesconto + totalCustasJudiciais + outrasDespesasValor + taxaCobrancaValor;
+  // Composição em centavos: cada parte é arredondada uma vez e o total é a soma delas,
+  // então o que é gravado (desconto, acréscimos, total) sempre fecha com a base dos títulos.
+  const composicao = useMemo(() => calcularComposicaoAcordo({
+    baseTitulosCentavos,
+    descontoReais: descontoGlobalBruto,
+    custasAvulsasReais: custasAvulsasBruto,
+    outrasDespesasReais: outrasDespesasBruto,
+    taxaCobrancaReais: taxaCobrancaBruto,
+  }), [baseTitulosCentavos, descontoGlobalBruto, custasAvulsasBruto, outrasDespesasBruto, taxaCobrancaBruto]);
+  const descontoGlobal = composicao.desconto / 100;
+  const totalTitulosComDesconto = (composicao.baseTitulos - composicao.desconto) / 100;
+  const totalCustasJudiciais = composicao.custasAvulsas / 100;
+  const outrasDespesasValor = composicao.outrasDespesas / 100;
+  const taxaCobrancaValor = composicao.taxaCobranca / 100;
+  const totalComExtras = composicao.totalAntesDoParcelamento / 100;
 
   const plano = useMemo(() => {
-    const totalCentavos = Math.round(totalComExtras * 100);
+    const totalCentavos = composicao.totalAntesDoParcelamento;
     if (totalCentavos === 0) return null;
-    const entradaCentavos = Math.round(parseFloat(valorEntrada || "0") * 100);
-    const nparcelas = Math.max(1, parseInt(numeroParcelas || "1"));
-    const dataBase = new Date(dataPagamento + "T12:00:00");
-    if (tipoParcelas === "mensal") {
-      dataBase.setMonth(dataBase.getMonth() - 1);
-    } else {
-      dataBase.setDate(dataBase.getDate() - parseInt(intervaloDias || "30"));
-    }
+    // A entrada só existe com a caixa "Entrada" marcada: o valor digitado antes de
+    // desmarcar não pode sair do parcelamento sem virar parcela.
+    const entradaCentavos = entradaEmCentavos(temEntrada, valorEntrada);
+    const nparcelas = Math.max(1, parseInt(numeroParcelas || "1") || 1);
+    const primeiroVencimento = new Date(dataPagamento + "T12:00:00");
+    const intervalo = parseInt(intervaloDias || "30");
+    const juros = parseFloat((jurosParcelamentoPct || "0").replace(",", "."));
     return calcularPlanoAcordo({
       valorTotal: totalCentavos,
       valorEntrada: entradaCentavos,
       numeroParcelas: nparcelas,
-      taxaJurosMensal: parseFloat(jurosParcelamentoPct || "0"),
-      dataInicio: dataBase,
+      taxaJurosMensal: Number.isFinite(juros) && juros > 0 ? juros : 0,
+      dataInicio: primeiroVencimento,
+      primeiroVencimento,
+      intervaloDias: tipoParcelas === "dias" && Number.isInteger(intervalo) && intervalo > 0 ? intervalo : undefined,
     });
-  }, [totalComExtras, valorEntrada, numeroParcelas, dataPagamento, jurosParcelamentoPct, tipoParcelas, intervaloDias]);
+  }, [composicao, temEntrada, valorEntrada, numeroParcelas, dataPagamento, jurosParcelamentoPct, tipoParcelas, intervaloDias]);
 
   // ── Estados dos modais de ação final ─────────────────────────────────────
   const [acordoCriadoId, setAcordoCriadoId] = useState<number | null>(null);
@@ -332,7 +351,20 @@ export function RealizarAcordoModal({
       toast.error("Configure as parcelas antes de criar o acordo");
       return;
     }
-    const notes = `Acordo de ${selecionadas.size} título(s). ${observacao}`.trim();
+    const problema = problemaDoPlano(plano);
+    if (problema) {
+      toast.error(problema);
+      return;
+    }
+    if (temEntrada && entradaEmCentavos(temEntrada, valorEntrada) > 0 && !dataVencimentoEntrada) {
+      toast.error("Informe o vencimento da entrada.");
+      return;
+    }
+    const intervalo = parseInt(intervaloDias || "30");
+    const { frequencia, observacao: obsFrequencia } = frequenciaDoPlano(
+      tipoParcelas === "dias" && Number.isInteger(intervalo) && intervalo > 0 ? intervalo : undefined
+    );
+    const notes = [`Acordo de ${selecionadas.size} título(s).`, obsFrequencia, observacao].filter(Boolean).join(" ").trim();
 
     // Calcular snapshot agregado das cobranças selecionadas (valores em centavos)
     const titulosSelecionados = titulos.filter((t) => selecionadas.has(t.id));
@@ -341,9 +373,10 @@ export function RealizarAcordoModal({
     const snapshotBaseAcordo = criarSnapshotBaseAcordo(valoresBaseDosTitulos(titulosSelecionados, snapDescricao));
 
     // Parcela de entrada (installmentNumber = 0)
-    const parcelaEntrada = temEntrada && parseFloat(valorEntrada || "0") > 0 ? [{
+    const entradaCentavos = entradaEmCentavos(temEntrada, valorEntrada);
+    const parcelaEntrada = entradaCentavos > 0 ? [{
       installmentNumber: 0,
-      amount: Math.round(parseFloat(valorEntrada) * 100),
+      amount: entradaCentavos,
       dueDate: new Date(dataVencimentoEntrada + "T12:00:00"),
       ...snapshotBaseAcordo,
       snapshotDescricao: `Entrada — ${snapDescricao}`,
@@ -356,11 +389,21 @@ export function RealizarAcordoModal({
       totalAmount: plano.valorTotal,
       agreedAmount: plano.valorTotal,
       installments: plano.numeroParcelas,
-      firstPaymentDate: temEntrada && parseFloat(valorEntrada || "0") > 0
-        ? new Date(dataVencimentoEntrada + "T12:00:00")
+      firstPaymentDate: parcelaEntrada.length
+        ? parcelaEntrada[0].dueDate
         : plano.parcelas[0]?.dataVencimento || new Date(),
-      paymentFrequency: "mensal",
+      paymentFrequency: frequencia,
       notes,
+      composicao: {
+        descontoValor: composicao.desconto,
+        descontoPercentual: (() => {
+          const pct = parseFloat((descontoPct || "0").replace(/,/g, "."));
+          return Number.isFinite(pct) && pct > 0 && pct <= 100 ? pct : null;
+        })(),
+        custasAvulsasValor: composicao.custasAvulsas,
+        outrasDespesasValor: composicao.outrasDespesas,
+        taxaCobrancaValor: composicao.taxaCobranca,
+      },
       parcelas: [
         ...parcelaEntrada,
         ...plano.parcelas.map((p) => ({
@@ -544,7 +587,7 @@ export function RealizarAcordoModal({
                       <td className="p-2 text-right">{fmt(totais.juros)}</td>
                       <td className="p-2 text-right">{fmt(totais.subTotal)}</td>
                       <td className="p-2 text-right">{fmt(totais.honorario)}</td>
-                      <td className="p-2 text-right font-bold text-primary">{fmt(totais.total)}</td>
+                      <td className="p-2 text-right font-bold text-primary">{fmt(baseTitulosCentavos / 100)}</td>
                     </tr>
                     {descontoGlobal > 0 && (
                       <tr className="border-t bg-green-50/60 dark:bg-green-900/10">
@@ -1081,7 +1124,7 @@ export function RealizarAcordoModal({
                 <div className="flex flex-col gap-0.5">
                   <span className="text-muted-foreground">
                     <strong className="text-foreground">{selecionadas.size}</strong> título(s) selecionado(s) •
-                    Títulos: <strong>{fmt(totais.total)}</strong>
+                    Títulos: <strong>{fmt(baseTitulosCentavos / 100)}</strong>
                     {descontoGlobal > 0 && <span className="ml-2 text-green-600">− Desconto: <strong>{fmt(descontoGlobal)}</strong></span>}
                     {(totalCustasJudiciais > 0 || outrasDespesasValor > 0 || taxaCobrancaValor > 0) && (
                       <>

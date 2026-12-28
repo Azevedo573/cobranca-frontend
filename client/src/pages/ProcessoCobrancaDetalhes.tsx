@@ -192,9 +192,7 @@ export default function CobrancaDetalhes() {
                 condominioNome={condominio.name}
                 taxaJurosMensal={taxas.taxaJurosMensal}
                 maxParcelas={(condominio as any).maxParcelas ?? 12}
-                onAcordoCriado={() => {
-                  window.location.reload();
-                }}
+                podeFormalizar={user?.role !== "sindico"}
               />
             )}
             

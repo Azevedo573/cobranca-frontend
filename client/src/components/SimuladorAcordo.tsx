@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { Link } from "wouter";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,7 +33,8 @@ interface SimuladorAcordoProps {
   condominioNome: string;
   taxaJurosMensal: number;
   maxParcelas?: number;
-  onAcordoCriado?: () => void;
+  /** Mostra o atalho para formalizar o acordo (escritório). */
+  podeFormalizar?: boolean;
 }
 
 export function SimuladorAcordo({
@@ -44,7 +46,7 @@ export function SimuladorAcordo({
   condominioNome,
   taxaJurosMensal,
   maxParcelas = 12,
-  onAcordoCriado,
+  podeFormalizar = false,
 }: SimuladorAcordoProps) {
 
   const [valorEntrada, setValorEntrada] = useState(0);
@@ -64,33 +66,23 @@ export function SimuladorAcordo({
   const { data: condominio } = trpc.condominios.getById.useQuery({ id: condominioId });
   const descontoMaximo = parseFloat(condominio?.descontoMaximo || "0");
 
-  const createAcordoMutation = trpc.acordos.create.useMutation({
-    onSuccess: () => {
-      alert("Acordo criado com sucesso! O acordo foi registrado no sistema.");
-      onAcordoCriado?.();
-    },
-    onError: (error) => {
-      alert(`Erro ao criar acordo: ${error.message}`);
-    },
-  });
 
   // Calcula o plano de acordo com os parâmetros atuais
   const planoAcordo: PlanoAcordo = useMemo(() => {
     // Aplicar desconto ao valor total
     const valorComDesconto = Math.round(valorTotal * (1 - percentualDesconto / 100));
     
-    // Calcular dataInicio de forma que a primeira parcela caia na data escolhida.
-    // calcularPlanoAcordo gera parcelas com setMonth(+i), então passamos
-    // dataInicio = dataPrimeiraParcela - 1 mês para que parcela 1 = dataPrimeiraParcela.
-    const dataBase = dataPrimeiraParcela ? new Date(dataPrimeiraParcela + "T12:00:00") : new Date();
-    dataBase.setMonth(dataBase.getMonth() - 1);
+    // A 1ª parcela vence exatamente na data escolhida; as seguintes no mesmo dia
+    // do mês (ou no último dia, quando o mês é mais curto).
+    const primeiroVencimento = dataPrimeiraParcela ? new Date(dataPrimeiraParcela + "T12:00:00") : new Date();
 
     return calcularPlanoAcordo({
       valorTotal: valorComDesconto,
       valorEntrada,
       numeroParcelas,
+      dataInicio: primeiroVencimento,
+      primeiroVencimento,
       taxaJurosMensal: 0, // Sem juros adicionais: encargos já aplicados no valor original
-      dataInicio: dataBase,
     });
   }, [valorTotal, valorEntrada, numeroParcelas, percentualDesconto, dataPrimeiraParcela]);
 
@@ -102,24 +94,6 @@ export function SimuladorAcordo({
     setTimeout(() => setCopiado(false), 2000);
   };
 
-  const handleCriarAcordo = () => {
-    createAcordoMutation.mutate({
-      cobrancaIds: [cobrancaId], // Agora aceita array, mas mantém compatibilidade com uso atual
-      devedorId,
-      condominioId,
-      totalAmount: valorTotal,         // em centavos (int no banco)
-      agreedAmount: planoAcordo.valorTotal, // em centavos (int no banco)
-      installments: numeroParcelas,
-      firstPaymentDate: planoAcordo.parcelas[0]?.dataVencimento || new Date(),
-      paymentFrequency: "mensal",
-      notes: `Entrada: ${formatarMoedaAcordo(valorEntrada)} + ${numeroParcelas}x de ${formatarMoedaAcordo(planoAcordo.valorParcela)}`,
-      parcelas: planoAcordo.parcelas.map((p) => ({
-        installmentNumber: p.numeroParcela,
-        amount: p.valor, // em centavos (int no banco)
-        dueDate: p.dataVencimento,
-      })),
-    });
-  };
 
   return (
     <Card className="p-6">
@@ -297,14 +271,16 @@ export function SimuladorAcordo({
 
       {/* Ações */}
       <div className="flex flex-wrap gap-3">
-        <Button
-          onClick={handleCriarAcordo}
-          disabled={createAcordoMutation.isPending}
-          className="flex-1"
-        >
-          <FileText className="h-4 w-4 mr-2" />
-          {createAcordoMutation.isPending ? "Criando..." : "Criar Acordo"}
-        </Button>
+        {/* O acordo é formalizado na tela completa, que grava entrada, origem da dívida,
+            desconto e custas. O simulador só calcula e copia a proposta. */}
+        {podeFormalizar && (
+          <Link href={`/devedores/${devedorId}/detalhes?acordo=1`} className="flex-1">
+            <Button className="w-full">
+              <FileText className="h-4 w-4 mr-2" />
+              Formalizar acordo
+            </Button>
+          </Link>
+        )}
         <Button
           variant="outline"
           onClick={handleCopiarTexto}

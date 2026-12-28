@@ -53,6 +53,8 @@ export function montarDadosPdfBtg(
           valorOrigem:
             origemDivida.totalFechamento ?? origemDivida.principal ?? 0,
           totalNegociado: s.contextoAcordo.totalNegociado,
+          // Composição gravada na formalização: não muda depois da criação do acordo.
+          composicao: c.acordo,
           parcelaAtualId: c.parcela.id,
           parcelas: planoCongelado,
         })

@@ -292,11 +292,11 @@ function Router() {
       </Route>
       {/* CNAB 240 */}
       <Route path="/admin/cnab240">
-        {() => <PermissionRoute component={CNAB240} allowedRoles={["admin", "sindico", "colaborador"]} requiredModulo="banco" />}
+        {() => <PermissionRoute component={CNAB240} allowedRoles={["admin", "colaborador"]} requiredModulo="banco" />}
       </Route>
       {/* Configuração de Boleto */}
       <Route path="/admin/configuracao-boleto">
-        {() => <ProtectedRoute component={ConfiguracaoBoleto} allowedRoles={["admin", "sindico"]} />}
+        {() => <ProtectedRoute component={ConfiguracaoBoleto} allowedRoles={["admin"]} />}
       </Route>
       <Route path="/admin/email-config">
         {() => <ProtectedRoute component={EmailConfig} allowedRoles={["admin"]} />}
@@ -307,7 +307,7 @@ function Router() {
       </Route>
       {/* Retorno CNAB 240 */}
       <Route path="/admin/retorno-cnab">
-        {() => <PermissionRoute component={RetornoCNAB} allowedRoles={["admin", "sindico", "colaborador"]} requiredModulo="banco" />}
+        {() => <PermissionRoute component={RetornoCNAB} allowedRoles={["admin", "colaborador"]} requiredModulo="banco" />}
       </Route>
 
       {/* Rota de Casos Prioritários */}

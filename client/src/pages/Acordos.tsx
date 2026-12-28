@@ -374,7 +374,7 @@ export default function Acordos() {
                                 </TableCell>
                                 <TableCell className="text-right">
                                   <div className="flex items-center justify-end gap-2">
-                                    <Button
+                                    {user?.role !== "sindico" && <Button
                                       size="sm"
                                       variant="outline"
                                       className="text-green-700 border-green-300 hover:bg-green-50"
@@ -387,7 +387,7 @@ export default function Acordos() {
                                     >
                                       <CheckCircle2 className="h-4 w-4 mr-1" />
                                       Dar Baixa
-                                    </Button>
+                                    </Button>}
                                     <Link href={`/acordos/${p.acordoId}`}>
                                       <Button variant="ghost" size="sm">
                                         <Eye className="h-4 w-4" />
@@ -581,7 +581,7 @@ export default function Acordos() {
                           <BtgBoletoParcela parcelaId={parcela.id} parcelaCnab={parcela} />
                         </TableCell>
                         <TableCell className="text-right">
-                          {parcela.status === "pendente" && (
+                          {parcela.status === "pendente" && user?.role !== "sindico" && (
                             <Button
                               size="sm"
                               onClick={() => {

@@ -1,5 +1,7 @@
 import PDFDocument from "pdfkit";
 import type { OrigemDividaDocumento } from "./origem-divida-acordo";
+import { composicaoRegistrada } from "./boleto-acordo";
+import { textoComposicaoAcordo } from "../shared/composicao-acordo";
 
 export type StatusPlanoAcordo = "pendente" | "pago" | "atrasado" | "cancelado";
 
@@ -37,6 +39,12 @@ export interface PlanoCompletoAcordoPdfInput {
     valorPago: number | null;
     notes: string | null;
     createdAt: Date | null;
+    /** Composição registrada na formalização (centavos); null em acordos anteriores ao registro. */
+    descontoValor?: number | null;
+    descontoPercentual?: string | number | null;
+    custasAvulsasValor?: number | null;
+    outrasDespesasValor?: number | null;
+    taxaCobrancaValor?: number | null;
   };
   condominio: {
     name: string;
@@ -392,8 +400,16 @@ export async function gerarPlanoCompletoAcordoPDF(input: PlanoCompletoAcordoPdfI
       "Composição financeira — continuação", COR_MUTED);
     escreverTexto("Encargos somente agregados: não há detalhamento histórico por cobrança e não foi realizado rateio. A base dos títulos é anterior aos ajustes da negociação e não representa o total financeiro do fechamento. Nenhum encargo foi recalculado.",
       "Composição financeira — continuação", COR_MUTED);
-    escreverTexto("Origem separada dos descontos e extras negociados: ajustes sem discriminação neste demonstrativo. Não é possível inferir desconto pela diferença entre a base dos títulos e o valor negociado.",
-      "Composição financeira — continuação", COR_MUTED);
+    const composicao = composicaoRegistrada(input.acordo);
+    if (composicao) {
+      escreverTexto(`Ajustes registrados na negociação: desconto concedido ${formatarBRL(composicao.descontoValor)} · custas avulsas ${formatarBRL(composicao.custasAvulsasValor)} · outras despesas ${formatarBRL(composicao.outrasDespesasValor)} · taxa de cobrança ${formatarBRL(composicao.taxaCobrancaValor)}.`,
+        "Composição financeira — continuação", COR_TEXTO, true);
+      const linha = textoComposicaoAcordo({ baseTitulos: origem?.totalFechamento ?? null, totalNegociado: input.acordo.agreedAmount, composicao });
+      if (linha) escreverTexto(linha, "Composição financeira — continuação", COR_MUTED);
+    } else {
+      escreverTexto("Origem separada dos descontos e extras negociados: ajustes sem discriminação neste demonstrativo. Não é possível inferir desconto pela diferença entre a base dos títulos e o valor negociado.",
+        "Composição financeira — continuação", COR_MUTED);
+    }
     const avisos = [...(origem?.avisos ?? [])];
     if (!origem) avisos.push("Origem da dívida não fornecida para este demonstrativo; os dados históricos estão indisponíveis.");
     if (componentes.some(([, valor]) => valor == null || !Number.isFinite(valor))) {

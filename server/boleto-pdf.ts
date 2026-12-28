@@ -17,6 +17,7 @@ import fs from "fs";
 import QRCode from "qrcode";
 import { montarOrigemDividaAcordo, type OrigemDividaDocumento } from "./origem-divida-acordo";
 import { paginarOrigemBoleto } from "./boleto-origem-paginacao";
+import { textoComposicaoAcordo, type ComposicaoAcordoRegistrada } from "../shared/composicao-acordo";
 import { quebrarTextoOrigemEmLinhas } from "./plano-acordo-pdf";
 import { BtgBoletoBancarioError, validarDadosBancariosBtg, validarPixBtg } from "./btg-v2/boleto-bancario";
 
@@ -54,6 +55,8 @@ export interface ContextoBoletoAcordoPdf {
   totalNegociado: number;
   saldoAposEstePagamento: number;
   parcelas: ParcelaPlanoBoletoAcordo[];
+  /** Desconto e acréscimos registrados na formalização; null em acordos anteriores ao registro. */
+  composicao?: ComposicaoAcordoRegistrada | null;
 }
 
 export interface DadosBoleto {
@@ -558,8 +561,13 @@ export async function gerarBoletoPDF(dados: DadosBoleto): Promise<Buffer> {
         { label: "Total negociado no acordo", valor: contextoAcordo.totalNegociado },
         { label: "Saldo após este pagamento", valor: contextoAcordo.saldoAposEstePagamento },
       ];
+      const linhaComposicao = textoComposicaoAcordo({
+        baseTitulos: origemDivida?.totalFechamento ?? null,
+        totalNegociado: contextoAcordo.totalNegociado,
+        composicao: contextoAcordo.composicao,
+      });
 
-      if (y + H_RESUMO + 28 > PAGE_H - MARGEM_INF) {
+      if (y + H_RESUMO + 28 + (linhaComposicao ? 11 : 0) > PAGE_H - MARGEM_INF) {
         doc.addPage();
         y = 18;
       }
@@ -577,6 +585,11 @@ export async function gerarBoletoPDF(dados: DadosBoleto): Promise<Buffer> {
           .text(card.valor == null ? "Não disponível" : `R$ ${formatarValorReais(card.valor)}`, x + 5, y + 23, { width: W_CARD - 10, align: "right", lineBreak: false });
       });
       y += H_RESUMO + 10;
+      if (linhaComposicao) {
+        doc.font(FONTE).fontSize(6.8).fillColor(CINZA_LABEL)
+          .text(linhaComposicao, ML, y - 4, { width: W, lineBreak: false, ellipsis: true });
+        y += 9;
+      }
       // O plano completo permanece no demonstrativo separado, não no boleto.
     }
     if (modoApi && !contextoAcordo) {
@@ -689,7 +702,9 @@ export async function gerarBoletoPDF(dados: DadosBoleto): Promise<Buffer> {
         `${origemDivida.quantidade} cobrança(s) incluída(s) · Vencimentos de origem: ${periodo}`,
         `Principal preservado: ${fmtOrigem(origemDivida.principal)} · Correção: ${fmtOrigem(origemDivida.correcao)}`,
         `Multa: ${fmtOrigem(origemDivida.multa)} · Juros: ${fmtOrigem(origemDivida.juros)} · Honorários: ${fmtOrigem(origemDivida.honorarios)}`,
-        `Base dos títulos na formalização: ${fmtOrigem(origemDivida.totalFechamento)} · Descontos: não discriminados no histórico.`,
+        `Base dos títulos na formalização: ${fmtOrigem(origemDivida.totalFechamento)} · ${contextoAcordo?.composicao
+          ? `Desconto concedido: ${fmtOrigem(contextoAcordo.composicao.descontoValor)}`
+          : "Descontos: não discriminados no histórico."}`,
       ];
       const aviso = "A origem explica o acordo e não altera o valor deste boleto. Dívidas e parcelas completas no Demonstrativo completo do acordo.";
       const observacao = [...origemDivida.avisos, "Encargos exibidos de forma agregada, sem rateio por dívida."].join(" ");

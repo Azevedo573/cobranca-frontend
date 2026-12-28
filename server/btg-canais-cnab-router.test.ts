@@ -43,11 +43,12 @@ describe("routers CNAB e legado — contratos existentes", () => {
   it("condomínio local resolve carteira e não aceita role advogado como acesso global", async () => {
     fixture.state.tables.users = [usuarioCanaisFixture("sindico", 99)];
     fixture.state.tables.userCondominios.push({ userId: 10, condominioId: 1, isActive: 1 });
-    await appRouter.createCaller(ctx("sindico", 99)).cnab.gerarRemessaAcordos({ condominioId: 1, parcelaIds: [19] });
-    expect(mocks.gerar.mock.calls[0][2]).toBe(1);
+    // Síndico é usuário externo: remessa CNAB é operação do escritório.
+    await expect(appRouter.createCaller(ctx("sindico", 99)).cnab.gerarRemessaAcordos({ condominioId: 1, parcelaIds: [19] })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(mocks.gerar).not.toHaveBeenCalled();
     fixture.state.tables.users = [usuarioCanaisFixture("advogado", 1)];
     await expect(appRouter.createCaller(ctx("advogado", 1)).cnab.gerarRemessaAcordos({ condominioId: 2, parcelaIds: [19] })).rejects.toMatchObject({ code: "FORBIDDEN" });
-    expect(mocks.gerar).toHaveBeenCalledTimes(1);
+    expect(mocks.gerar).not.toHaveBeenCalled();
   });
   it("filas públicas aplicam carteira e chamam enriquecimento comum incluindo bloqueios", async () => {
     // O retorno read-only é preparado; inspecionamos SQL real de filtros dos handlers.
@@ -122,8 +123,11 @@ describe("routers CNAB e legado — contratos existentes", () => {
   });
   it("criação não emite/seleciona canal; PDFs locais exigem reapresentação CNAB", () => {
     const source = readFileSync(new URL("./routers.ts", import.meta.url), "utf-8");
-    const create = source.slice(source.indexOf("const parcelasData = input.parcelas.map"), source.indexOf("getParcelas: requirePermission"));
-    expect(create).toContain("'reserva_local'"); expect(create).toContain("canalBancario: null"); expect(create).not.toMatch(/criarCobrancaBtg|emitirBolePixV2|emitirBoletoParcela/);
+    // A criação do acordo (parcelas e reserva local) mora em criar-acordo.ts, chamada pelo router.
+    const criar = readFileSync(new URL("./criar-acordo.ts", import.meta.url), "utf-8");
+    const create = criar.slice(criar.indexOf("// 7. Parcelas"), criar.indexOf("// 8. Vínculos"));
+    expect(source.slice(source.indexOf("    create: requirePermission(\"acordos\", \"criar\")"), source.indexOf("getParcelas: requirePermission"))).toContain("criarAcordoTransacional");
+    expect(create).toContain('"reserva_local"'); expect(create).toContain("canalBancario: null"); expect(create).not.toMatch(/criarCobrancaBtg|emitirBolePixV2|emitirBoletoParcela/);
     const pdfs = source.slice(source.indexOf("gerarBoletoPDFParcela:"), source.indexOf("quebrarAcordo:"));
     expect(pdfs.match(/await validarReapresentacaoBoletoCnab/g)).toHaveLength(2);
     expect(source).toContain("btgCanais: btgCanaisRouter");

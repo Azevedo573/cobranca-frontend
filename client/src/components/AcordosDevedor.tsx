@@ -1,3 +1,4 @@
+import { useAuth } from "@/_core/hooks/useAuth";
 import { BtgBoletoParcela } from "@/components/btg/BtgBoletoParcela";
 import { trpc } from "@/lib/trpc";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +13,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Link } from "wouter";
 import {
@@ -183,17 +185,27 @@ function ModalQuebrarAcordo({
   onSuccess: () => void;
 }) {
   const [motivo, setMotivo] = useState("");
+  const [cienteBtg, setCienteBtg] = useState(false);
+  const previa = trpc.acordos.previaQuebra.useQuery({ acordoId }, { enabled: open, staleTime: 0 });
   const quebrarMutation = trpc.acordos.quebrarAcordo.useMutation({
     onSuccess: (data) => {
       toast.success(data.mensagem);
       onOpenChange(false);
       setMotivo("");
+      setCienteBtg(false);
       onSuccess();
     },
-    onError: (e) => toast.error("Erro ao quebrar acordo: " + e.message),
+    onError: (e) => {
+      toast.error("Erro ao quebrar acordo: " + e.message);
+      void previa.refetch();
+    },
   });
 
-  const caso = parcelasPagas === 0 ? 1 : 2;
+  const pagas = previa.data?.parcelasPagas ?? parcelasPagas;
+  const caso = pagas === 0 ? 1 : 2;
+  const boletosBtg = previa.data?.boletosBtgAtivos ?? 0;
+  const bloqueio = previa.data && !previa.data.podeQuebrar ? previa.data.motivoBloqueio : null;
+  const podeConfirmar = !!previa.data && !bloqueio && (boletosBtg === 0 || cienteBtg);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -212,7 +224,7 @@ function ModalQuebrarAcordo({
           {/* Descrição do caso */}
           <div className={`p-4 rounded-lg border-l-4 ${caso === 1 ? "border-l-orange-500 bg-orange-50 dark:bg-orange-950/20" : "border-l-red-500 bg-red-50 dark:bg-red-950/20"}`}>
             <p className="text-sm font-semibold mb-1">
-              {caso === 1 ? "Caso 1 — Nenhuma parcela paga" : `Caso 2 — ${parcelasPagas} parcela(s) paga(s)`}
+              {caso === 1 ? "Caso 1 — Nenhuma parcela paga" : `Caso 2 — ${pagas} parcela(s) paga(s)`}
             </p>
             {caso === 1 ? (
               <ul className="text-sm space-y-1 text-muted-foreground list-disc list-inside">
@@ -228,6 +240,35 @@ function ModalQuebrarAcordo({
               </ul>
             )}
           </div>
+
+          {previa.isLoading && (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" />Conferindo parcelas e boletos registrados...
+            </p>
+          )}
+          {previa.isError && (
+            <p className="text-sm text-destructive" role="alert">
+              Não foi possível conferir os boletos deste acordo: {previa.error.message}
+            </p>
+          )}
+          {bloqueio && (
+            <p className="text-sm font-medium text-destructive" role="alert">{bloqueio}</p>
+          )}
+          {!bloqueio && boletosBtg > 0 && (
+            <div className="space-y-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4" role="alert">
+              <p className="text-sm font-semibold text-destructive">
+                {boletosBtg === 1 ? "1 parcela em aberto ainda tem boleto BTG registrado." : `${boletosBtg} parcelas em aberto ainda têm boleto BTG registrado.`}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Depois da quebra, o sistema não consegue mais cancelar esses boletos, e um pagamento feito por eles
+                não seria baixado. Cancele cada um em <strong>Ver parcelas → Cancelar</strong> no boleto antes de quebrar.
+              </p>
+              <label className="flex items-start gap-2 text-sm">
+                <Checkbox checked={cienteBtg} onCheckedChange={(v) => setCienteBtg(v === true)} className="mt-0.5" />
+                <span>Vou cancelar esses boletos direto no BTG e quero quebrar o acordo assim mesmo.</span>
+              </label>
+            </div>
+          )}
 
           {/* Motivo */}
           <div className="space-y-2">
@@ -248,8 +289,8 @@ function ModalQuebrarAcordo({
           </Button>
           <Button
             variant="destructive"
-            onClick={() => quebrarMutation.mutate({ acordoId, motivo: motivo || undefined })}
-            disabled={quebrarMutation.isPending}
+            onClick={() => quebrarMutation.mutate({ acordoId, motivo: motivo || undefined, cienteBoletosBtgAtivos: boletosBtg > 0 ? cienteBtg : undefined })}
+            disabled={quebrarMutation.isPending || !podeConfirmar}
           >
             {quebrarMutation.isPending ? (
               <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Processando...</>
@@ -264,6 +305,9 @@ function ModalQuebrarAcordo({
 }
 
 export function AcordosDevedor({ devedorId }: AcordosDevedorProps) {
+  const { user } = useAuth();
+  // Quebrar acordo é ação do escritório; o síndico só acompanha.
+  const podeQuebrar = !!user && user.role !== "sindico";
   const { data: acordos, isLoading, refetch } = trpc.acordos.listByDevedor.useQuery({ devedorId });
   const [expandidos, setExpandidos] = useState<Set<number>>(new Set());
   const [acordoParaQuebrar, setAcordoParaQuebrar] = useState<{ id: number; parcelasPagas: number } | null>(null);
@@ -376,14 +420,16 @@ export function AcordosDevedor({ devedorId }: AcordosDevedorProps) {
                           <Link href={`/acordos/${acordo.id}`}>
                             <Button variant="outline" size="sm">Ver Detalhes</Button>
                           </Link>
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            onClick={() => setAcordoParaQuebrar({ id: acordo.id, parcelasPagas: acordo.parcelasPagas ?? 0 })}
-                          >
-                            <AlertOctagon className="h-3.5 w-3.5 mr-1" />
-                            Quebrar Acordo
-                          </Button>
+                          {podeQuebrar && (
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              onClick={() => setAcordoParaQuebrar({ id: acordo.id, parcelasPagas: acordo.parcelasPagas ?? 0 })}
+                            >
+                              <AlertOctagon className="h-3.5 w-3.5 mr-1" />
+                              Quebrar Acordo
+                            </Button>
+                          )}
                         </div>
                       </div>
 

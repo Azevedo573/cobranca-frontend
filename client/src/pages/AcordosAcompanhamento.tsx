@@ -389,7 +389,7 @@ export default function AcordosAcompanhamento() {
                             {parcela.paymentDate ? formatDate(parcela.paymentDate) : "-"}
                           </td>
                           <td className="p-3">
-                            {parcela.status === "pendente" && (
+                            {parcela.status === "pendente" && user?.role !== "sindico" && (
                               <Button
                                 size="sm"
                                 onClick={() => {

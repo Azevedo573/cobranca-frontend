@@ -23,14 +23,59 @@ export interface ParametrosAcordo {
   valorEntrada: number;
   numeroParcelas: number;
   taxaJurosMensal: number; // Percentual (ex: 1.5 para 1.5%)
+  /**
+   * Legado: parcela i vence em dataInicio + i meses. Prefira `primeiroVencimento`,
+   * porque "data escolhida − 1 mês" estoura nos dias 29–31.
+   */
   dataInicio: Date;
+  /** Vencimento da 1ª parcela. Quando informado, substitui `dataInicio`. */
+  primeiroVencimento?: Date;
+  /** Intervalo em dias entre parcelas. Ausente = mensal (mesmo dia do mês). */
+  intervaloDias?: number;
 }
 
 /**
- * Calcula o plano completo de acordo com entrada e parcelas
+ * Soma meses preservando o dia de referência: se o dia não existe no mês de destino,
+ * usa o último dia desse mês (31/01 + 1 mês = 28/02 ou 29/02; + 2 meses = 31/03).
+ * Mantém hora e fuso da data original.
+ */
+export function somarMesesSemEstourar(base: Date, meses: number, diaReferencia = base.getDate()): Date {
+  const d = new Date(base.getTime());
+  d.setDate(1);
+  d.setMonth(d.getMonth() + meses);
+  const ultimoDia = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(diaReferencia, ultimoDia));
+  return d;
+}
+
+/** Vencimento da parcela `numero` (1 = primeira). */
+export function vencimentoDaParcela(params: Pick<ParametrosAcordo, "dataInicio" | "primeiroVencimento" | "intervaloDias">, numero: number): Date {
+  const intervalo = params.intervaloDias !== undefined && Number.isInteger(params.intervaloDias) && params.intervaloDias > 0
+    ? params.intervaloDias : undefined;
+  if (params.primeiroVencimento) {
+    const primeiro = params.primeiroVencimento;
+    if (intervalo) {
+      const d = new Date(primeiro.getTime());
+      d.setDate(d.getDate() + intervalo * (numero - 1));
+      return d;
+    }
+    return somarMesesSemEstourar(primeiro, numero - 1);
+  }
+  if (intervalo) {
+    const d = new Date(params.dataInicio.getTime());
+    d.setDate(d.getDate() + intervalo * numero);
+    return d;
+  }
+  return somarMesesSemEstourar(params.dataInicio, numero);
+}
+
+/**
+ * Calcula o plano completo de acordo com entrada e parcelas.
+ * Sem juros, a soma de entrada + parcelas é exatamente `valorTotal`
+ * (a última parcela absorve a sobra de centavos da divisão).
  */
 export function calcularPlanoAcordo(params: ParametrosAcordo): PlanoAcordo {
-  const { valorTotal, valorEntrada, numeroParcelas, taxaJurosMensal, dataInicio } = params;
+  const { valorTotal, valorEntrada, numeroParcelas, taxaJurosMensal } = params;
 
   // Valor que será parcelado (após entrada)
   const valorParcelado = valorTotal - valorEntrada;
@@ -48,44 +93,34 @@ export function calcularPlanoAcordo(params: ParametrosAcordo): PlanoAcordo {
     };
   }
 
-  // Calcula o valor de cada parcela.
-  // Se taxaJurosMensal = 0, parcelamento simples (sem juros adicionais).
-  // Isso garante que o valor final do acordo nunca ultrapasse o valor original
-  // da dívida, que já inclui todos os encargos previamente calculados.
-  let valorParcela: number;
-  let valorTotalFinal: number;
-
+  // Valor de cada parcela (centavos inteiros).
+  // Se taxaJurosMensal = 0, parcelamento simples (sem juros adicionais): o total
+  // final é exatamente o valor negociado, que já inclui os encargos da dívida.
+  const valores: number[] = [];
   if (taxaJurosMensal === 0) {
-    // Parcelamento simples: divide igualmente, sem acréscimo
-    valorParcela = Math.round(valorParcelado / numeroParcelas);
-    // Ajuste de centavos na última parcela para fechar o total exato
-    valorTotalFinal = valorEntrada + valorParcela * numeroParcelas;
+    const base = Math.floor(valorParcelado / numeroParcelas);
+    const sobra = valorParcelado - base * numeroParcelas;
+    for (let i = 1; i <= numeroParcelas; i++) valores.push(i === numeroParcelas ? base + sobra : base);
   } else {
     // Parcelamento com juros compostos (tabela Price)
     const taxaDecimal = taxaJurosMensal / 100;
     const fatorJuros = Math.pow(1 + taxaDecimal, numeroParcelas);
-    valorParcela = Math.round((valorParcelado * fatorJuros * taxaDecimal) / (fatorJuros - 1));
-    valorTotalFinal = Math.round(valorEntrada + valorParcela * numeroParcelas);
+    const parcela = Math.round((valorParcelado * fatorJuros * taxaDecimal) / (fatorJuros - 1));
+    for (let i = 1; i <= numeroParcelas; i++) valores.push(parcela);
   }
 
-  // Gera as parcelas
-  const parcelas: ParcelaAcordo[] = [];
-  for (let i = 1; i <= numeroParcelas; i++) {
-    const dataVencimento = new Date(dataInicio);
-    dataVencimento.setMonth(dataVencimento.getMonth() + i);
-    parcelas.push({
-      numeroParcela: i,
-      valor: valorParcela,
-      dataVencimento,
-    });
-  }
+  const parcelas: ParcelaAcordo[] = valores.map((valor, indice) => ({
+    numeroParcela: indice + 1,
+    valor,
+    dataVencimento: vencimentoDaParcela(params, indice + 1),
+  }));
 
   return {
-    valorTotal: valorTotalFinal,
+    valorTotal: valorEntrada + valores.reduce((soma, v) => soma + v, 0),
     valorEntrada,
     valorParcelado,
     numeroParcelas,
-    valorParcela,
+    valorParcela: valores[0],
     parcelas,
     taxaJurosAplicada: taxaJurosMensal,
   };
@@ -194,4 +229,36 @@ export function gerarTextoAcordo(plano: PlanoAcordo, nomeDevedor: string, condom
   linhas.push("");
 
   return linhas.join("\n");
+}
+
+/** Entrada em centavos: só conta com a opção "Entrada" marcada e valor positivo. */
+export function entradaEmCentavos(temEntrada: boolean, valorDigitado: string): number {
+  if (!temEntrada) return 0;
+  const valor = parseFloat((valorDigitado || "0").replace(",", "."));
+  return Number.isFinite(valor) && valor > 0 ? Math.round(Math.round(valor * 1e6) / 1e4) : 0;
+}
+
+/**
+ * Frequência gravada no acordo. O banco só conhece mensal/quinzenal/semanal:
+ * outros intervalos ficam como "mensal" e são descritos nas observações.
+ */
+export function frequenciaDoPlano(intervaloDias?: number): { frequencia: "mensal" | "quinzenal" | "semanal"; observacao: string | null } {
+  if (!intervaloDias) return { frequencia: "mensal", observacao: null };
+  if (intervaloDias === 7) return { frequencia: "semanal", observacao: null };
+  if (intervaloDias === 15) return { frequencia: "quinzenal", observacao: null };
+  return { frequencia: "mensal", observacao: `Parcelas a cada ${intervaloDias} dias.` };
+}
+
+/** Problema que impede gravar o plano (null = plano válido). */
+export function problemaDoPlano(plano: PlanoAcordo): string | null {
+  if (plano.valorEntrada < 0 || plano.valorEntrada >= plano.valorTotal) {
+    return "A entrada precisa ser menor que o total do acordo.";
+  }
+  if (!plano.parcelas.length || plano.parcelas.some((p) => !Number.isSafeInteger(p.valor) || p.valor <= 0)) {
+    return "Cada parcela precisa ter valor maior que zero. Reduza a entrada ou o número de parcelas.";
+  }
+  if (plano.parcelas.some((p) => Number.isNaN(p.dataVencimento.getTime()))) {
+    return "Informe uma data de pagamento válida.";
+  }
+  return null;
 }

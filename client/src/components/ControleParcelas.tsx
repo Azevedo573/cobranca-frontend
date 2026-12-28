@@ -1,3 +1,4 @@
+import { useAuth } from "@/_core/hooks/useAuth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +19,7 @@ interface ControleParcelasProps {
 }
 
 export function ControleParcelas({ cobrancaId }: ControleParcelasProps) {
+  const { user } = useAuth();
   const utils = trpc.useUtils();
 
   // Buscar acordo ativo para esta cobrança
@@ -181,7 +183,7 @@ export function ControleParcelas({ cobrancaId }: ControleParcelasProps) {
                         : "-"}
                     </TableCell>
                     <TableCell className="text-right">
-                      {parcela.status === "pendente" && (
+                      {parcela.status === "pendente" && user?.role !== "sindico" && (
                         <Button
                           size="sm"
                           onClick={() => handleDarBaixa(parcela.id)}
