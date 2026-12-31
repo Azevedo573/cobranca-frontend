@@ -235,7 +235,7 @@ function TicketCard({
         <div
           {...attributes}
           {...listeners}
-          className="mt-0.5 text-muted-foreground/40 hover:text-muted-foreground cursor-grab active:cursor-grabbing flex-shrink-0"
+          className="mt-0.5 text-muted-foreground hover:text-muted-foreground cursor-grab active:cursor-grabbing flex-shrink-0"
           onClick={(e) => e.stopPropagation()}
         >
           <GripVertical className="h-4 w-4" />
@@ -260,7 +260,7 @@ function TicketCard({
           </div>
           <p className={cn(
             "text-sm font-semibold leading-snug line-clamp-2 transition-all duration-200",
-            ticket.status === "resolvido" ? "line-through text-muted-foreground/60" : "text-foreground"
+            ticket.status === "resolvido" ? "line-through text-muted-foreground" : "text-foreground"
           )}>{ticket.titulo}</p>
         </div>
       </div>
@@ -290,7 +290,7 @@ function TicketCard({
       {/* Footer: condomínio + responsável + data */}
       <div className="ml-6 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1 min-w-0">
-          <Building2 className="h-3 w-3 text-muted-foreground/60 flex-shrink-0" />
+          <Building2 className="h-3 w-3 text-muted-foreground flex-shrink-0" />
           <span className="text-[10px] text-muted-foreground truncate">
             {ticket.condominioNome ?? `Cond. #${ticket.condominioId}`}
           </span>
@@ -313,7 +313,7 @@ function TicketCard({
               </Tooltip>
             </TooltipProvider>
           ) : (
-            <UserCircle2 className="h-4 w-4 text-muted-foreground/30" />
+            <UserCircle2 className="h-4 w-4 text-muted-foreground" />
           )}
         </div>
       </div>
@@ -411,7 +411,7 @@ function KanbanColuna({
             <TooltipProvider delayDuration={200}>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <span className="text-[9px] font-bold bg-orange-500 text-white rounded-full px-1.5 py-0.5 cursor-default">
+                  <span className="text-[9px] font-bold bg-orange-700 text-white rounded-full px-1.5 py-0.5 cursor-default">
                     {urgentesCount} urg.
                   </span>
                 </TooltipTrigger>
@@ -438,7 +438,7 @@ function KanbanColuna({
       <div className="flex-1 p-2 space-y-2 overflow-y-auto max-h-[calc(100vh-260px)]">
         <SortableContext items={tickets.map((t) => t.id)} strategy={verticalListSortingStrategy}>
           {tickets.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-10 text-muted-foreground/40">
+            <div className="flex flex-col items-center justify-center py-10 text-muted-foreground">
               <Icon className="h-8 w-8 mb-2" />
               <p className="text-xs">Nenhum ticket</p>
             </div>

@@ -41,9 +41,9 @@ export default function TarefasCobranca() {
       <div className="flex flex-wrap items-center gap-3">
         <Tabs value={escopo} onValueChange={(v) => setEscopo(v as Escopo)}>
           <TabsList>
-            <TabsTrigger value="minhas">Minhas{contagem ? ` (${contagem.minhas})` : ""}</TabsTrigger>
-            <TabsTrigger value="sem_responsavel">Na fila{contagem ? ` (${contagem.semResponsavel})` : ""}</TabsTrigger>
-            <TabsTrigger value="todas">Todas</TabsTrigger>
+            <TabsTrigger aria-controls={undefined} value="minhas">Minhas{contagem ? ` (${contagem.minhas})` : ""}</TabsTrigger>
+            <TabsTrigger aria-controls={undefined} value="sem_responsavel">Na fila{contagem ? ` (${contagem.semResponsavel})` : ""}</TabsTrigger>
+            <TabsTrigger aria-controls={undefined} value="todas">Todas</TabsTrigger>
           </TabsList>
         </Tabs>
         <Select value={status} onValueChange={(v) => setStatus(v as typeof status)}>
@@ -69,7 +69,7 @@ export default function TarefasCobranca() {
                 <TableHead>Responsável</TableHead>
                 <TableHead>Prazo</TableHead>
                 <TableHead>Situação</TableHead>
-                <TableHead className="w-56" />
+                <TableHead className="w-56"><span className="sr-only">Ações</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

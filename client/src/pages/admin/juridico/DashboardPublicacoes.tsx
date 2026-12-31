@@ -94,9 +94,9 @@ function ModalCriarPublicacao({ open, onClose }: { open: boolean; onClose: () =>
         </DialogHeader>
         <div className="grid grid-cols-2 gap-4 py-2">
           <div>
-            <Label>Monitoramento (Advogado)</Label>
+            <Label htmlFor="campo-monitoramento-advogado">Monitoramento (Advogado)</Label>
             <Select value={form.monitoramentoId} onValueChange={(v) => setForm(f => ({ ...f, monitoramentoId: v }))}>
-              <SelectTrigger><SelectValue placeholder="Selecionar (opcional)" /></SelectTrigger>
+              <SelectTrigger id="campo-monitoramento-advogado"><SelectValue placeholder="Selecionar (opcional)" /></SelectTrigger>
               <SelectContent>
                 {(monitoramentos as any[]).map((m: any) => (
                   <SelectItem key={m.id} value={String(m.id)}>{m.advogadoNome} {m.oab ? `· ${m.oab}` : ""}</SelectItem>
@@ -105,9 +105,9 @@ function ModalCriarPublicacao({ open, onClose }: { open: boolean; onClose: () =>
             </Select>
           </div>
           <div>
-            <Label>Tipo *</Label>
+            <Label htmlFor="campo-tipo">Tipo *</Label>
             <Select value={form.tipo} onValueChange={(v) => setForm(f => ({ ...f, tipo: v }))}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger id="campo-tipo"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {Object.entries(TIPO_CONFIG).map(([k, v]) => (
                   <SelectItem key={k} value={k}>{v.label}</SelectItem>
@@ -116,32 +116,32 @@ function ModalCriarPublicacao({ open, onClose }: { open: boolean; onClose: () =>
             </Select>
           </div>
           <div>
-            <Label>Tribunal</Label>
-            <Input placeholder="Ex: TJRJ" value={form.tribunal} onChange={e => setForm(f => ({ ...f, tribunal: e.target.value }))} />
+            <Label htmlFor="campo-tribunal">Tribunal</Label>
+            <Input id="campo-tribunal" placeholder="Ex: TJRJ" value={form.tribunal} onChange={e => setForm(f => ({ ...f, tribunal: e.target.value }))} />
           </div>
           <div>
-            <Label>Data de Publicação</Label>
-            <Input type="date" value={form.dataPublicacao} onChange={e => setForm(f => ({ ...f, dataPublicacao: e.target.value }))} />
+            <Label htmlFor="campo-data-de-publicacao">Data de Publicação</Label>
+            <Input id="campo-data-de-publicacao" type="date" value={form.dataPublicacao} onChange={e => setForm(f => ({ ...f, dataPublicacao: e.target.value }))} />
           </div>
           <div>
-            <Label>Comarca</Label>
-            <Input placeholder="Ex: Rio de Janeiro" value={form.comarca} onChange={e => setForm(f => ({ ...f, comarca: e.target.value }))} />
+            <Label htmlFor="campo-comarca">Comarca</Label>
+            <Input id="campo-comarca" placeholder="Ex: Rio de Janeiro" value={form.comarca} onChange={e => setForm(f => ({ ...f, comarca: e.target.value }))} />
           </div>
           <div>
-            <Label>Vara</Label>
-            <Input placeholder="Ex: 3ª Vara Cível" value={form.vara} onChange={e => setForm(f => ({ ...f, vara: e.target.value }))} />
+            <Label htmlFor="campo-vara">Vara</Label>
+            <Input id="campo-vara" placeholder="Ex: 3ª Vara Cível" value={form.vara} onChange={e => setForm(f => ({ ...f, vara: e.target.value }))} />
           </div>
           <div>
-            <Label>Número CNJ do Processo</Label>
-            <Input placeholder="0000000-00.0000.0.00.0000" value={form.numeroCNJ} onChange={e => setForm(f => ({ ...f, numeroCNJ: e.target.value }))} />
+            <Label htmlFor="campo-numero-cnj-do-processo">Número CNJ do Processo</Label>
+            <Input id="campo-numero-cnj-do-processo" placeholder="0000000-00.0000.0.00.0000" value={form.numeroCNJ} onChange={e => setForm(f => ({ ...f, numeroCNJ: e.target.value }))} />
           </div>
           <div>
-            <Label>Advogado Responsável</Label>
-            <Input placeholder="Nome do responsável" value={form.responsavelNome} onChange={e => setForm(f => ({ ...f, responsavelNome: e.target.value }))} />
+            <Label htmlFor="campo-advogado-responsavel">Advogado Responsável</Label>
+            <Input id="campo-advogado-responsavel" placeholder="Nome do responsável" value={form.responsavelNome} onChange={e => setForm(f => ({ ...f, responsavelNome: e.target.value }))} />
           </div>
           <div className="col-span-2">
-            <Label>Texto da Publicação *</Label>
-            <Textarea
+            <Label htmlFor="campo-texto-da-publicacao">Texto da Publicação *</Label>
+            <Textarea id="campo-texto-da-publicacao"
               placeholder="Cole aqui o texto completo da publicação do diário oficial..."
               rows={6}
               value={form.textoCompleto}
@@ -403,7 +403,7 @@ function AbaDoerj() {
           <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${buscarAgoraMutation.isPending ? "animate-spin" : ""}`} />
           {buscarAgoraMutation.isPending ? "Buscando..." : "Buscar Agora"}
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => refetch()}>
+        <Button aria-label="Atualizar" variant="ghost" size="sm" onClick={() => refetch()}>
           <RefreshCw className="h-3.5 w-3.5" />
         </Button>
       </div>
@@ -414,7 +414,7 @@ function AbaDoerj() {
       ) : publicacoes.length === 0 ? (
         <Card className="border-dashed">
           <CardContent className="p-12 text-center">
-            <Newspaper className="h-12 w-12 text-muted-foreground/30 mx-auto mb-4" />
+            <Newspaper className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
             <p className="text-muted-foreground font-medium">Nenhuma publicação encontrada</p>
             <p className="text-sm text-muted-foreground mt-1">
               Clique em <strong>Buscar Agora</strong> para pesquisar publicações na API PJe,
@@ -592,7 +592,7 @@ export default function DashboardPublicacoes() {
             <Newspaper className="h-4 w-4" />
             Diário Oficial RJ
             {naoLidasDoerj > 0 && (
-              <Badge className="text-xs bg-green-500 text-white h-5 px-1.5">{naoLidasDoerj}</Badge>
+              <Badge className="text-xs bg-green-700 text-white h-5 px-1.5">{naoLidasDoerj}</Badge>
             )}
           </button>
           <button
@@ -680,7 +680,7 @@ export default function DashboardPublicacoes() {
           ) : (publicacoes as any[]).length === 0 ? (
             <Card className="border-dashed">
               <CardContent className="p-12 text-center">
-                <Bell className="h-12 w-12 text-muted-foreground/30 mx-auto mb-4" />
+                <Bell className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
                 <p className="text-muted-foreground font-medium">Nenhuma publicação encontrada</p>
                 <p className="text-sm text-muted-foreground mt-1">
                   Cadastre monitoramentos para captura automática ou registre publicações manualmente.

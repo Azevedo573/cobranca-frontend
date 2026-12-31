@@ -128,7 +128,14 @@ function toTrpcError(error: unknown): TRPCError {
 }
 
 async function getIntegracaoAtual() {
-  const serverConfig = getBtgV2ServerConfig();
+  let serverConfig: ReturnType<typeof getBtgV2ServerConfig>;
+  try {
+    serverConfig = getBtgV2ServerConfig();
+  } catch (error) {
+    // Integração sem configuração não é falha do servidor: a tela mostra a orientação (412), não um erro 500.
+    if (error instanceof BtgV2ConfigurationError || (error instanceof Error && error.name === "BtgOAuthError")) throw toTrpcError(error);
+    throw error;
+  }
   const db = await getDb();
   if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Banco não disponível" });
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useConfirmar } from "@/components/ConfirmarProvider";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -17,6 +18,7 @@ const etapaVazia = (): EtapaFluxoForm => ({ titulo: "", descricao: "", diasUteis
 const novoFluxo = (): FluxoForm => ({ nome: "", descricao: "", ativo: true, etapas: [etapaVazia()] });
 
 export default function FluxosTarefas() {
+  const confirmar = useConfirmar();
   const utils = trpc.useUtils();
   const lista = trpc.juridicoFluxos.listar.useQuery({ incluirInativos: true });
   const permissoes = trpc.juridicoEquipes.minhas.useQuery();
@@ -77,6 +79,7 @@ export default function FluxosTarefas() {
         {podeEditar && (
           <div className="flex flex-wrap gap-2">
             <select
+              aria-label="Começar de um modelo de fluxo"
               className="h-9 rounded-md border bg-background px-2 text-sm"
               value=""
               onChange={e => {
@@ -143,8 +146,8 @@ export default function FluxosTarefas() {
             <CardContent className="p-4 space-y-4">
               <div className="grid gap-3 md:grid-cols-[1fr_auto]">
                 <div className="space-y-1">
-                  <Label>Nome</Label>
-                  <Input
+                  <Label htmlFor="campo-nome">Nome</Label>
+                  <Input id="campo-nome"
                     value={form.nome}
                     disabled={!podeEditar}
                     onChange={e => setForm({ ...form, nome: e.target.value })}
@@ -161,8 +164,8 @@ export default function FluxosTarefas() {
                 </label>
               </div>
               <div className="space-y-1">
-                <Label>Descrição</Label>
-                <Textarea
+                <Label htmlFor="campo-descricao">Descrição</Label>
+                <Textarea id="campo-descricao"
                   rows={2}
                   className="resize-none"
                   value={form.descricao}
@@ -185,13 +188,13 @@ export default function FluxosTarefas() {
                       />
                       {podeEditar && (
                         <div className="flex shrink-0">
-                          <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => mover(i, -1)}>
+                          <Button aria-label="Mover para cima" variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => mover(i, -1)}>
                             <ArrowUp className="w-3.5 h-3.5" />
                           </Button>
-                          <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => mover(i, 1)}>
+                          <Button aria-label="Mover para baixo" variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => mover(i, 1)}>
                             <ArrowDown className="w-3.5 h-3.5" />
                           </Button>
-                          <Button
+                          <Button aria-label="Excluir"
                             variant="ghost"
                             size="sm"
                             className="h-8 w-8 p-0 text-destructive"
@@ -266,8 +269,8 @@ export default function FluxosTarefas() {
                       variant="ghost"
                       className="text-destructive"
                       disabled={excluir.isPending}
-                      onClick={() => {
-                        if (window.confirm("Excluir este fluxo? As tarefas já criadas por ele continuam.")) excluir.mutate({ id: form.id! });
+                      onClick={async () => {
+                        if (await confirmar({ titulo: "Excluir este fluxo?", descricao: "As tarefas já criadas por ele continuam.", acao: "Excluir", destrutivo: true })) excluir.mutate({ id: form.id! });
                       }}
                     >
                       <Trash2 className="w-4 h-4 mr-1" />

@@ -177,9 +177,9 @@ export default function ExclusaoMassa() {
       <Card>
         <CardContent className="grid gap-4 pt-6 md:grid-cols-[2fr_3fr]">
           <div className="space-y-2">
-            <Label>Condomínio</Label>
+            <Label htmlFor="campo-condominio">Condomínio</Label>
             <Select value={condominioId?.toString() ?? ""} onValueChange={trocarCondominio}>
-              <SelectTrigger><SelectValue placeholder="Selecione o condomínio" /></SelectTrigger>
+              <SelectTrigger id="campo-condominio"><SelectValue placeholder="Selecione o condomínio" /></SelectTrigger>
               <SelectContent>
                 {condominios?.map((c: any) => (
                   <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>

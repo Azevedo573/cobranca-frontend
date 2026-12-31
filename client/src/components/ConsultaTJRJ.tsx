@@ -283,7 +283,7 @@ export function ConsultaTJRJ({
     return (
       <Card className="border-dashed">
         <CardContent className="p-4 text-center">
-          <Hash className="h-6 w-6 text-muted-foreground/30 mx-auto mb-2" />
+          <Hash className="h-6 w-6 text-muted-foreground mx-auto mb-2" />
           <p className="text-xs text-muted-foreground">Nenhum número de processo para consultar</p>
         </CardContent>
       </Card>
@@ -380,7 +380,7 @@ export function ConsultaTJRJ({
           </CardTitle>
           <div className="flex items-center gap-1.5">
             {proc?.sitProc === "A" && (
-              <Badge className="text-xs bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30">
+              <Badge className="text-xs bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30">
                 Ativo
               </Badge>
             )}
@@ -473,7 +473,7 @@ export function ConsultaTJRJ({
           </div>
         ) : (
           <div className="text-center py-4 border-t border-border pt-4">
-            <Info className="h-6 w-6 text-muted-foreground/40 mx-auto mb-2" />
+            <Info className="h-6 w-6 text-muted-foreground mx-auto mb-2" />
             <p className="text-xs text-muted-foreground">Nenhuma movimentação encontrada</p>
           </div>
         )}

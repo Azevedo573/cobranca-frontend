@@ -1,5 +1,6 @@
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ConfirmarProvider } from "@/components/ConfirmarProvider";
 import NotFound from "@/pages/NotFound";
 import { lazy, Suspense } from "react";
 import { Route, Switch, Redirect } from "wouter";
@@ -332,10 +333,10 @@ function Router() {
         {() => <ProtectedRoute component={TentativaRapida} allowedRoles={["cobrador", "sindico"]} />}
       </Route>
       <Route path="/devedores/novo">
-        {() => <PermissionRoute component={DevedorForm} requiredModulo="devedores" />}
+        {() => <PermissionRoute component={DevedorForm} requiredModulo="devedores" somenteEscritorio />}
       </Route>
       <Route path="/devedores/:id/editar">
-        {() => <PermissionRoute component={DevedorForm} requiredModulo="devedores" />}
+        {() => <PermissionRoute component={DevedorForm} requiredModulo="devedores" somenteEscritorio />}
       </Route>
 
       {/* Rotas de Processos de Cobrança */}
@@ -559,13 +560,15 @@ function App() {
         switchable
       >
         <TooltipProvider>
-          <Toaster />
-          <TituloDaPagina />
-          <Layout>
-            <div className="flex-1 min-h-0 flex flex-col">
-              <Router />
-            </div>
-          </Layout>
+          <ConfirmarProvider>
+            <Toaster />
+            <TituloDaPagina />
+            <Layout>
+              <div className="flex-1 min-h-0 flex flex-col">
+                <Router />
+              </div>
+            </Layout>
+          </ConfirmarProvider>
         </TooltipProvider>
       </ThemeProvider>
     </ErrorBoundary>

@@ -1,4 +1,5 @@
 import { BtgBoletosAcordo } from "@/components/btg/BtgBoletosAcordo";
+import { useConfirmar } from "@/components/ConfirmarProvider";
 import { BtgBoletoParcela } from "@/components/btg/BtgBoletoParcela";
 import React, { useState } from "react";
 import { useRoute, Link } from "wouter";
@@ -40,6 +41,7 @@ import {
   Send,
 } from "lucide-react";
 import { toast } from "sonner";
+import { mensagemDeErro } from "@/lib/mensagemDeErro";
 import { HistoricoConsolidacoes } from "@/components/HistoricoConsolidacoes";
 import { GerarDocumentoModal } from "@/components/GerarDocumentoModal";
 import { BTGEnviarParcelasAcordoModal } from "@/components/BTGEnviarParcelasAcordoModal";
@@ -48,6 +50,7 @@ import { SituacaoCanalParcela } from "@/components/btg/CanaisUI";
 import { alvoRecuperacaoDaParcela } from "@/components/btg/btgRecuperacaoUI";
 
 export default function AcordoDetalhes() {
+  const confirmar = useConfirmar();
   const { user } = useAuth();
   const { can } = usePermissions();
   const [, params] = useRoute("/acordos/:id");
@@ -161,7 +164,7 @@ export default function AcordoDetalhes() {
   };
 
   const handleMarcarPaga = async (parcelaId: number) => {
-    if (!confirm("Deseja marcar esta parcela como paga?")) return;
+    if (!(await confirmar({ titulo: "Confirmar o pagamento desta parcela?", descricao: "A parcela será registrada como paga hoje.", acao: "Confirmar pagamento" }))) return;
     
     try {
       await marcarPagaMutation.mutateAsync({
@@ -169,9 +172,9 @@ export default function AcordoDetalhes() {
         status: "pago",
         paymentDate: new Date(),
       });
-      alert("Parcela marcada como paga com sucesso!");
+      toast.success("Parcela marcada como paga.");
     } catch (error) {
-      alert("Erro ao marcar parcela como paga. Tente novamente.");
+      toast.error(mensagemDeErro(error, "Não foi possível marcar a parcela como paga. Tente de novo."));
     }
   };
 
@@ -200,7 +203,7 @@ export default function AcordoDetalhes() {
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <XCircle className="h-16 w-16 text-destructive mx-auto mb-4" />
-          <h2 className="text-2xl font-bold mb-2">Acordo não encontrado</h2>
+          <h1 className="text-2xl font-bold mb-2">Acordo não encontrado</h1>
           <p className="text-muted-foreground mb-4">O acordo solicitado não existe ou foi removido.</p>
           <Link href="/acordos">
             <Button>
@@ -585,7 +588,7 @@ export default function AcordoDetalhes() {
                               </div>
                               <div className="space-y-0.5">
                                 <p className="text-[10px] text-muted-foreground uppercase tracking-wide">Valor Pago</p>
-                                <p className="text-sm font-semibold text-green-600">
+                                <p className="text-sm font-semibold text-green-700">
                                   {parcela.status === "pago" ? fmtCents(parcela.amount) : "-"}
                                 </p>
                               </div>

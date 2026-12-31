@@ -163,7 +163,7 @@ export default function ProcessosCobranca() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <Link href={getDashboardUrl()}>
-                <Button variant="ghost" size="icon">
+                <Button aria-label="Voltar" variant="ghost" size="icon">
                   <ArrowLeft className="h-5 w-5" />
                 </Button>
               </Link>
@@ -177,7 +177,7 @@ export default function ProcessosCobranca() {
       </header>
 
       {/* Main Content */}
-      <main className="container mx-auto px-4 py-8">
+      <div className="container mx-auto px-4 py-8">
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
@@ -225,8 +225,9 @@ export default function ProcessosCobranca() {
             <div className="mt-4 space-y-4">
               {user?.role === "admin" && (
                 <div>
-                  <label className="text-sm font-medium mb-2 block">Selecione o Condomínio</label>
+                  <label htmlFor="processos-condominio" className="text-sm font-medium mb-2 block">Selecione o Condomínio</label>
                   <select
+                    id="processos-condominio"
                     className="w-full md:w-64 px-3 py-2 border rounded-md"
                     value={selectedCondominioId || ""}
                     onChange={(e) => setSelectedCondominioId(e.target.value ? Number(e.target.value) : null)}
@@ -388,7 +389,7 @@ export default function ProcessosCobranca() {
             )}
           </CardContent>
         </Card>
-      </main>
+      </div>
       
       {/* Diálogo de Alteração de Status em Lote */}
       <Dialog open={statusLoteDialogOpen} onOpenChange={setStatusLoteDialogOpen}>

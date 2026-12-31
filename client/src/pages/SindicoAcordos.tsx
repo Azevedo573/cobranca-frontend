@@ -115,7 +115,7 @@ export default function SindicoAcordos() {
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-6 space-y-6">
+      <div className="container mx-auto px-4 py-6 space-y-6">
         {podeSelecionarCondominio && (
           <AdminCondominioSelector
             className="mb-4"
@@ -254,7 +254,7 @@ export default function SindicoAcordos() {
             </CardHeader>
             <CardContent>
               {!parcelasVencidas || parcelasVencidas.length === 0 ? (
-                <div className="flex items-center gap-2 text-sm text-emerald-600 dark:text-emerald-400">
+                <div className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
                   <CheckCircle2 className="h-4 w-4" />
                   Nenhuma parcela em atraso
                 </div>
@@ -280,7 +280,7 @@ export default function SindicoAcordos() {
           {/* Parcelas vencendo em 15 dias */}
           <Card className="border-amber-200 dark:border-amber-900/30">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-semibold flex items-center gap-2 text-amber-600 dark:text-amber-400">
+              <CardTitle className="text-sm font-semibold flex items-center gap-2 text-amber-700 dark:text-amber-400">
                 <Calendar className="h-4 w-4" />
                 Vencendo nos Próximos 15 dias
                 {parcelasVencendo && parcelasVencendo.length > 0 && (
@@ -290,7 +290,7 @@ export default function SindicoAcordos() {
             </CardHeader>
             <CardContent>
               {!parcelasVencendo || parcelasVencendo.length === 0 ? (
-                <div className="flex items-center gap-2 text-sm text-emerald-600 dark:text-emerald-400">
+                <div className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
                   <CheckCircle2 className="h-4 w-4" />
                   Nenhum vencimento próximo
                 </div>
@@ -336,7 +336,7 @@ export default function SindicoAcordos() {
                     </div>
                     <div className="flex items-center gap-2 ml-3">
                       <div className="text-right">
-                        <p className="text-xs font-medium text-amber-600">{fmt((a.agreedAmount ?? 0) - (a.valorPago ?? 0))}</p>
+                        <p className="text-xs font-medium text-amber-700">{fmt((a.agreedAmount ?? 0) - (a.valorPago ?? 0))}</p>
                         <p className="text-[10px] text-muted-foreground">em aberto</p>
                       </div>
                       <Link href={`/acordos/${a.id}`}>
@@ -356,7 +356,7 @@ export default function SindicoAcordos() {
             </CardContent>
           </Card>
         )}
-      </main>
+      </div>
     </div>
   );
 }

@@ -137,8 +137,8 @@ export function SugestaoPrazoDialog({
               )}
             </div>
             <div className="space-y-1.5">
-              <Label>Título do prazo</Label>
-              <Input value={titulo} onChange={e => setTitulo(e.target.value)} />
+              <Label htmlFor="campo-titulo-do-prazo">Título do prazo</Label>
+              <Input id="campo-titulo-do-prazo" value={titulo} onChange={e => setTitulo(e.target.value)} />
             </div>
             <CalculadoraPrazo value={calculo} onChange={setCalculo} />
             <div className="space-y-2">
@@ -172,7 +172,7 @@ export function SugestaoPrazoDialog({
                       setTarefas(ts => ts.map((x, j) => (j === i ? { ...x, antecedenciaDias: Math.max(0, Number(e.target.value) || 0) } : x)))
                     }
                   />
-                  <Button
+                  <Button aria-label="Excluir"
                     variant="ghost"
                     size="sm"
                     className="h-8 w-8 p-0"

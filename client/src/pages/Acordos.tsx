@@ -1,4 +1,5 @@
 import { BtgBoletoParcela } from "@/components/btg/BtgBoletoParcela";
+import { useConfirmar } from "@/components/ConfirmarProvider";
 import { useState } from "react";
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
@@ -22,6 +23,7 @@ import { toast } from "sonner";
 import { usePermissions } from "@/hooks/usePermissions";
 
 export default function Acordos() {
+  const confirmar = useConfirmar();
   const { user } = useAuth();
   const { can } = usePermissions();
   const [searchTerm, setSearchTerm] = useState("");
@@ -378,8 +380,8 @@ export default function Acordos() {
                                       size="sm"
                                       variant="outline"
                                       className="text-green-700 border-green-300 hover:bg-green-50"
-                                      onClick={() => {
-                                        if (confirm("Confirmar pagamento desta parcela?")) {
+                                      onClick={async () => {
+                                        if (await confirmar({ titulo: "Confirmar o pagamento desta parcela?", descricao: "A parcela será registrada como paga hoje.", acao: "Confirmar pagamento" })) {
                                           darBaixa.mutate({ parcelaId: p.parcelaId });
                                         }
                                       }}
@@ -389,7 +391,7 @@ export default function Acordos() {
                                       Dar Baixa
                                     </Button>}
                                     <Link href={`/acordos/${p.acordoId}`}>
-                                      <Button variant="ghost" size="sm">
+                                      <Button aria-label="Ver detalhes" variant="ghost" size="sm">
                                         <Eye className="h-4 w-4" />
                                       </Button>
                                     </Link>
@@ -467,14 +469,14 @@ export default function Acordos() {
                                 <TableCell>{formatCurrency(p.parcelaValor)}</TableCell>
                                 <TableCell>{formatDate(p.dataVencimento)}</TableCell>
                                 <TableCell>
-                                  <span className={`font-semibold text-sm ${urgente ? "text-orange-600" : "text-muted-foreground"}`}>
+                                  <span className={`font-semibold text-sm ${urgente ? "text-orange-700" : "text-muted-foreground"}`}>
                                     {diasRestantes === 0 ? "Hoje" : `${diasRestantes} dia(s)`}
                                     {urgente && <AlertTriangle className="inline h-3 w-3 ml-1" />}
                                   </span>
                                 </TableCell>
                                 <TableCell className="text-right">
                                   <Link href={`/acordos/${p.acordoId}`}>
-                                    <Button variant="ghost" size="sm">
+                                    <Button aria-label="Ver detalhes" variant="ghost" size="sm">
                                       <Eye className="h-4 w-4" />
                                     </Button>
                                   </Link>
@@ -584,8 +586,8 @@ export default function Acordos() {
                           {parcela.status === "pendente" && user?.role !== "sindico" && (
                             <Button
                               size="sm"
-                              onClick={() => {
-                                if (confirm("Confirmar pagamento desta parcela?")) {
+                              onClick={async () => {
+                                if (await confirmar({ titulo: "Confirmar o pagamento desta parcela?", descricao: "A parcela será registrada como paga hoje.", acao: "Confirmar pagamento" })) {
                                   darBaixa.mutate({ parcelaId: parcela.id });
                                 }
                               }}

@@ -39,7 +39,7 @@ export default function Home() {
       </header>
 
       {/* Main Content */}
-      <main className="container mx-auto px-4 py-12">
+      <div className="container mx-auto px-4 py-12">
         {/* Hero Section */}
         <section className="mb-16">
           <h2 className="text-2xl font-bold text-slate-900 mb-6">
@@ -133,7 +133,7 @@ export default function Home() {
             Acessar Sistema
           </Button>
         </section>
-      </main>
+      </div>
     </div>
   );
 }

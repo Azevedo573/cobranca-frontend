@@ -388,7 +388,7 @@ export default function DevedorDetalhes() {
         </div>
       </header>
 
-      <main className="container px-4 py-6 space-y-6">
+      <div className="container px-4 py-6 space-y-6">
         {/* Topo: informações pessoais ao lado dos números do caso */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
           <section aria-labelledby="titulo-informacoes" className="rounded-xl border bg-card px-5 py-4">
@@ -633,7 +633,7 @@ export default function DevedorDetalhes() {
                   </div>
                   <Button
                     size="sm"
-                    className="bg-green-600 hover:bg-green-700 text-white gap-1.5"
+                    className="bg-green-700 hover:bg-green-800 text-white gap-1.5"
                     onClick={() => setModalWhatsAppOpen(true)}
                   >
                     <MessageCircle className="h-4 w-4" />
@@ -643,7 +643,7 @@ export default function DevedorDetalhes() {
 
                 {(atendimentosDevedor as any[]).length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-12 text-center border rounded-lg bg-muted/20">
-                    <MessageCircle className="h-10 w-10 text-muted-foreground/30 mb-3" />
+                    <MessageCircle className="h-10 w-10 text-muted-foreground mb-3" />
                     <p className="text-sm text-muted-foreground">Nenhum atendimento WhatsApp registrado</p>
                     <p className="text-xs text-muted-foreground mt-1">Clique em "Novo Atendimento" para iniciar uma conversa</p>
                   </div>
@@ -683,7 +683,7 @@ export default function DevedorDetalhes() {
                           </div>
                           <div className="flex items-center gap-2 flex-shrink-0">
                             {at.slaViolado === 1 && (
-                              <span className="flex items-center gap-1 text-xs text-red-500">
+                              <span className="flex items-center gap-1 text-xs text-red-600">
                                 <AlertCircle className="h-3.5 w-3.5" /> SLA
                               </span>
                             )}
@@ -716,7 +716,7 @@ export default function DevedorDetalhes() {
 
             </Tabs>
           </div>
-      </main>
+      </div>
 
       {/* Modal de Nova Dívida */}
       <NovaDividaModal
@@ -796,7 +796,7 @@ export default function DevedorDetalhes() {
                 </span>
               </div>
               {!devedor.phone && (
-                <p className="text-xs text-red-500 mt-1">Cadastre um telefone para o devedor antes de iniciar o atendimento.</p>
+                <p className="text-xs text-red-600 mt-1">Cadastre um telefone para o devedor antes de iniciar o atendimento.</p>
               )}
             </div>
 
@@ -842,7 +842,7 @@ export default function DevedorDetalhes() {
                 Cancelar
               </Button>
               <Button
-                className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+                className="flex-1 bg-green-700 hover:bg-green-800 text-white"
                 disabled={
                   !instanciaWhatsAppSelecionada ||
                   !devedor.phone ||
@@ -1011,7 +1011,7 @@ function ResumoAcordosAtivos({
 
   const statusResumo = {
     pendente: { label: "Em andamento", classe: "bg-st-acordo/12 text-st-acordo border-st-acordo/30" },
-    atrasado: { label: "Com parcela em atraso", classe: "bg-st-atraso/12 text-st-atraso border-st-atraso/30" },
+    atrasado: { label: "Com parcela em atraso", classe: "bg-st-atraso/8 text-st-atraso border-st-atraso/30" },
     pago: { label: "Quitado", classe: "bg-st-pago/12 text-st-pago border-st-pago/30" },
     cancelado: { label: "Cancelado", classe: "bg-muted text-muted-foreground border-border" },
   } as const;
@@ -1386,7 +1386,7 @@ function CobrancasTabela({
                                   </div>
                                   <div className="space-y-0.5">
                                     <p className="text-[10px] text-muted-foreground uppercase tracking-wide">Valor Pago</p>
-                                    <p className="text-sm font-semibold text-green-600">
+                                    <p className="text-sm font-semibold text-green-700">
                                       {cob.status === "pago" ? fmtCents(cob.amount) : "-"}
                                     </p>
                                   </div>

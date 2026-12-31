@@ -204,7 +204,7 @@ export default function SindicoPipeline() {
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-6">
+      <div className="container mx-auto px-4 py-6">
         {podeSelecionarCondominio && (
           <AdminCondominioSelector
             className="mb-4"
@@ -246,7 +246,7 @@ export default function SindicoPipeline() {
                   </div>
                   <p className="text-[10px] text-muted-foreground leading-tight">{col.desc}</p>
                   {valor > 0 && (
-                    <p className="text-[10px] font-medium text-red-500 mt-1">{fmt(valor)} em aberto</p>
+                    <p className="text-[10px] font-medium text-red-600 mt-1">{fmt(valor)} em aberto</p>
                   )}
                 </div>
 
@@ -257,7 +257,7 @@ export default function SindicoPipeline() {
                       <div key={i} className="h-20 bg-muted animate-pulse rounded-lg" />
                     ))
                   ) : items.length === 0 ? (
-                    <div className="flex items-center justify-center h-16 text-xs text-muted-foreground/50">
+                    <div className="flex items-center justify-center h-16 text-xs text-muted-foreground">
                       Nenhum devedor
                     </div>
                   ) : (
@@ -279,7 +279,7 @@ export default function SindicoPipeline() {
           <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-red-500" /> Baixo (0–39)</div>
           <span className="ml-2">— Clique em ⋯ em um card para mover entre estágios</span>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

@@ -110,9 +110,9 @@ export function NovaTentativaModal({
         <div className="space-y-4 py-2">
           {/* Cobrança */}
           <div className="space-y-2">
-            <Label>Cobrança *</Label>
+            <Label htmlFor="campo-cobranca">Cobrança *</Label>
             <Select value={cobrancaId} onValueChange={setCobrancaId}>
-              <SelectTrigger>
+              <SelectTrigger id="campo-cobranca">
                 <SelectValue placeholder="Selecione a cobrança" />
               </SelectTrigger>
               <SelectContent>
@@ -135,9 +135,9 @@ export function NovaTentativaModal({
 
           {/* Tipo de Contato */}
           <div className="space-y-2">
-            <Label>Tipo de Contato *</Label>
+            <Label htmlFor="campo-tipo-de-contato">Tipo de Contato *</Label>
             <Select value={contactType} onValueChange={setContactType}>
-              <SelectTrigger>
+              <SelectTrigger id="campo-tipo-de-contato">
                 <SelectValue placeholder="Como foi o contato?" />
               </SelectTrigger>
               <SelectContent>
@@ -151,9 +151,9 @@ export function NovaTentativaModal({
 
           {/* Resultado */}
           <div className="space-y-2">
-            <Label>Resultado *</Label>
+            <Label htmlFor="campo-resultado">Resultado *</Label>
             <Select value={result} onValueChange={setResult}>
-              <SelectTrigger>
+              <SelectTrigger id="campo-resultado">
                 <SelectValue placeholder="Qual foi o resultado?" />
               </SelectTrigger>
               <SelectContent>
@@ -167,8 +167,8 @@ export function NovaTentativaModal({
 
           {/* Observações */}
           <div className="space-y-2">
-            <Label>Observações</Label>
-            <Textarea
+            <Label htmlFor="campo-observacoes">Observações</Label>
+            <Textarea id="campo-observacoes"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Detalhes do contato, promessas, informações relevantes..."

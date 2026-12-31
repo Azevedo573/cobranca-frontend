@@ -149,7 +149,7 @@ export default function Users({ embedded = false }: { embedded?: boolean } = {})
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <Link href="/admin/dashboard">
-                <Button variant="ghost" size="icon">
+                <Button aria-label="Voltar" variant="ghost" size="icon">
                   <ArrowLeft className="h-5 w-5" />
                 </Button>
               </Link>
@@ -172,7 +172,7 @@ export default function Users({ embedded = false }: { embedded?: boolean } = {})
       </header>}
 
       {/* Main Content */}
-      <main className={embedded ? "space-y-6" : "container mx-auto px-4 py-8 space-y-6"}>
+      <div className={embedded ? "space-y-6" : "container mx-auto px-4 py-8 space-y-6"}>
 
         {/* Filtros */}
         <Card>
@@ -194,7 +194,7 @@ export default function Users({ embedded = false }: { embedded?: boolean } = {})
                   className="pl-9 pr-9"
                 />
                 {filtroBusca && (
-                  <button
+                  <button aria-label="Limpar busca"
                     onClick={() => setFiltroBusca("")}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                   >
@@ -406,7 +406,7 @@ export default function Users({ embedded = false }: { embedded?: boolean } = {})
                               </Link>
                             ) : (
                               <Link href={`/admin/usuarios/${u.id}`}>
-                                <Button variant="ghost" size="icon" className="h-8 w-8">
+                                <Button aria-label="Editar" variant="ghost" size="icon" className="h-8 w-8">
                                   <Pencil className="h-4 w-4" />
                                 </Button>
                               </Link>
@@ -470,7 +470,7 @@ export default function Users({ embedded = false }: { embedded?: boolean } = {})
             )}
           </CardContent>
         </Card>
-      </main>
+      </div>
     </div>
   );
 }

@@ -66,6 +66,13 @@ export default function Layout({ children }: LayoutProps) {
   return (
     <SidebarContext.Provider value={{ collapsed: mobile ? false : collapsed, setCollapsed, mobile, mobileOpen, setMobileOpen }}>
       <div className="h-screen overflow-hidden bg-background flex">
+        {/* Primeiro item do Tab: pula o menu lateral (WCAG 2.4.1). */}
+        <a
+          href="#conteudo"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-ring"
+        >
+          Pular para o conteúdo
+        </a>
         <Sidebar />
         {mobile && mobileOpen && (
           <div
@@ -75,7 +82,9 @@ export default function Layout({ children }: LayoutProps) {
           />
         )}
         <main
-          className={cn(
+          id="conteudo"
+          tabIndex={-1}
+          className={cn("outline-none",
             "transition-[margin] duration-300 flex-1 min-h-0 flex flex-col overflow-y-auto",
             mobile ? "ml-0" : collapsed ? "ml-16" : "ml-64"
           )}

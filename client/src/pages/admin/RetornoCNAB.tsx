@@ -463,7 +463,7 @@ export default function RetornoCNAB() {
                           {formatarMoeda(r.valorTotalPago)}
                         </TableCell>
                         <TableCell className="text-center">
-                          <Button
+                          <Button aria-label="Ver detalhes"
                             variant="ghost"
                             size="sm"
                             onClick={() => setDetalhesRetornoId(r.id)}

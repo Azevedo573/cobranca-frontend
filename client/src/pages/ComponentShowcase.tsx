@@ -228,7 +228,7 @@ export default function ComponentsShowcase() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <main className="container max-w-6xl mx-auto">
+      <div className="container max-w-6xl mx-auto">
         <div className="space-y-2 justify-between flex">
           <h2 className="text-3xl font-bold tracking-tight mb-6">
             Shadcn/ui Component Library
@@ -395,7 +395,7 @@ export default function ComponentsShowcase() {
                   <Button variant="link">Link</Button>
                   <Button size="sm">Small</Button>
                   <Button size="lg">Large</Button>
-                  <Button size="icon">
+                  <Button aria-label="Salvar" size="icon">
                     <Check className="h-4 w-4" />
                   </Button>
                 </div>
@@ -420,9 +420,9 @@ export default function ComponentsShowcase() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Select</Label>
+                  <Label htmlFor="campo-select">Select</Label>
                   <Select>
-                    <SelectTrigger>
+                    <SelectTrigger id="campo-select">
                       <SelectValue placeholder="Select a fruit" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1425,7 +1425,7 @@ export default function ComponentsShowcase() {
             </Card>
           </section>
         </div>
-      </main>
+      </div>
 
       <footer className="border-t py-6 mt-12">
         <div className="container text-center text-sm text-muted-foreground">

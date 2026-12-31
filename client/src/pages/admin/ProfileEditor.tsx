@@ -222,7 +222,7 @@ export default function ProfileEditor() {
       {/* Cabeçalho */}
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => navigate("/admin/perfis")}>
+          <Button aria-label="Voltar" variant="ghost" size="icon" onClick={() => navigate("/admin/perfis")}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div
@@ -259,16 +259,16 @@ export default function ProfileEditor() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-1.5">
-                <Label>Nome *</Label>
-                <Input
+                <Label htmlFor="campo-nome">Nome *</Label>
+                <Input id="campo-nome"
                   value={nome}
                   onChange={(e) => { setNome(e.target.value); setDirty(true); }}
                   disabled={isSystem}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Descrição</Label>
-                <Textarea
+                <Label htmlFor="campo-descricao">Descrição</Label>
+                <Textarea id="campo-descricao"
                   rows={3}
                   value={descricao}
                   onChange={(e) => { setDescricao(e.target.value); setDirty(true); }}
@@ -324,7 +324,7 @@ export default function ProfileEditor() {
                         </Badge>
                       )}
                       {count === 0 && partial === 0 && (
-                        <span className="text-muted-foreground/50">Sem acesso</span>
+                        <span className="text-muted-foreground">Sem acesso</span>
                       )}
                     </div>
                   </div>

@@ -65,7 +65,7 @@ function KPICard({
             <Icon className="h-4 w-4" />
           </div>
           {trend !== undefined && (
-            <div className={`flex items-center gap-1 text-xs font-medium ${trend >= 0 ? "text-emerald-500" : "text-red-500"}`}>
+            <div className={`flex items-center gap-1 text-xs font-medium ${trend >= 0 ? "text-emerald-700" : "text-red-600"}`}>
               {trend >= 0 ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
               {fmtPct(trend)}
             </div>
@@ -157,7 +157,7 @@ export default function SindicoDashboard() {
                   </span>
                 </div>
               )}
-              <button onClick={() => refetchKpis()} className="p-1.5 rounded-md hover:bg-muted transition-colors">
+              <button aria-label="Atualizar indicadores" onClick={() => refetchKpis()} className="p-1.5 rounded-md hover:bg-muted transition-colors">
                 <RefreshCw className="h-4 w-4 text-muted-foreground" />
               </button>
             </div>
@@ -165,7 +165,7 @@ export default function SindicoDashboard() {
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-6 space-y-6">
+      <div className="container mx-auto px-4 py-6 space-y-6">
         {podeSelecionarCondominio && (
           <AdminCondominioSelector
             className="mb-4"
@@ -358,7 +358,7 @@ export default function SindicoDashboard() {
               {score?.insights && score.insights.length > 0 && (
                 <div className="w-full mt-1 space-y-1">
                   {score.insights.map((insight, i) => (
-                    <p key={i} className="text-xs text-amber-600 dark:text-amber-400 flex items-start gap-1">
+                    <p key={i} className="text-xs text-amber-700 dark:text-amber-400 flex items-start gap-1">
                       <span className="mt-0.5">💡</span> {insight}
                     </p>
                   ))}
@@ -414,7 +414,7 @@ export default function SindicoDashboard() {
             </Link>
           ))}
         </div>
-      </main>
+      </div>
     </div>
   );
 }

@@ -163,10 +163,10 @@ export default function Profiles({ embedded = false }: { embedded?: boolean } = 
       ) : profiles.length === 0 ? (
         <Card className="border-dashed">
           <CardContent className="flex flex-col items-center justify-center py-16 gap-4 text-center">
-            <Shield className="h-12 w-12 text-muted-foreground/40" />
+            <Shield className="h-12 w-12 text-muted-foreground" />
             <div>
               <p className="font-semibold text-muted-foreground">Nenhum perfil cadastrado</p>
-              <p className="text-sm text-muted-foreground/70 mt-1">
+              <p className="text-sm text-muted-foreground mt-1">
                 Crie perfis personalizados ou use os perfis padrão do sistema.
               </p>
             </div>
@@ -205,7 +205,7 @@ export default function Profiles({ embedded = false }: { embedded?: boolean } = 
                       )}
                     </div>
                   </div>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground/40 group-hover:text-muted-foreground transition-colors shrink-0 mt-1" />
+                  <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-muted-foreground transition-colors shrink-0 mt-1" />
                 </div>
               </CardHeader>
               <CardContent className="pl-5 space-y-3">
@@ -221,7 +221,7 @@ export default function Profiles({ embedded = false }: { embedded?: boolean } = 
                     </span>
                   </div>
                   <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <Button
+                    <Button aria-label="Editar"
                       size="icon"
                       variant="ghost"
                       className="h-7 w-7"
@@ -230,7 +230,7 @@ export default function Profiles({ embedded = false }: { embedded?: boolean } = 
                       <Pencil className="h-3.5 w-3.5" />
                     </Button>
                     {profile.isSystem !== 1 && (
-                      <Button
+                      <Button aria-label="Excluir"
                         size="icon"
                         variant="ghost"
                         className="h-7 w-7 text-destructive hover:text-destructive"
@@ -255,16 +255,16 @@ export default function Profiles({ embedded = false }: { embedded?: boolean } = 
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-1.5">
-              <Label>Nome do perfil *</Label>
-              <Input
+              <Label htmlFor="campo-nome-do-perfil">Nome do perfil *</Label>
+              <Input id="campo-nome-do-perfil"
                 placeholder="Ex: Supervisor, Financeiro..."
                 value={form.nome}
                 onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))}
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Descrição</Label>
-              <Textarea
+              <Label htmlFor="campo-descricao">Descrição</Label>
+              <Textarea id="campo-descricao"
                 placeholder="Descreva as responsabilidades deste perfil..."
                 rows={3}
                 value={form.descricao}

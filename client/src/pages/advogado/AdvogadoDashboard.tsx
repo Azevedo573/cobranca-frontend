@@ -117,7 +117,7 @@ export default function AdvogadoDashboard() {
       <DashboardLayout>
         <div className="flex items-center justify-center h-64">
           <div className="text-center">
-            <Scale className="h-12 w-12 mx-auto mb-3 text-muted-foreground/30" />
+            <Scale className="h-12 w-12 mx-auto mb-3 text-muted-foreground" />
             <h2 className="text-lg font-semibold mb-1">Sem perfil de acesso</h2>
             <p className="text-sm text-muted-foreground max-w-sm">
               Seu usuário ainda não possui um perfil de acesso atribuído. Entre em contato com o administrador do sistema.

@@ -34,7 +34,7 @@ function ProdutividadeAdvogados() {
           <Scale className="w-4 h-4 text-indigo-400" />
           Produtividade dos Advogados — Jurídico
           <Link href="/juridico/kanban">
-            <Button variant="ghost" size="sm" className="ml-auto text-xs text-indigo-400 hover:text-indigo-300 hover:bg-indigo-950/30 h-6 px-2">
+            <Button variant="ghost" size="sm" className="ml-auto text-xs text-indigo-600 hover:text-indigo-300 hover:bg-indigo-950/30 h-6 px-2">
               <LayoutDashboard className="w-3 h-3 mr-1" />
               Ver Kanban
             </Button>
@@ -48,9 +48,9 @@ function ProdutividadeAdvogados() {
           </div>
         ) : stats.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-10 text-center">
-            <Scale className="w-8 h-8 text-muted-foreground/30 mb-2" />
+            <Scale className="w-8 h-8 text-muted-foreground mb-2" />
             <p className="text-sm text-muted-foreground">Nenhum ticket atribuído ainda</p>
-            <p className="text-xs text-muted-foreground/60 mt-1">Atribua responsáveis nos tickets jurídicos para ver as métricas aqui</p>
+            <p className="text-xs text-muted-foreground mt-1">Atribua responsáveis nos tickets jurídicos para ver as métricas aqui</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -60,11 +60,11 @@ function ProdutividadeAdvogados() {
                   {/* Posição */}
                   <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                     i === 0 ? "bg-amber-500 text-black" :
-                    i === 1 ? "bg-slate-400 text-black" :
+                    i === 1 ? "bg-slate-500 text-black" :
                     i === 2 ? "bg-amber-700 text-white" : "bg-slate-700 text-slate-300"
                   }`}>{i + 1}</div>
                   <Avatar className="h-7 w-7">
-                    <AvatarFallback className="text-[10px] bg-indigo-500/20 text-indigo-400 font-semibold">
+                    <AvatarFallback className="text-[10px] bg-indigo-500/20 text-indigo-600 font-semibold">
                       {getInitials(adv.nome)}
                     </AvatarFallback>
                   </Avatar>
@@ -139,7 +139,7 @@ function VariacaoBadge({ v }: { v: number }) {
       <ArrowDownRight className="w-3 h-3" />{pct(v)}
     </span>
   );
-  return <span className="flex items-center gap-1 text-xs text-slate-400"><Minus className="w-3 h-3" />0%</span>;
+  return <span className="flex items-center gap-1 text-xs text-slate-500"><Minus className="w-3 h-3" />0%</span>;
 }
 
 function MiniAreaChart({ data }: { data: { mes: string; valor: number }[] }) {
@@ -175,7 +175,7 @@ function KpiCard({
         </div>
         <div className="text-2xl font-bold text-foreground mb-1 font-mono">{value}</div>
         <div className="text-xs text-muted-foreground mb-2">{label}</div>
-        {sub && <div className="text-xs text-muted-foreground/70">{sub}</div>}
+        {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
         {chart && chart.length > 0 && (
           <div className="mt-3 opacity-70 group-hover:opacity-100 transition-opacity">
             <MiniAreaChart data={chart} />
@@ -307,10 +307,10 @@ export default function ExecutivoDashboard() {
           <div className="flex items-center gap-3">
             <Tabs value={periodo} onValueChange={(v) => setPeriodo(v as Periodo)}>
               <TabsList className="bg-muted border border-border">
-                <TabsTrigger value="hoje" className="text-xs data-[state=active]:bg-indigo-600 data-[state=active]:text-white">Hoje</TabsTrigger>
-                <TabsTrigger value="semana" className="text-xs data-[state=active]:bg-indigo-600 data-[state=active]:text-white">Semana</TabsTrigger>
-                <TabsTrigger value="mes" className="text-xs data-[state=active]:bg-indigo-600 data-[state=active]:text-white">Mês</TabsTrigger>
-                <TabsTrigger value="trimestre" className="text-xs data-[state=active]:bg-indigo-600 data-[state=active]:text-white">Trimestre</TabsTrigger>
+                <TabsTrigger aria-controls={undefined} value="hoje" className="text-xs data-[state=active]:bg-indigo-600 data-[state=active]:text-white">Hoje</TabsTrigger>
+                <TabsTrigger aria-controls={undefined} value="semana" className="text-xs data-[state=active]:bg-indigo-600 data-[state=active]:text-white">Semana</TabsTrigger>
+                <TabsTrigger aria-controls={undefined} value="mes" className="text-xs data-[state=active]:bg-indigo-600 data-[state=active]:text-white">Mês</TabsTrigger>
+                <TabsTrigger aria-controls={undefined} value="trimestre" className="text-xs data-[state=active]:bg-indigo-600 data-[state=active]:text-white">Trimestre</TabsTrigger>
               </TabsList>
             </Tabs>
           </div>
@@ -492,7 +492,7 @@ export default function ExecutivoDashboard() {
                     <div key={op.id} className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors">
                       <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                         i === 0 ? "bg-amber-500 text-black" :
-                        i === 1 ? "bg-slate-400 text-black" :
+                        i === 1 ? "bg-slate-500 text-black" :
                         i === 2 ? "bg-amber-700 text-white" : "bg-slate-700 text-slate-300"
                       }`}>
                         {i + 1}
@@ -519,7 +519,7 @@ export default function ExecutivoDashboard() {
               )}
               <div className="mt-4 pt-3 border-t border-border">
                 <Link href="/admin/relatorios/produtividade">
-                  <Button variant="ghost" size="sm" className="w-full text-xs text-indigo-400 hover:text-indigo-300 hover:bg-indigo-950/30">
+                  <Button variant="ghost" size="sm" className="w-full text-xs text-indigo-600 hover:text-indigo-300 hover:bg-indigo-950/30">
                     <Eye className="w-3 h-3 mr-1" />
                     Ver relatório completo de produtividade
                   </Button>
@@ -549,7 +549,7 @@ export default function ExecutivoDashboard() {
                         <div className="text-sm font-semibold text-foreground truncate flex-1 mr-2">{c.nome}</div>
                         <Badge className={`text-xs shrink-0 ${
                           c.taxaRecuperacao >= 50 ? "bg-emerald-500/20 text-emerald-400" :
-                          c.taxaRecuperacao >= 25 ? "bg-amber-500/20 text-amber-400" :
+                          c.taxaRecuperacao >= 25 ? "bg-amber-500/20 text-amber-700" :
                           "bg-red-500/20 text-red-400"
                         }`}>
                           {c.taxaRecuperacao}% recuperado
@@ -595,13 +595,13 @@ export default function ExecutivoDashboard() {
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div className="p-4 rounded-lg bg-red-950/20 border border-red-500/20">
                   <div className="text-2xl font-bold text-red-400 font-mono">{perdas?.acordosQuebrados.qtd ?? 0}</div>
-                  <div className="text-xs text-slate-400 mt-1">Acordos Quebrados</div>
+                  <div className="text-xs text-slate-500 mt-1">Acordos Quebrados</div>
                   <div className="text-xs text-red-400 font-semibold mt-1">{fmt(perdas?.acordosQuebrados.valor ?? 0)}</div>
                 </div>
                 <div className="p-4 rounded-lg bg-amber-950/20 border border-amber-500/20">
                   <div className="text-2xl font-bold text-amber-400 font-mono">{perdas?.parcelasAtrasadas.qtd ?? 0}</div>
                   <div className="text-xs text-muted-foreground mt-1">Parcelas Atrasadas</div>
-                  <div className="text-xs text-amber-400 font-semibold mt-1">{fmt(perdas?.parcelasAtrasadas.valor ?? 0)}</div>
+                  <div className="text-xs text-amber-700 font-semibold mt-1">{fmt(perdas?.parcelasAtrasadas.valor ?? 0)}</div>
                 </div>
                 <div className="p-4 rounded-lg bg-muted/50 border border-border">
                   <div className="text-2xl font-bold text-foreground font-mono">{perdas?.devedoresSemContato ?? 0}</div>
@@ -611,7 +611,7 @@ export default function ExecutivoDashboard() {
                 <div className="p-4 rounded-lg bg-orange-950/20 border border-orange-500/20">
                   <div className="text-2xl font-bold text-orange-400 font-mono">{fmt(perdas?.valorEmRisco ?? 0)}</div>
                   <div className="text-xs text-muted-foreground mt-1">Valor Total em Risco</div>
-                  <div className="text-xs text-orange-400 font-semibold mt-1">{perdas?.cobParadas ?? 0} cobranças paradas</div>
+                  <div className="text-xs text-orange-700 font-semibold mt-1">{perdas?.cobParadas ?? 0} cobranças paradas</div>
                 </div>
               </div>
             )}
@@ -624,7 +624,7 @@ export default function ExecutivoDashboard() {
         {/* Insights de IA */}
         <Card className="bg-gradient-to-r from-indigo-500/10 to-violet-500/10 border-indigo-500/20">
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-semibold text-indigo-500 dark:text-indigo-300 uppercase tracking-wider flex items-center gap-2">
+            <CardTitle className="text-sm font-semibold text-indigo-600 dark:text-indigo-300 uppercase tracking-wider flex items-center gap-2">
               <Zap className="w-4 h-4 text-indigo-400" />
               Inteligência Operacional — Insights Automáticos
             </CardTitle>
@@ -633,7 +633,7 @@ export default function ExecutivoDashboard() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
               {kpis && kpis.taxaRecuperacao > 0 && (
                 <div className="p-3 rounded-lg bg-indigo-500/10 border border-indigo-500/20">
-                  <div className="text-xs text-indigo-500 dark:text-indigo-300 font-semibold mb-1">📈 Tendência de Recuperação</div>
+                  <div className="text-xs text-indigo-600 dark:text-indigo-300 font-semibold mb-1">📈 Tendência de Recuperação</div>
                   <div className="text-sm text-foreground">
                     {kpis.variacaoRecuperacao > 0
                       ? `Recuperação cresceu ${kpis.variacaoRecuperacao}% vs. período anterior. Mantenha o ritmo.`
@@ -645,7 +645,7 @@ export default function ExecutivoDashboard() {
               )}
               {funil && funil.length > 2 && funil[1].qtd > 0 && (
                 <div className="p-3 rounded-lg bg-violet-500/10 border border-violet-500/20">
-                  <div className="text-xs text-violet-500 dark:text-violet-300 font-semibold mb-1">🔍 Gargalo do Funil</div>
+                  <div className="text-xs text-violet-600 dark:text-violet-300 font-semibold mb-1">🔍 Gargalo do Funil</div>
                   <div className="text-sm text-foreground">
                     {(() => {
                       const etapas = funil.slice(1);
@@ -657,7 +657,7 @@ export default function ExecutivoDashboard() {
               )}
               {equipe && equipe.length > 0 && (
                 <div className="p-3 rounded-lg bg-blue-500/10 border border-blue-500/20">
-                  <div className="text-xs text-blue-500 dark:text-blue-300 font-semibold mb-1">👥 Performance da Equipe</div>
+                  <div className="text-xs text-blue-600 dark:text-blue-300 font-semibold mb-1">👥 Performance da Equipe</div>
                   <div className="text-sm text-foreground">
                     {equipe[0].score >= 70
                       ? `${equipe[0].nome} lidera com score ${equipe[0].score}. Use como referência para treinar a equipe.`
@@ -667,7 +667,7 @@ export default function ExecutivoDashboard() {
               )}
               {kpis && (kpis.previsaoReceita ?? 0) > 0 && (
                 <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
-                  <div className="text-xs text-emerald-600 dark:text-emerald-300 font-semibold mb-1">💰 Previsão de Caixa</div>
+                  <div className="text-xs text-emerald-700 dark:text-emerald-300 font-semibold mb-1">💰 Previsão de Caixa</div>
                   <div className="text-sm text-foreground">
                     {fmt((kpis?.previsaoReceita ?? 0))} em parcelas pendentes de acordos ativos. Priorize follow-up nas próximas semanas.
                   </div>
@@ -675,7 +675,7 @@ export default function ExecutivoDashboard() {
               )}
               {perdas && perdas.acordosQuebrados.qtd > 0 && (
                 <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20">
-                  <div className="text-xs text-red-500 dark:text-red-300 font-semibold mb-1">⚠️ Risco de Perda</div>
+                  <div className="text-xs text-red-600 dark:text-red-300 font-semibold mb-1">⚠️ Risco de Perda</div>
                   <div className="text-sm text-foreground">
                     {perdas.acordosQuebrados.qtd} acordo(s) cancelado(s) geraram perda de {fmt(perdas.acordosQuebrados.valor)}. Tente reativar com nova proposta.
                   </div>

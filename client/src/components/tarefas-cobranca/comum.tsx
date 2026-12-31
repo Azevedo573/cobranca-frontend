@@ -84,20 +84,20 @@ export function NovaTarefaDialog({ aberto, onFechar, chamadoId, condominioId: co
         <div className="space-y-3">
           {!condominioFixo && (
             <div className="space-y-1.5">
-              <Label>Condomínio</Label>
+              <Label htmlFor="campo-condominio">Condomínio</Label>
               <Select value={condominio} onValueChange={(v) => { setCondominio(v); setDevedor("sem"); }}>
-                <SelectTrigger className="w-full"><SelectValue placeholder="Escolha o condomínio" /></SelectTrigger>
+                <SelectTrigger id="campo-condominio" className="w-full"><SelectValue placeholder="Escolha o condomínio" /></SelectTrigger>
                 <SelectContent>{(condominios.data ?? []).map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}</SelectContent>
               </Select>
             </div>
           )}
-          <div className="space-y-1.5"><Label>O que precisa ser feito</Label><Input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: Emitir 2ª via do acordo do 1104" /></div>
-          <div className="space-y-1.5"><Label>Detalhes (opcional)</Label><Textarea rows={3} value={descricao} onChange={(e) => setDescricao(e.target.value)} /></div>
+          <div className="space-y-1.5"><Label htmlFor="campo-o-que-precisa-ser-feito">O que precisa ser feito</Label><Input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: Emitir 2ª via do acordo do 1104" /></div>
+          <div className="space-y-1.5"><Label>Detalhes (opcional)</Label><Textarea id="campo-o-que-precisa-ser-feito" rows={3} value={descricao} onChange={(e) => setDescricao(e.target.value)} /></div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label>Responsável</Label>
+              <Label htmlFor="campo-responsavel">Responsável</Label>
               <Select value={responsavel} onValueChange={setResponsavel}>
-                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="campo-responsavel" className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="sem">Fila (sem responsável)</SelectItem>
                   {(responsaveis.data ?? []).map((u) => <SelectItem key={u.id} value={String(u.id)}>{u.name ?? `#${u.id}`}{u.id === user?.id ? " (eu)" : ""}</SelectItem>)}
@@ -106,16 +106,16 @@ export function NovaTarefaDialog({ aberto, onFechar, chamadoId, condominioId: co
             </div>
             <div className="space-y-1.5"><Label>Prazo</Label><Input type="date" value={prazo} onChange={(e) => setPrazo(e.target.value)} /></div>
             <div className="space-y-1.5">
-              <Label>Prioridade</Label>
+              <Label htmlFor="campo-prioridade">Prioridade</Label>
               <Select value={prioridade} onValueChange={(v) => setPrioridade(v as "normal" | "urgente")}>
-                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="campo-prioridade" className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="normal">Normal</SelectItem><SelectItem value="urgente">Urgente</SelectItem></SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Devedor (opcional)</Label>
+              <Label htmlFor="campo-devedor-opcional">Devedor (opcional)</Label>
               <Select value={devedor} onValueChange={setDevedor} disabled={!condominioId}>
-                <SelectTrigger className="w-full"><SelectValue placeholder="Nenhum" /></SelectTrigger>
+                <SelectTrigger id="campo-devedor-opcional" className="w-full"><SelectValue placeholder="Nenhum" /></SelectTrigger>
                 <SelectContent>
                   <div className="p-1"><Input className="h-8" placeholder="Buscar unidade ou nome" value={busca} onChange={(e) => setBusca(e.target.value)} onKeyDown={(e) => e.stopPropagation()} /></div>
                   <SelectItem value="sem">Nenhum</SelectItem>

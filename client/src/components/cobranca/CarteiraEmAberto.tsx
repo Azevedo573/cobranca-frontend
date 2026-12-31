@@ -79,7 +79,7 @@ export function CarteiraEmAberto() {
                 type="button"
                 onClick={() => alternar(f.id)}
                 aria-pressed={selecionada === f.id}
-                aria-controls="carteira-detalhe"
+                aria-controls={faixaAberta ? "carteira-detalhe" : undefined}
                 disabled={f.valor === 0}
                 className={cn(
                   "rounded-md border-t-[3px] border-transparent px-1 pt-1.5 pb-1 text-left transition-colors hover:bg-muted/60 disabled:cursor-default disabled:hover:bg-transparent",

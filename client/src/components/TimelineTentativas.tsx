@@ -89,7 +89,7 @@ function TentativaItem({ ev }: { ev: Extract<EventoTimeline, { tipo: "tentativa"
           </span>
         </div>
         {ev.notes && <p className="text-xs text-muted-foreground leading-snug">{ev.notes}</p>}
-        {ev.userName && <p className="text-xs text-muted-foreground/70">Por: {ev.userName}</p>}
+        {ev.userName && <p className="text-xs text-muted-foreground">Por: {ev.userName}</p>}
       </div>
     </div>
   );
@@ -120,12 +120,12 @@ function AcordoItem({ ev }: { ev: Extract<EventoTimeline, { tipo: "acordo" }> })
   const statusColor = ev.status === "ativo" ? "text-emerald-600" : ev.status === "cancelado" ? "text-red-600" : "text-slate-500";
   return (
     <div className="relative flex gap-3 pb-5">
-      <div className="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-background bg-emerald-500 text-white">
+      <div className="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-background bg-emerald-700 text-white">
         <Handshake className="h-3.5 w-3.5" />
       </div>
       <div className="flex-1 space-y-1 pt-0.5 min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className="gap-1 text-xs h-5 px-1.5 border-emerald-300 text-emerald-600 dark:text-emerald-400">
+          <Badge variant="outline" className="gap-1 text-xs h-5 px-1.5 border-emerald-300 text-emerald-700 dark:text-emerald-400">
             <Handshake className="h-3 w-3" /> Acordo Fechado
           </Badge>
           {ev.totalAmount && <span className="text-xs font-medium">{formatMoeda(ev.totalAmount)}</span>}

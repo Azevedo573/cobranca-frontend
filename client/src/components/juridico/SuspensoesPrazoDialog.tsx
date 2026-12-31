@@ -62,8 +62,8 @@ export function SuspensoesPrazoDialog({
         </p>
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1">
-            <Label className="text-xs">De</Label>
-            <Input
+            <Label htmlFor="campo-de" className="text-xs">De</Label>
+            <Input id="campo-de"
               type="date"
               value={form.inicio}
               onChange={e =>
@@ -72,8 +72,8 @@ export function SuspensoesPrazoDialog({
             />
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Até</Label>
-            <Input
+            <Label htmlFor="campo-ate" className="text-xs">Até</Label>
+            <Input id="campo-ate"
               type="date"
               value={form.fim}
               onChange={e => setForm(p => ({ ...p, fim: e.target.value }))}
@@ -113,7 +113,7 @@ export function SuspensoesPrazoDialog({
                 </p>
                 <p className="text-xs text-muted-foreground">{s.descricao}</p>
               </div>
-              <Button
+              <Button aria-label="Excluir"
                 variant="ghost"
                 size="sm"
                 className="h-7 w-7 p-0 text-destructive"

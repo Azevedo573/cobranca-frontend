@@ -181,8 +181,8 @@ export default function Solicitacoes() {
               </DialogHeader>
               <form onSubmit={handleSubmit} className="space-y-4 mt-2">
                 <div className="space-y-1.5">
-                  <Label>Título *</Label>
-                  <Input
+                  <Label htmlFor="campo-titulo">Título *</Label>
+                  <Input id="campo-titulo"
                     placeholder="Descreva brevemente o assunto"
                     value={titulo}
                     onChange={(e) => setTitulo(e.target.value)}
@@ -191,9 +191,9 @@ export default function Solicitacoes() {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label>Categoria *</Label>
+                    <Label htmlFor="campo-categoria">Categoria *</Label>
                     <Select value={categoria} onValueChange={setCategoria}>
-                      <SelectTrigger>
+                      <SelectTrigger id="campo-categoria">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -204,9 +204,9 @@ export default function Solicitacoes() {
                     </Select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Prioridade *</Label>
+                    <Label htmlFor="campo-prioridade">Prioridade *</Label>
                     <Select value={prioridade} onValueChange={setPrioridade}>
-                      <SelectTrigger>
+                      <SelectTrigger id="campo-prioridade">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -218,8 +218,8 @@ export default function Solicitacoes() {
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Descrição detalhada *</Label>
-                  <Textarea
+                  <Label htmlFor="campo-descricao-detalhada">Descrição detalhada *</Label>
+                  <Textarea id="campo-descricao-detalhada"
                     placeholder="Descreva o problema ou solicitação com o máximo de detalhes possível..."
                     value={descricao}
                     onChange={(e) => setDescricao(e.target.value)}
@@ -411,7 +411,7 @@ export default function Solicitacoes() {
                                   </Avatar>
                                 ) : (
                                   <div className="h-7 w-7 rounded-full border-2 border-dashed border-muted-foreground/30 flex items-center justify-center">
-                                    <UserCircle2 className="h-4 w-4 text-muted-foreground/40" />
+                                    <UserCircle2 className="h-4 w-4 text-muted-foreground" />
                                   </div>
                                 )}
                               </div>

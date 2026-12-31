@@ -166,9 +166,9 @@ export default function RelatorioAcordosDetalhado() {
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div className="space-y-1">
-              <Label className="text-xs">Condomínio</Label>
+              <Label htmlFor="campo-condominio" className="text-xs">Condomínio</Label>
               <Select value={condominioId} onValueChange={setCondominioId}>
-                <SelectTrigger className="h-8 text-xs">
+                <SelectTrigger id="campo-condominio" className="h-8 text-xs">
                   <SelectValue placeholder="Todos os condomínios" />
                 </SelectTrigger>
                 <SelectContent>
@@ -180,8 +180,8 @@ export default function RelatorioAcordosDetalhado() {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Data início</Label>
-              <Input
+              <Label htmlFor="campo-data-inicio" className="text-xs">Data início</Label>
+              <Input id="campo-data-inicio"
                 type="date"
                 className="h-8 text-xs"
                 value={dataInicio}
@@ -189,8 +189,8 @@ export default function RelatorioAcordosDetalhado() {
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Data fim</Label>
-              <Input
+              <Label htmlFor="campo-data-fim" className="text-xs">Data fim</Label>
+              <Input id="campo-data-fim"
                 type="date"
                 className="h-8 text-xs"
                 value={dataFim}
@@ -231,7 +231,7 @@ export default function RelatorioAcordosDetalhado() {
         {/* Estado inicial */}
         {!isLoading && !filtroTemValor && (
           <div className="flex flex-col items-center justify-center py-16 text-center">
-            <HandshakeIcon className="h-12 w-12 text-muted-foreground/40 mb-4" />
+            <HandshakeIcon className="h-12 w-12 text-muted-foreground mb-4" />
             <p className="text-muted-foreground font-medium">Selecione os filtros e clique em "Gerar Relatório"</p>
             <p className="text-xs text-muted-foreground mt-1">Você pode filtrar por condomínio e período</p>
           </div>
@@ -240,7 +240,7 @@ export default function RelatorioAcordosDetalhado() {
         {/* Sem resultados */}
         {!isLoading && data && data.acordos.length === 0 && (
           <div className="flex flex-col items-center justify-center py-16 text-center">
-            <FileText className="h-12 w-12 text-muted-foreground/40 mb-4" />
+            <FileText className="h-12 w-12 text-muted-foreground mb-4" />
             <p className="text-muted-foreground font-medium">Nenhum acordo encontrado no período</p>
           </div>
         )}

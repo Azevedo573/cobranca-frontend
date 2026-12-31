@@ -82,9 +82,9 @@ export function NovoChamadoDialog({ aberto, onFechar, onCriado, modoEscritorio, 
           {precisaCondominio && (
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>Condomínio</Label>
+                <Label htmlFor="campo-condominio">Condomínio</Label>
                 <Select value={condominioId} onValueChange={setCondominioId}>
-                  <SelectTrigger><SelectValue placeholder="Escolha o condomínio" /></SelectTrigger>
+                  <SelectTrigger id="campo-condominio"><SelectValue placeholder="Escolha o condomínio" /></SelectTrigger>
                   <SelectContent>
                     {condominios.map((c) => <SelectItem key={c.id} value={String(c.id)}>{c.name}</SelectItem>)}
                   </SelectContent>
@@ -92,9 +92,9 @@ export function NovoChamadoDialog({ aberto, onFechar, onCriado, modoEscritorio, 
               </div>
               {modoEscritorio && (
                 <div className="space-y-1.5">
-                  <Label>Chegou por</Label>
+                  <Label htmlFor="campo-chegou-por">Chegou por</Label>
                   <Select value={canal} onValueChange={(v) => setCanal(v as CanalChamado)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger id="campo-chegou-por"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {(Object.keys(CANAIS_CHAMADO) as CanalChamado[]).filter((c) => c !== "portal").map((c) => (
                         <SelectItem key={c} value={c}>{CANAIS_CHAMADO[c]}</SelectItem>
@@ -126,9 +126,9 @@ export function NovoChamadoDialog({ aberto, onFechar, onCriado, modoEscritorio, 
           {area && (
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>Assunto</Label>
+                <Label htmlFor="campo-assunto">Assunto</Label>
                 <Select value={assunto} onValueChange={setAssunto}>
-                  <SelectTrigger><SelectValue placeholder="Escolha o assunto" /></SelectTrigger>
+                  <SelectTrigger id="campo-assunto"><SelectValue placeholder="Escolha o assunto" /></SelectTrigger>
                   <SelectContent>
                     {Object.entries(AREAS_CHAMADO[area].assuntos).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
                   </SelectContent>
@@ -142,14 +142,14 @@ export function NovoChamadoDialog({ aberto, onFechar, onCriado, modoEscritorio, 
           )}
 
           <div className="space-y-1.5">
-            <Label>Resumo</Label>
-            <Input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={200}
+            <Label htmlFor="campo-resumo">Resumo</Label>
+            <Input id="campo-resumo" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={200}
               placeholder="Ex.: Notificação para o morador do apto 302 sobre barulho" />
           </div>
 
           <div className="space-y-1.5">
-            <Label>Descrição</Label>
-            <Textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={6} maxLength={10000}
+            <Label htmlFor="campo-descricao">Descrição</Label>
+            <Textarea id="campo-descricao" value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={6} maxLength={10000}
               placeholder="Conte o que aconteceu, o que você precisa e até quando, se houver prazo." />
           </div>
 

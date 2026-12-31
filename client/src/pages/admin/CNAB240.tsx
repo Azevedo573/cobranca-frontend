@@ -127,7 +127,7 @@ function AcordosParcelasView() {
         );
       case "cancelada":
         return (
-          <Badge className="bg-gray-100 text-gray-500 border-gray-200 text-xs">
+          <Badge className="bg-gray-100 text-gray-600 border-gray-200 text-xs">
             Cancelada
           </Badge>
         );
@@ -165,7 +165,7 @@ function AcordosParcelasView() {
     return (
       <Card>
         <CardContent className="py-12 text-center text-muted-foreground">
-          <Handshake className="h-10 w-10 mx-auto mb-2 text-muted-foreground/40" />
+          <Handshake className="h-10 w-10 mx-auto mb-2 text-muted-foreground" />
           <p className="font-medium">Nenhum acordo ativo encontrado</p>
           <p className="text-xs mt-1">
             Acordos ativos com parcelas aparecerão aqui
@@ -348,7 +348,7 @@ function AcordosParcelasView() {
                           </TableCell>
                           <TableCell className="text-xs font-mono text-muted-foreground">
                             {p.nossoNumero || (
-                              <span className="italic text-muted-foreground/50">
+                              <span className="italic text-muted-foreground">
                                 a gerar
                               </span>
                             )}
@@ -717,7 +717,7 @@ export default function CNAB240() {
         );
       case "cancelado":
         return (
-          <Badge className="bg-gray-100 text-gray-500 border-gray-200 text-xs">
+          <Badge className="bg-gray-100 text-gray-600 border-gray-200 text-xs">
             Cancelada
           </Badge>
         );
@@ -940,7 +940,7 @@ export default function CNAB240() {
                 <Badge className="bg-red-100 text-red-700 border-red-200 text-xs">
                   Rejeitada
                 </Badge>
-                <Badge className="bg-gray-100 text-gray-500 border-gray-200 text-xs">
+                <Badge className="bg-gray-100 text-gray-600 border-gray-200 text-xs">
                   Cancelada
                 </Badge>
               </div>
@@ -1147,7 +1147,7 @@ export default function CNAB240() {
                               </TableCell>
                               <TableCell className="text-xs font-mono text-muted-foreground">
                                 {p.nossoNumero || (
-                                  <span className="italic text-muted-foreground/60">
+                                  <span className="italic text-muted-foreground">
                                     a gerar
                                   </span>
                                 )}
@@ -1190,7 +1190,7 @@ export default function CNAB240() {
                     Baixar Arquivo CNAB
                   </Button>
                 </div>
-                <p className="text-xs text-amber-600 mt-3 flex items-center gap-1">
+                <p className="text-xs text-amber-700 mt-3 flex items-center gap-1">
                   <Clock className="h-3 w-3" />
                   Arquivo gerado, não transmitido ao banco. Baixe e encaminhe
                   pelo processo existente; importe o retorno bancário para
@@ -1480,7 +1480,7 @@ export default function CNAB240() {
                             {formatarData(r.createdAt)} — {r.titulosPagos} pagos
                             / {r.titulosRejeitados} rejeitados
                           </p>
-                          <p className="text-xs text-green-600 font-medium">
+                          <p className="text-xs text-green-700 font-medium">
                             {formatarMoeda(r.valorTotalPago)} recebido
                           </p>
                         </div>
@@ -1550,13 +1550,13 @@ export default function CNAB240() {
                   </p>
                 </Card>
                 <Card className="p-3 text-center bg-green-50 border-green-200">
-                  <p className="text-xs text-green-600">Pagos</p>
+                  <p className="text-xs text-green-700">Pagos</p>
                   <p className="text-2xl font-bold text-green-700">
                     {resultadoRetorno.pagos}
                   </p>
                 </Card>
                 <Card className="p-3 text-center bg-orange-50 border-orange-200">
-                  <p className="text-xs text-orange-600">Cancelados</p>
+                  <p className="text-xs text-orange-700">Cancelados</p>
                   <p className="text-2xl font-bold text-orange-700">
                     {resultadoRetorno.cancelados}
                   </p>

@@ -53,7 +53,9 @@ export default function DevedorForm() {
   const condominioSelecionadoId = formData.condominioId ? parseInt(formData.condominioId) : null;
   const { data: condominioSelecionado } = trpc.condominios.getById.useQuery(
     { id: condominioSelecionadoId! },
-    { enabled: !!condominioSelecionadoId }
+    // Só o administrador consulta o cadastro completo do condomínio (a API nega aos demais);
+    // para os outros perfis o endereço é preenchido à mão, sem erro na tela.
+    { enabled: !!condominioSelecionadoId && user?.role === "admin" }
   );
 
   // Ao selecionar condomínio (novo devedor), herdar endereço automaticamente
@@ -238,7 +240,7 @@ export default function DevedorForm() {
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <Button variant="ghost" size="icon" onClick={() => setLocation("/devedores")}>
+              <Button aria-label="Voltar" variant="ghost" size="icon" onClick={() => setLocation("/devedores")}>
                 <ArrowLeft className="h-5 w-5" />
               </Button>
               <div>
@@ -253,7 +255,7 @@ export default function DevedorForm() {
       </header>
 
       {/* Main Content */}
-      <main className="container mx-auto px-4 py-8 max-w-4xl">
+      <div className="container mx-auto px-4 py-8 max-w-4xl">
         <form onSubmit={handleSubmit}>
           <Card>
             <CardHeader>
@@ -544,7 +546,7 @@ export default function DevedorForm() {
             </CardContent>
           </Card>
         </form>
-      </main>
+      </div>
     </div>
   );
 }

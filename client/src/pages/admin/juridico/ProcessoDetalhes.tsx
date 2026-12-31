@@ -281,7 +281,7 @@ function TimelineAstrea({
                     <span className="text-lg">{TIPO_MOV_ICON[selecionada.tipo] ?? "🟡"}</span>
                     <h3 className="text-base font-semibold text-foreground">{selecionada.origem === "tjrj" ? tituloMovimentacaoTJRJ(selecionada.complementosJson, selecionada.descricao) : selecionada.descricao}</h3>
                     {selecionada.origem === "datajud" && (
-                      <Badge className="text-xs bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/20">DataJud</Badge>
+                      <Badge className="text-xs bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/20">DataJud</Badge>
                     )}
                     {selecionada.origem === "tjrj" && (
                       <Badge className="text-xs bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/20">TJRJ</Badge>
@@ -292,7 +292,7 @@ function TimelineAstrea({
                   </p>
                 </div>
                 {selecionada.origem === "manual" && (
-                  <Button variant="ghost" size="sm"
+                  <Button aria-label="Excluir" variant="ghost" size="sm"
                     onClick={() => onDeleteMov(selecionada.id)}
                     className="text-destructive hover:text-destructive hover:bg-destructive/10 h-7 w-7 p-0 shrink-0">
                     <Trash2 className="w-3.5 h-3.5" />
@@ -355,7 +355,7 @@ function TimelineAstrea({
                                 <p key={i} className="text-xs text-muted-foreground">
                                   Advogado: <span className="text-foreground">{adv.nome}</span>
                                   {adv.oab && (
-                                    <span className="ml-1.5 bg-amber-500/20 text-amber-600 dark:text-amber-400 px-1.5 py-0.5 rounded text-[10px] font-mono">
+                                    <span className="ml-1.5 bg-amber-500/20 text-amber-700 dark:text-amber-400 px-1.5 py-0.5 rounded text-[10px] font-mono">
                                       OAB {adv.oab}
                                     </span>
                                   )}
@@ -558,57 +558,57 @@ function ModalEditarProcesso({ processoId, processo, open, onClose, onSuccess }:
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label>Número CNJ *</Label>
-              <Input value={formEdit.numeroCNJ} onChange={fe("numeroCNJ")} placeholder="0000000-00.0000.0.00.0000" className="font-mono" />
+              <Label htmlFor="campo-numero-cnj">Número CNJ *</Label>
+              <Input id="campo-numero-cnj" value={formEdit.numeroCNJ} onChange={fe("numeroCNJ")} placeholder="0000000-00.0000.0.00.0000" className="font-mono" />
             </div>
             <div className="space-y-1.5">
-              <Label>Tribunal *</Label>
-              <Input value={formEdit.tribunal} onChange={fe("tribunal")} placeholder="TJRJ, TJSP..." />
+              <Label htmlFor="campo-tribunal">Tribunal *</Label>
+              <Input id="campo-tribunal" value={formEdit.tribunal} onChange={fe("tribunal")} placeholder="TJRJ, TJSP..." />
             </div>
             <div className="space-y-1.5">
-              <Label>Alias do Tribunal</Label>
-              <Input value={formEdit.tribunalAlias} onChange={fe("tribunalAlias")} placeholder="Ex: TJRJ" />
+              <Label htmlFor="campo-alias-do-tribunal">Alias do Tribunal</Label>
+              <Input id="campo-alias-do-tribunal" value={formEdit.tribunalAlias} onChange={fe("tribunalAlias")} placeholder="Ex: TJRJ" />
             </div>
             <div className="space-y-1.5">
-              <Label>Comarca</Label>
-              <Input value={formEdit.comarca} onChange={fe("comarca")} placeholder="Ex: Rio de Janeiro" />
+              <Label htmlFor="campo-comarca">Comarca</Label>
+              <Input id="campo-comarca" value={formEdit.comarca} onChange={fe("comarca")} placeholder="Ex: Rio de Janeiro" />
             </div>
             <div className="space-y-1.5">
-              <Label>Vara / Juízo</Label>
-              <Input value={formEdit.vara} onChange={fe("vara")} placeholder="Ex: 5ª Vara Cível" />
+              <Label htmlFor="campo-vara-juizo">Vara / Juízo</Label>
+              <Input id="campo-vara-juizo" value={formEdit.vara} onChange={fe("vara")} placeholder="Ex: 5ª Vara Cível" />
             </div>
             <div className="space-y-1.5">
-              <Label>Classe</Label>
-              <Input value={formEdit.classe} onChange={fe("classe")} placeholder="Ex: Execução de Título Extrajudicial" />
+              <Label htmlFor="campo-classe">Classe</Label>
+              <Input id="campo-classe" value={formEdit.classe} onChange={fe("classe")} placeholder="Ex: Execução de Título Extrajudicial" />
             </div>
             <div className="space-y-1.5">
-              <Label>Assunto</Label>
-              <Input value={formEdit.assunto} onChange={fe("assunto")} placeholder="Ex: Despesas Condominiais" />
+              <Label htmlFor="campo-assunto">Assunto</Label>
+              <Input id="campo-assunto" value={formEdit.assunto} onChange={fe("assunto")} placeholder="Ex: Despesas Condominiais" />
             </div>
           </div>
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label>Tipo</Label>
+              <Label htmlFor="campo-tipo">Tipo</Label>
               <Select value={formEdit.tipo} onValueChange={(v) => setFormEdit(p => ({ ...p, tipo: v }))}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger id="campo-tipo"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {Object.entries(TIPO_LABELS).map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Fase Processual</Label>
+              <Label htmlFor="campo-fase-processual">Fase Processual</Label>
               <Select value={formEdit.faseProcessual} onValueChange={(v) => setFormEdit(p => ({ ...p, faseProcessual: v }))}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger id="campo-fase-processual"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {Object.entries(FASE_LABELS).map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Status</Label>
+              <Label htmlFor="campo-status">Status</Label>
               <Select value={formEdit.status} onValueChange={(v) => setFormEdit(p => ({ ...p, status: v }))}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger id="campo-status"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ativo">Ativo</SelectItem>
                   <SelectItem value="suspenso">Suspenso</SelectItem>
@@ -618,31 +618,31 @@ function ModalEditarProcesso({ processoId, processo, open, onClose, onSuccess }:
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Data de Ajuizamento</Label>
-              <Input type="date" value={formEdit.dataAjuizamento} onChange={fe("dataAjuizamento")} />
+              <Label htmlFor="campo-data-de-ajuizamento">Data de Ajuizamento</Label>
+              <Input id="campo-data-de-ajuizamento" type="date" value={formEdit.dataAjuizamento} onChange={fe("dataAjuizamento")} />
             </div>
             <div className="space-y-1.5">
-              <Label>Condomínio</Label>
-              <Input value={formEdit.condominioNome} onChange={fe("condominioNome")} placeholder="Nome do condomínio" />
+              <Label htmlFor="campo-condominio">Condomínio</Label>
+              <Input id="campo-condominio" value={formEdit.condominioNome} onChange={fe("condominioNome")} placeholder="Nome do condomínio" />
             </div>
             <div className="space-y-1.5">
-              <Label>Advogado Responsável</Label>
-              <Input value={formEdit.advogadoNome} onChange={fe("advogadoNome")} placeholder="Nome do advogado" />
+              <Label htmlFor="campo-advogado-responsavel">Advogado Responsável</Label>
+              <Input id="campo-advogado-responsavel" value={formEdit.advogadoNome} onChange={fe("advogadoNome")} placeholder="Nome do advogado" />
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1.5">
-                <Label>Valor da Causa (R$)</Label>
-                <Input type="number" step="0.01" value={formEdit.valorCausa} onChange={fe("valorCausa")} placeholder="0,00" />
+                <Label htmlFor="campo-valor-da-causa-r">Valor da Causa (R$)</Label>
+                <Input id="campo-valor-da-causa-r" type="number" step="0.01" value={formEdit.valorCausa} onChange={fe("valorCausa")} placeholder="0,00" />
               </div>
               <div className="space-y-1.5">
-                <Label>Valor da Condenação (R$)</Label>
-                <Input type="number" step="0.01" value={formEdit.valorCondenacao} onChange={fe("valorCondenacao")} placeholder="0,00" />
+                <Label htmlFor="campo-valor-da-condenacao-r">Valor da Condenação (R$)</Label>
+                <Input id="campo-valor-da-condenacao-r" type="number" step="0.01" value={formEdit.valorCondenacao} onChange={fe("valorCondenacao")} placeholder="0,00" />
               </div>
             </div>
           </div>
           <div className="md:col-span-2 space-y-1.5">
-            <Label>Observações</Label>
-            <Textarea value={formEdit.observacoes} onChange={fe("observacoes")} placeholder="Observações gerais sobre o processo..." rows={3} className="resize-none" />
+            <Label htmlFor="campo-observacoes">Observações</Label>
+            <Textarea id="campo-observacoes" value={formEdit.observacoes} onChange={fe("observacoes")} placeholder="Observações gerais sobre o processo..." rows={3} className="resize-none" />
           </div>
         </div>
         <DialogFooter>
@@ -690,13 +690,13 @@ function ModalMovimentacao({ processoId, open, onClose, onSuccess }: {
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label>Data *</Label>
-            <Input type="date" value={form.data} onChange={(e) => setForm(p => ({ ...p, data: e.target.value }))} />
+            <Label htmlFor="campo-data">Data *</Label>
+            <Input id="campo-data" type="date" value={form.data} onChange={(e) => setForm(p => ({ ...p, data: e.target.value }))} />
           </div>
           <div className="space-y-1.5">
-            <Label>Tipo</Label>
+            <Label htmlFor="campo-tipo-2">Tipo</Label>
             <Select value={form.tipo} onValueChange={(v: any) => setForm(p => ({ ...p, tipo: v }))}>
-              <SelectTrigger>
+              <SelectTrigger id="campo-tipo-2">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -712,8 +712,8 @@ function ModalMovimentacao({ processoId, open, onClose, onSuccess }: {
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label>Descrição *</Label>
-            <Textarea value={form.descricao} onChange={(e) => setForm(p => ({ ...p, descricao: e.target.value }))}
+            <Label htmlFor="campo-descricao">Descrição *</Label>
+            <Textarea id="campo-descricao" value={form.descricao} onChange={(e) => setForm(p => ({ ...p, descricao: e.target.value }))}
               placeholder="Descreva a movimentação..." rows={3}
               className="resize-none" />
           </div>
@@ -764,9 +764,9 @@ function ModalParte({ processoId, open, onClose, onSuccess }: {
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>Tipo *</Label>
+              <Label htmlFor="campo-tipo-3">Tipo *</Label>
               <Select value={form.tipo} onValueChange={(v: any) => setForm(p => ({ ...p, tipo: v }))}>
-                <SelectTrigger>
+                <SelectTrigger id="campo-tipo-3">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -778,19 +778,19 @@ function ModalParte({ processoId, open, onClose, onSuccess }: {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>CPF/CNPJ</Label>
-              <Input value={form.cpfCnpj} onChange={(e) => setForm(p => ({ ...p, cpfCnpj: e.target.value }))}
+              <Label htmlFor="campo-cpf-cnpj">CPF/CNPJ</Label>
+              <Input id="campo-cpf-cnpj" value={form.cpfCnpj} onChange={(e) => setForm(p => ({ ...p, cpfCnpj: e.target.value }))}
                 placeholder="000.000.000-00" />
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label>Nome *</Label>
-            <Input value={form.nome} onChange={(e) => setForm(p => ({ ...p, nome: e.target.value }))}
+            <Label htmlFor="campo-nome">Nome *</Label>
+            <Input id="campo-nome" value={form.nome} onChange={(e) => setForm(p => ({ ...p, nome: e.target.value }))}
               placeholder="Nome completo" />
           </div>
           <div className="space-y-1.5">
-            <Label>Representante / Advogado</Label>
-            <Input value={form.representante} onChange={(e) => setForm(p => ({ ...p, representante: e.target.value }))}
+            <Label htmlFor="campo-representante-advogado">Representante / Advogado</Label>
+            <Input id="campo-representante-advogado" value={form.representante} onChange={(e) => setForm(p => ({ ...p, representante: e.target.value }))}
               placeholder="Nome do representante" />
           </div>
         </div>
@@ -859,15 +859,15 @@ function ModalPrazo({ processoId, open, onClose, onSuccess }: {
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label>Título *</Label>
-            <Input value={form.titulo} onChange={(e) => setForm(p => ({ ...p, titulo: e.target.value }))}
+            <Label htmlFor="campo-titulo">Título *</Label>
+            <Input id="campo-titulo" value={form.titulo} onChange={(e) => setForm(p => ({ ...p, titulo: e.target.value }))}
               placeholder="Ex: Prazo para contestação" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>Tipo</Label>
+              <Label htmlFor="campo-tipo-4">Tipo</Label>
               <Select value={form.tipo} onValueChange={(v: any) => setForm(p => ({ ...p, tipo: v }))}>
-                <SelectTrigger>
+                <SelectTrigger id="campo-tipo-4">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -883,20 +883,20 @@ function ModalPrazo({ processoId, open, onClose, onSuccess }: {
             </div>
             {!calculo.ativo && (
               <div className="space-y-1.5">
-                <Label>Data Limite *</Label>
-                <Input type="date" value={form.dataLimite} onChange={(e) => setForm(p => ({ ...p, dataLimite: e.target.value }))} />
+                <Label htmlFor="campo-data-limite">Data Limite *</Label>
+                <Input id="campo-data-limite" type="date" value={form.dataLimite} onChange={(e) => setForm(p => ({ ...p, dataLimite: e.target.value }))} />
               </div>
             )}
           </div>
           <CalculadoraPrazo value={calculo} onChange={setCalculo} />
           <div className="space-y-1.5">
-            <Label>Responsável</Label>
-            <Input value={form.responsavelNome} onChange={(e) => setForm(p => ({ ...p, responsavelNome: e.target.value }))}
+            <Label htmlFor="campo-responsavel">Responsável</Label>
+            <Input id="campo-responsavel" value={form.responsavelNome} onChange={(e) => setForm(p => ({ ...p, responsavelNome: e.target.value }))}
               placeholder="Nome do responsável" />
           </div>
           <div className="space-y-1.5">
-            <Label>Observações</Label>
-            <Textarea value={form.observacoes} onChange={(e) => setForm(p => ({ ...p, observacoes: e.target.value }))}
+            <Label htmlFor="campo-observacoes-2">Observações</Label>
+            <Textarea id="campo-observacoes-2" value={form.observacoes} onChange={(e) => setForm(p => ({ ...p, observacoes: e.target.value }))}
               rows={2} className="resize-none" />
           </div>
           <div className="rounded-md border p-3 space-y-2">
@@ -971,9 +971,9 @@ function ModalFinanceiro({ processoId, open, onClose, onSuccess }: {
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>Tipo *</Label>
+              <Label htmlFor="campo-tipo-5">Tipo *</Label>
               <Select value={form.tipo} onValueChange={(v: any) => setForm(p => ({ ...p, tipo: v }))}>
-                <SelectTrigger>
+                <SelectTrigger id="campo-tipo-5">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -987,25 +987,25 @@ function ModalFinanceiro({ processoId, open, onClose, onSuccess }: {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Data *</Label>
-              <Input type="date" value={form.data} onChange={(e) => setForm(p => ({ ...p, data: e.target.value }))} />
+              <Label htmlFor="campo-data-2">Data *</Label>
+              <Input id="campo-data-2" type="date" value={form.data} onChange={(e) => setForm(p => ({ ...p, data: e.target.value }))} />
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label>Descrição *</Label>
-            <Input value={form.descricao} onChange={(e) => setForm(p => ({ ...p, descricao: e.target.value }))}
+            <Label htmlFor="campo-descricao-2">Descrição *</Label>
+            <Input id="campo-descricao-2" value={form.descricao} onChange={(e) => setForm(p => ({ ...p, descricao: e.target.value }))}
               placeholder="Ex: Custas de distribuição" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>Valor (R$) *</Label>
-              <Input value={form.valor} onChange={(e) => setForm(p => ({ ...p, valor: e.target.value }))}
+              <Label htmlFor="campo-valor-r">Valor (R$) *</Label>
+              <Input id="campo-valor-r" value={form.valor} onChange={(e) => setForm(p => ({ ...p, valor: e.target.value }))}
                 placeholder="0,00" />
             </div>
             <div className="space-y-1.5">
-              <Label>Status</Label>
+              <Label htmlFor="campo-status-2">Status</Label>
               <Select value={form.pago ? "pago" : "pendente"} onValueChange={(v) => setForm(p => ({ ...p, pago: v === "pago" }))}>
-                <SelectTrigger>
+                <SelectTrigger id="campo-status-2">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1130,7 +1130,7 @@ export default function ProcessoDetalhes() {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center text-foreground">
         <Scale className="w-12 h-12 text-muted-foreground mb-4" />
-        <p className="text-muted-foreground">Processo não encontrado</p>
+        <h1 className="text-muted-foreground">Processo não encontrado</h1>
         <Link href="/admin/juridico/processos">
           <Button variant="ghost" className="mt-4">
             <ArrowLeft className="w-4 h-4 mr-1.5" />
@@ -1149,7 +1149,7 @@ export default function ProcessoDetalhes() {
       <div className="flex items-start justify-between mb-6 gap-4">
         <div className="flex items-start gap-3">
           <Link href="/admin/juridico/processos">
-            <Button variant="ghost" size="sm" className="mt-0.5">
+            <Button aria-label="Voltar" variant="ghost" size="sm" className="mt-0.5">
               <ArrowLeft className="w-4 h-4" />
             </Button>
           </Link>
@@ -1163,7 +1163,7 @@ export default function ProcessoDetalhes() {
                 {TIPO_LABELS[processo.tipo]}
               </Badge>
               {processo.datajudSincronizadoEm && (
-                <Badge className="text-xs bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20">
+                <Badge className="text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20">
                   DataJud ✓
                 </Badge>
               )}
@@ -1219,7 +1219,7 @@ export default function ProcessoDetalhes() {
             <FileText className="w-4 h-4" />
             <span className="ml-1.5 text-xs">Editar</span>
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => refetch()}>
+          <Button aria-label="Atualizar" variant="ghost" size="sm" onClick={() => refetch()}>
             <RefreshCw className="w-4 h-4" />
           </Button>
         </div>
@@ -1234,11 +1234,11 @@ export default function ProcessoDetalhes() {
               {sugestaoPrazo.novasMovs} nova(s) movimentação(ões) importada(s) do DataJud
             </p>
             {sugestaoPrazo.movNome && (
-              <p className="text-xs text-amber-600/80 dark:text-amber-400/70 mt-0.5 truncate">
+              <p className="text-xs text-amber-600 dark:text-amber-400/70 mt-0.5 truncate">
                 Última: {sugestaoPrazo.movNome}
               </p>
             )}
-            <p className="text-xs text-amber-600/70 dark:text-amber-400/60 mt-0.5">
+            <p className="text-xs text-amber-600 dark:text-amber-400/60 mt-0.5">
               Deseja criar um prazo processual de 15 dias para responder a esta movimentação?
             </p>
           </div>
@@ -1300,7 +1300,7 @@ export default function ProcessoDetalhes() {
         <Card>
           <CardContent className="p-4">
             <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Pago</p>
-            <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">{formatarMoeda(processo.resumoFinanceiro?.totalPago)}</p>
+            <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">{formatarMoeda(processo.resumoFinanceiro?.totalPago)}</p>
           </CardContent>
         </Card>
       </div>
@@ -1411,7 +1411,7 @@ export default function ProcessoDetalhes() {
                                   <User className="w-3 h-3 text-muted-foreground shrink-0" />
                                   <span className="text-xs text-foreground">{adv.nome}</span>
                                   {adv.oab && (
-                                    <span className="bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold">
+                                    <span className="bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/30 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold">
                                       OAB {adv.oab}
                                     </span>
                                   )}
@@ -1420,7 +1420,7 @@ export default function ProcessoDetalhes() {
                             </div>
                           )}
                         </div>
-                        <Button
+                        <Button aria-label="Excluir"
                           variant="ghost"
                           size="sm"
                           onClick={async () => {
@@ -1478,7 +1478,7 @@ export default function ProcessoDetalhes() {
                               </Badge>
                             )}
                             {prazo.status === "concluido" && (
-                              <Badge className="text-xs bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30">
+                              <Badge className="text-xs bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30">
                                 <CheckCircle2 className="w-3 h-3 mr-1" />
                                 Concluído
                               </Badge>
@@ -1524,13 +1524,13 @@ export default function ProcessoDetalhes() {
                                 await concluirPrazo.mutateAsync({ id: prazo.id });
                                 refetchPrazos();
                               }}
-                              className="text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 h-7 px-2 text-xs"
+                              className="text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 h-7 px-2 text-xs"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
                               Concluir
                             </Button>
                           )}
-                          <Button
+                          <Button aria-label="Excluir"
                             variant="ghost"
                             size="sm"
                             onClick={async () => {
@@ -1580,7 +1580,7 @@ export default function ProcessoDetalhes() {
                       <div className="flex-1">
                         <div className="flex items-center gap-2">
                           <span className="text-sm text-foreground">{item.descricao}</span>
-                          <Badge className={`text-xs ${item.pago ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" : "bg-amber-500/15 text-amber-600 dark:text-amber-400"}`}>
+                          <Badge className={`text-xs ${item.pago ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "bg-amber-500/15 text-amber-700 dark:text-amber-400"}`}>
                             {item.pago ? "Pago" : "Pendente"}
                           </Badge>
                         </div>
@@ -1589,7 +1589,7 @@ export default function ProcessoDetalhes() {
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className={`text-sm font-semibold ${item.pago ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}`}>
+                        <span className={`text-sm font-semibold ${item.pago ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}`}>
                           {formatarMoeda(item.valor)}
                         </span>
                         {!item.pago && (
@@ -1600,7 +1600,7 @@ export default function ProcessoDetalhes() {
                               await updateFin.mutateAsync({ id: item.id, pago: true, dataPagamento: new Date() });
                               refetch();
                             }}
-                            className="text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 h-7 px-2 text-xs"
+                            className="text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 h-7 px-2 text-xs"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
                             Marcar Pago

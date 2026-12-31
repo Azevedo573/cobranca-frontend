@@ -86,6 +86,10 @@ async function startServer() {
     createExpressMiddleware({
       router: appRouter,
       createContext,
+      onError({ error, path }) {
+        // A tela recebe uma mensagem genérica para erros técnicos; o detalhe fica aqui.
+        if (error.code === "INTERNAL_SERVER_ERROR") console.error(`[tRPC] ${path ?? "?"}: ${error.message.slice(0, 500)}`);
+      },
     })
   );
   // development mode uses Vite, production mode uses static files

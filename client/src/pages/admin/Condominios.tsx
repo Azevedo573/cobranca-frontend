@@ -132,7 +132,7 @@ export default function Condominios() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <Link href="/admin/dashboard">
-                <Button variant="ghost" size="icon">
+                <Button aria-label="Voltar" variant="ghost" size="icon">
                   <ArrowLeft className="h-5 w-5" />
                 </Button>
               </Link>
@@ -146,7 +146,7 @@ export default function Condominios() {
       </header>
 
       {/* Main Content */}
-      <main className="container mx-auto px-4 py-8">
+      <div className="container mx-auto px-4 py-8">
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between flex-wrap gap-4">
@@ -289,7 +289,7 @@ export default function Condominios() {
             )}
           </CardContent>
         </Card>
-      </main>
+      </div>
 
       {/* Modal de Arquivamento */}
       <Dialog open={!!arquivarModal?.open} onOpenChange={(open) => !open && setArquivarModal(null)}>
@@ -325,8 +325,8 @@ export default function Condominios() {
             {form.statusCadastro !== "ativo" && (
               <>
                 <div className="space-y-2">
-                  <Label>Data de Rescisão</Label>
-                  <Input
+                  <Label htmlFor="campo-data-de-rescisao">Data de Rescisão</Label>
+                  <Input id="campo-data-de-rescisao"
                     type="date"
                     value={form.dataRescisao}
                     onChange={(e) => setForm((f) => ({ ...f, dataRescisao: e.target.value }))}
@@ -334,8 +334,8 @@ export default function Condominios() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label>Motivo da Saída</Label>
-                  <Textarea
+                  <Label htmlFor="campo-motivo-da-saida">Motivo da Saída</Label>
+                  <Textarea id="campo-motivo-da-saida"
                     placeholder="Descreva o motivo da saída ou inativação..."
                     value={form.motivoSaida}
                     onChange={(e) => setForm((f) => ({ ...f, motivoSaida: e.target.value }))}
@@ -361,8 +361,8 @@ export default function Condominios() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label>Observações</Label>
-                  <Textarea
+                  <Label htmlFor="campo-observacoes">Observações</Label>
+                  <Textarea id="campo-observacoes"
                     placeholder="Observações adicionais sobre o encerramento..."
                     value={form.observacoesSaida}
                     onChange={(e) => setForm((f) => ({ ...f, observacoesSaida: e.target.value }))}
@@ -382,7 +382,7 @@ export default function Condominios() {
               disabled={arquivarMutation.isPending}
               className={
                 form.statusCadastro === "ativo"
-                  ? "bg-green-600 hover:bg-green-700 text-white"
+                  ? "bg-green-700 hover:bg-green-800 text-white"
                   : form.statusCadastro === "arquivado"
                   ? "bg-gray-600 hover:bg-gray-700 text-white"
                   : "bg-amber-600 hover:bg-amber-700 text-white"

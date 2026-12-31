@@ -210,7 +210,7 @@ function FilePreview({ file, onRemove }: { file: File; onRemove: () => void }) {
           {(file.size / 1024).toFixed(0)} KB · {tipo === "image" ? "Imagem" : tipo === "audio" ? "Áudio" : "Documento"}
         </p>
       </div>
-      <button
+      <button aria-label="Remover arquivo"
         onClick={onRemove}
         className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center shadow"
       >
@@ -228,7 +228,7 @@ function MsgBubble({ msg }: { msg: Mensagem }) {
     <div className={cn(
       "max-w-[72%] rounded-2xl px-3 py-2 shadow-sm",
       isOut
-        ? "bg-green-500 text-white rounded-br-sm"
+        ? "bg-green-700 text-white rounded-br-sm"
         : "bg-white text-foreground rounded-bl-sm"
     )}>
       {/* Imagem */}
@@ -502,6 +502,7 @@ export default function WhatsApp() {
   return (
     <>
     <div className="flex h-full bg-background overflow-hidden">
+      <h1 className="sr-only">WhatsApp</h1>
 
       {/* ── Coluna 1: Instâncias ─────────────────────────────────────────────── */}
       <div className="w-16 flex flex-col items-center py-3 gap-2 border-r bg-muted/30 shrink-0">
@@ -514,7 +515,7 @@ export default function WhatsApp() {
           <Tooltip>
             <TooltipTrigger asChild>
               <Link href="/configuracoes/whatsapp">
-                <Button variant="ghost" size="icon" className="w-10 h-10 rounded-full border-2 border-dashed border-muted-foreground/30">
+                <Button aria-label="Configurar instâncias" variant="ghost" size="icon" className="w-10 h-10 rounded-full border-2 border-dashed border-muted-foreground/30">
                   <Settings className="h-4 w-4 text-muted-foreground" />
                 </Button>
               </Link>
@@ -551,7 +552,7 @@ export default function WhatsApp() {
         <Tooltip>
           <TooltipTrigger asChild>
             <Link href="/configuracoes/whatsapp">
-              <Button variant="ghost" size="icon" className="w-9 h-9 rounded-full">
+              <Button aria-label="Configurações" variant="ghost" size="icon" className="w-9 h-9 rounded-full">
                 <Settings className="h-4 w-4 text-muted-foreground" />
               </Button>
             </Link>
@@ -572,9 +573,9 @@ export default function WhatsApp() {
               {instanciaSelecionada && (
                 <div className="flex items-center gap-1 mt-0.5">
                   {statusInstancia?.connected ? (
-                    <><Wifi className="h-3 w-3 text-green-500" /><span className="text-xs text-green-600">Conectado</span></>
+                    <><Wifi className="h-3 w-3 text-green-500" /><span className="text-xs text-green-700">Conectado</span></>
                   ) : (
-                    <><WifiOff className="h-3 w-3 text-red-500" /><span className="text-xs text-red-500">Desconectado</span></>
+                    <><WifiOff className="h-3 w-3 text-red-500" /><span className="text-xs text-red-600">Desconectado</span></>
                   )}
                 </div>
               )}
@@ -582,7 +583,7 @@ export default function WhatsApp() {
             <div className="flex items-center gap-1">
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
+                  <Button aria-label="Nova conversa"
                     variant="ghost" size="icon" className="h-8 w-8"
                     onClick={() => {
                       setNovaInstanciaId(instanciaSelecionada?.id?.toString() ?? "");
@@ -594,7 +595,7 @@ export default function WhatsApp() {
                 </TooltipTrigger>
                 <TooltipContent>Nova conversa</TooltipContent>
               </Tooltip>
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => refetchConversas()}>
+              <Button aria-label="Atualizar conversas" variant="ghost" size="icon" className="h-8 w-8" onClick={() => refetchConversas()}>
                 <RefreshCw className="h-3.5 w-3.5" />
               </Button>
             </div>
@@ -614,7 +615,7 @@ export default function WhatsApp() {
         <div className="flex-1 overflow-y-auto">
           {(conversas as Conversa[]).length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-center p-6">
-              <MessageCircle className="h-10 w-10 text-muted-foreground/30 mb-3" />
+              <MessageCircle className="h-10 w-10 text-muted-foreground mb-3" />
               <p className="text-sm text-muted-foreground">Nenhuma conversa ainda</p>
               <p className="text-xs text-muted-foreground mt-1">Clique em + para iniciar</p>
             </div>
@@ -649,7 +650,7 @@ export default function WhatsApp() {
                         {c.conversa.ultimaMensagem || "Sem mensagens"}
                       </p>
                       {c.conversa.naoLidas > 0 && (
-                        <Badge className="h-4 min-w-4 px-1 text-[10px] bg-green-500 text-white rounded-full shrink-0 ml-1">
+                        <Badge className="h-4 min-w-4 px-1 text-[10px] bg-green-700 text-white rounded-full shrink-0 ml-1">
                           {c.conversa.naoLidas}
                         </Badge>
                       )}
@@ -694,7 +695,7 @@ export default function WhatsApp() {
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Link href={`/devedores/${conversaSelecionada.conversa.devedorId}/detalhes`}>
-                      <Button variant="ghost" size="icon" className="h-8 w-8">
+                      <Button aria-label="Ver perfil do devedor" variant="ghost" size="icon" className="h-8 w-8">
                         <User className="h-4 w-4" />
                       </Button>
                     </Link>
@@ -702,7 +703,7 @@ export default function WhatsApp() {
                   <TooltipContent>Ver perfil do devedor</TooltipContent>
                 </Tooltip>
               )}
-              <Button variant="ghost" size="icon" className="h-8 w-8">
+              <Button aria-label="Mais ações" variant="ghost" size="icon" className="h-8 w-8">
                 <MoreVertical className="h-4 w-4" />
               </Button>
             </div>
@@ -715,7 +716,7 @@ export default function WhatsApp() {
           >
             {(mensagens as Mensagem[]).length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full text-center">
-                <MessageCircle className="h-12 w-12 text-muted-foreground/20 mb-3" />
+                <MessageCircle className="h-12 w-12 text-muted-foreground mb-3" />
                 <p className="text-sm text-muted-foreground">Nenhuma mensagem ainda</p>
                 <p className="text-xs text-muted-foreground mt-1">Envie a primeira mensagem abaixo</p>
               </div>
@@ -790,7 +791,7 @@ export default function WhatsApp() {
             {/* Botão de anexo com menu */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button
+                <Button aria-label="Anexar arquivo"
                   variant="ghost"
                   size="icon"
                   className="h-10 w-10 rounded-full shrink-0 text-muted-foreground hover:text-foreground"
@@ -882,9 +883,9 @@ export default function WhatsApp() {
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
-            <Label>Instância *</Label>
+            <Label htmlFor="campo-instancia">Instância *</Label>
             <Select value={novaInstanciaId} onValueChange={setNovaInstanciaId}>
-              <SelectTrigger>
+              <SelectTrigger id="campo-instancia">
                 <SelectValue placeholder="Selecione a instância" />
               </SelectTrigger>
               <SelectContent>

@@ -22,7 +22,7 @@ function diasParado(ultima: Date | string | null, agora = Date.now()) {
 }
 
 function Num({ v, alerta }: { v: number; alerta?: "vermelho" | "ambar" }) {
-  if (!v) return <span className="text-muted-foreground/50">0</span>;
+  if (!v) return <span className="text-muted-foreground">0</span>;
   const cor =
     alerta === "vermelho"
       ? "font-semibold text-rose-600"

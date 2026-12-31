@@ -152,7 +152,7 @@ export default function CobrancaForm() {
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <Button variant="ghost" size="icon" onClick={voltar}>
+              <Button aria-label="Voltar" variant="ghost" size="icon" onClick={voltar}>
                 <ArrowLeft className="h-5 w-5" />
               </Button>
               <div>
@@ -165,7 +165,7 @@ export default function CobrancaForm() {
       </header>
 
       {/* Main Content */}
-      <main className="container mx-auto px-4 py-8 max-w-4xl">
+      <div className="container mx-auto px-4 py-8 max-w-4xl">
         {isEdit && (carregandoCobranca || erroCobranca || !cobranca) ? (
           <Card>
             <CardContent className="py-10 text-center text-muted-foreground">
@@ -342,7 +342,7 @@ export default function CobrancaForm() {
           </Card>
         </form>
         )}
-      </main>
+      </div>
     </div>
   );
 }

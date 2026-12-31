@@ -633,7 +633,7 @@ export default function KanbanPublicacoes() {
             className={`w-full pl-8 pr-8 h-8 text-sm rounded-md border bg-background focus:outline-none focus:ring-1 transition-all duration-200 ${filtroBusca.trim() ? "border-primary ring-1 ring-primary/40 bg-primary/5 focus:ring-primary" : "border-input focus:ring-primary"}`}
           />
           {filtroBusca && (
-            <button onClick={() => setFiltroBusca("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors">
+            <button aria-label="Limpar busca" onClick={() => setFiltroBusca("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors">
               <X className="h-3.5 w-3.5" />
             </button>
           )}
@@ -733,7 +733,7 @@ export default function KanbanPublicacoes() {
                 {/* Cards */}
                 <div className="space-y-2 min-h-[100px]">
                   {cards.length === 0 ? (
-                    <div className="text-center py-6 text-xs text-muted-foreground/50 border border-dashed rounded-lg">
+                    <div className="text-center py-6 text-xs text-muted-foreground border border-dashed rounded-lg">
                       Vazio
                     </div>
                   ) : (

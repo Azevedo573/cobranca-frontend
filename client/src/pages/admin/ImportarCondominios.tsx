@@ -203,13 +203,13 @@ export default function ImportarCondominios() {
     switch (r.status) {
       case "ok":
         return (
-          <Badge variant="outline" className="text-green-600 border-green-300 bg-green-50 text-xs">
+          <Badge variant="outline" className="text-green-700 border-green-300 bg-green-50 text-xs">
             <CheckCircle2 className="h-3 w-3 mr-1" /> Válido
           </Badge>
         );
       case "aviso":
         return (
-          <Badge variant="outline" className="text-amber-600 border-amber-300 bg-amber-50 text-xs">
+          <Badge variant="outline" className="text-amber-700 border-amber-300 bg-amber-50 text-xs">
             <AlertTriangle className="h-3 w-3 mr-1" />
             {modoConflito === "atualizar" ? "Atualizar" : "Duplicado"}
           </Badge>

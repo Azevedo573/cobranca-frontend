@@ -137,9 +137,9 @@ export default function AlertasInadimplencia() {
         <CardContent className="p-4">
           <div className="flex flex-wrap gap-3 items-center">
             <div className="flex items-center gap-2">
-              <Label className="text-sm font-medium">Status:</Label>
+              <Label htmlFor="campo-status" className="text-sm font-medium">Status:</Label>
               <Select value={filtroStatus} onValueChange={(v) => setFiltroStatus(v as any)}>
-                <SelectTrigger className="w-40">
+                <SelectTrigger id="campo-status" className="w-40">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -152,9 +152,9 @@ export default function AlertasInadimplencia() {
               </Select>
             </div>
             <div className="flex items-center gap-2">
-              <Label className="text-sm font-medium">Nível:</Label>
+              <Label htmlFor="campo-nivel" className="text-sm font-medium">Nível:</Label>
               <Select value={filtroNivel} onValueChange={setFiltroNivel}>
-                <SelectTrigger className="w-44">
+                <SelectTrigger id="campo-nivel" className="w-44">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -324,7 +324,7 @@ export default function AlertasInadimplencia() {
                       {(alerta.status === "pendente" || alerta.status === "em_tratativa") && (
                         <Button
                           size="sm"
-                          className="bg-green-600 hover:bg-green-700 text-white"
+                          className="bg-green-700 hover:bg-green-800 text-white"
                           onClick={() => {
                             setModalAlerta({ id: alerta.id, acordoId: alerta.acordoId });
                             setNovoStatus("resolvido");
@@ -355,9 +355,9 @@ export default function AlertasInadimplencia() {
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div>
-              <Label>Novo status</Label>
+              <Label htmlFor="campo-novo-status">Novo status</Label>
               <Select value={novoStatus} onValueChange={(v) => setNovoStatus(v as StatusAlerta)}>
-                <SelectTrigger className="mt-1">
+                <SelectTrigger id="campo-novo-status" className="mt-1">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -368,8 +368,8 @@ export default function AlertasInadimplencia() {
               </Select>
             </div>
             <div>
-              <Label>Observação (opcional)</Label>
-              <Textarea
+              <Label htmlFor="campo-observacao-opcional">Observação (opcional)</Label>
+              <Textarea id="campo-observacao-opcional"
                 className="mt-1"
                 placeholder="Descreva a tratativa realizada, decisão tomada, etc."
                 value={observacao}

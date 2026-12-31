@@ -217,8 +217,8 @@ export default function EnviarEmailModal({
           <div className="space-y-4">
             {/* Destinatário */}
             <div className="space-y-1.5">
-              <Label>Destinatário (E-mail)</Label>
-              <Input
+              <Label htmlFor="campo-destinatario-e-mail">Destinatário (E-mail)</Label>
+              <Input id="campo-destinatario-e-mail"
                 type="email"
                 placeholder="email@exemplo.com"
                 value={destinatario}
@@ -229,9 +229,9 @@ export default function EnviarEmailModal({
             {/* Modelo */}
             {modelos.length > 0 && (
               <div className="space-y-1.5">
-                <Label>Usar modelo de documento (opcional)</Label>
+                <Label htmlFor="campo-usar-modelo-de-documento-opcio">Usar modelo de documento (opcional)</Label>
                 <Select value={modeloId} onValueChange={handleModeloChange}>
-                  <SelectTrigger>
+                  <SelectTrigger id="campo-usar-modelo-de-documento-opcio">
                     <SelectValue placeholder="Selecione um modelo..." />
                   </SelectTrigger>
                   <SelectContent>
@@ -248,8 +248,8 @@ export default function EnviarEmailModal({
 
             {/* Assunto */}
             <div className="space-y-1.5">
-              <Label>Assunto</Label>
-              <Input
+              <Label htmlFor="campo-assunto">Assunto</Label>
+              <Input id="campo-assunto"
                 placeholder="Ex: Notificação de débito em aberto"
                 value={assunto}
                 onChange={(e) => setAssunto(e.target.value)}
@@ -258,8 +258,8 @@ export default function EnviarEmailModal({
 
             {/* Corpo */}
             <div className="space-y-1.5">
-              <Label>Corpo do E-mail</Label>
-              <Textarea
+              <Label htmlFor="campo-corpo-do-e-mail">Corpo do E-mail</Label>
+              <Textarea id="campo-corpo-do-e-mail"
                 placeholder="Escreva o conteúdo do e-mail aqui..."
                 value={corpoHtml}
                 onChange={(e) => setCorpoHtml(e.target.value)}
@@ -366,7 +366,7 @@ export default function EnviarEmailModal({
                     <Badge key={a.url} variant="secondary" className="gap-1 pr-1 text-xs">
                       <Paperclip className="h-3 w-3" />
                       <span className="max-w-[160px] truncate">{a.nome}</span>
-                      <button
+                      <button aria-label="Remover anexo"
                         type="button"
                         onClick={() => removerAnexo(a.url)}
                         className="ml-0.5 hover:text-destructive"

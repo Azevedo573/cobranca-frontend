@@ -8,7 +8,20 @@ import App from "./App";
 import { getLoginUrl } from "./const";
 import "./index.css";
 
-const queryClient = new QueryClient();
+// Repetir só falhas de rede/servidor. Recusas (sem permissão, não encontrado,
+// integração não configurada, dados inválidos) não mudam ao repetir e só atrasam
+// a mensagem na tela.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: (tentativas, erro) => {
+        const status = (erro as { data?: { httpStatus?: number } } | null)?.data?.httpStatus;
+        if (status && status >= 400 && status < 500) return false;
+        return tentativas < 3;
+      },
+    },
+  },
+});
 
 // Após um deploy, uma aba aberta com a versão anterior pode pedir um arquivo
 // de tela que não existe mais. Recarrega uma vez para pegar a versão nova;

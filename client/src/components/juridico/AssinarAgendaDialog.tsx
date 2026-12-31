@@ -41,7 +41,7 @@ export function AssinarAgendaDialog({ open, onClose }: { open: boolean; onClose:
             <div className="space-y-2">
               <div className="flex gap-2">
                 <Input readOnly value={url} className="font-mono text-xs" onFocus={e => e.target.select()} />
-                <Button variant="outline" onClick={copiar}><Copy className="h-4 w-4" /></Button>
+                <Button aria-label="Copiar" variant="outline" onClick={copiar}><Copy className="h-4 w-4" /></Button>
               </div>
               <p className="text-xs text-amber-700 dark:text-amber-300">Guarde este link só para você: quem tiver o link vê sua agenda. Ele não aparece de novo.</p>
             </div>

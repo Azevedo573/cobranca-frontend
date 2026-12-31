@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useConfirmar } from "@/components/ConfirmarProvider";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
@@ -96,6 +97,7 @@ export function EditorFluxoVisual({
   fluxo: { id: number; nome: string; ativo: boolean };
   onVoltar: () => void;
 }) {
+  const confirmar = useConfirmar();
   const utils = trpc.useUtils();
   const { data, isLoading } = trpc.fluxos.buscar.useQuery({ id: fluxo.id }, { refetchOnWindowFocus: false });
   const salvar = trpc.fluxos.salvarGrafo.useMutation();
@@ -209,10 +211,10 @@ export function EditorFluxoVisual({
     setSelecionado(id);
   };
 
-  const excluir = (id: number) => {
+  const excluir = async (id: number) => {
     const no = porId.get(id);
     if (!no || no.conteudo.tipo === "inicio") return;
-    if (!confirm(`Excluir o passo "${no.titulo}"? As setas que chegam nele serão desligadas.`)) return;
+    if (!(await confirmar({ titulo: `Excluir o passo "${no.titulo}"?`, descricao: "As setas que chegam nele serão desligadas.", acao: "Excluir", destrutivo: true }))) return;
     alterar((atual) =>
       atual
         .filter((n) => n.id !== id)
@@ -262,17 +264,17 @@ export function EditorFluxoVisual({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nos.length > 0]);
 
-  const voltar = () => {
-    if (sujo && !confirm("Há alterações não salvas. Sair mesmo assim?")) return;
+  const voltar = async () => {
+    if (sujo && !(await confirmar({ titulo: "Sair sem salvar?", descricao: "As alterações deste fluxo ainda não foram salvas.", acao: "Sair sem salvar", destrutivo: true }))) return;
     onVoltar();
   };
 
-  const alternarAtivo = (v: boolean) => {
+  const alternarAtivo = async (v: boolean) => {
     if (v && sujo) {
       toast.info("Salve o fluxo antes de ligar.");
       return;
     }
-    if (v && avisos.length && !confirm(`O fluxo tem ${avisos.length} aviso(s). Ligar mesmo assim?`)) return;
+    if (v && avisos.length && !(await confirmar({ titulo: "Ligar o fluxo com avisos?", descricao: `O fluxo tem ${avisos.length} aviso(s). Confira antes de ligar.`, acao: "Ligar mesmo assim" }))) return;
     setAtivo(v);
     atualizarFluxo.mutate({ id: fluxo.id, ativo: v });
   };

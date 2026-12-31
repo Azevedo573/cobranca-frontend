@@ -101,7 +101,7 @@ export default function TentativaForm() {
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <Button variant="ghost" size="icon" onClick={() => navigate(`/devedores/${devedorId}/detalhes`)}>
+              <Button aria-label="Voltar" variant="ghost" size="icon" onClick={() => navigate(`/devedores/${devedorId}/detalhes`)}>
                 <ArrowLeft className="h-5 w-5" />
               </Button>
               <div>
@@ -114,7 +114,7 @@ export default function TentativaForm() {
       </header>
 
       {/* Main Content */}
-      <main className="container mx-auto px-4 py-8 max-w-3xl">
+      <div className="container mx-auto px-4 py-8 max-w-3xl">
         <form onSubmit={handleSubmit}>
           <Card>
             <CardHeader>
@@ -238,7 +238,7 @@ export default function TentativaForm() {
             </CardContent>
           </Card>
         </form>
-      </main>
+      </div>
     </div>
   );
 }

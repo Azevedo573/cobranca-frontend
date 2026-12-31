@@ -537,7 +537,7 @@ export function AcordosDevedor({ devedorId }: AcordosDevedorProps) {
                         {(acordo as any).valorPagoAcordo > 0 && (
                           <div className="space-y-0.5">
                             <p className="text-xs text-muted-foreground">Valor Pago</p>
-                            <p className="text-sm font-semibold text-green-600">{formatarMoeda((acordo as any).valorPagoAcordo)}</p>
+                            <p className="text-sm font-semibold text-green-700">{formatarMoeda((acordo as any).valorPagoAcordo)}</p>
                           </div>
                         )}
                         {(acordo as any).motivoQuebra && (

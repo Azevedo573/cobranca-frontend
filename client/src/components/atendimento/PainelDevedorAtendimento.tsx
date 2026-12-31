@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useConfirmar } from "@/components/ConfirmarProvider";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
@@ -14,6 +15,7 @@ const data = (d: Date | string | null) => (d ? new Date(d).toLocaleDateString("p
 
 /** Coluna "Cobrança" ao lado da conversa: quem é o devedor, débitos, 2ª via e tarefas. */
 export function PainelDevedorAtendimento({ conversaId }: { conversaId: number }) {
+  const confirmar = useConfirmar();
   const utils = trpc.useUtils();
   const { data: painel, isLoading } = trpc.atendimentoCobranca.painel.useQuery({ conversaId }, { refetchInterval: 15000 });
   const [busca, setBusca] = useState("");
@@ -105,7 +107,7 @@ export function PainelDevedorAtendimento({ conversaId }: { conversaId: number })
                     <Link2 className="h-3 w-3" />Ligar
                   </button>
                 ) : (
-                  <button className="text-[11px] text-muted-foreground hover:underline inline-flex items-center gap-0.5" onClick={() => { if (confirm("Desligar este devedor da conversa?")) vincular.mutate({ conversaId, devedorId: null }); }}>
+                  <button className="text-[11px] text-muted-foreground hover:underline inline-flex items-center gap-0.5" onClick={async () => { if (await confirmar({ titulo: "Desligar este devedor da conversa?", descricao: "A conversa continua; só deixa de estar ligada à ficha do devedor.", acao: "Desligar" })) vincular.mutate({ conversaId, devedorId: null }); }}>
                     <Link2Off className="h-3 w-3" />Desligar
                   </button>
                 )}

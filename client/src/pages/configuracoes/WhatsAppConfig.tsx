@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useConfirmar } from "@/components/ConfirmarProvider";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,6 +61,7 @@ const emptyForm: FormData = {
 };
 
 export default function WhatsAppConfig() {
+  const confirmar = useConfirmar();
   const [modalAberto, setModalAberto] = useState(false);
   const [form, setForm] = useState<FormData>(emptyForm);
   const [qrInstanciaId, setQrInstanciaId] = useState<number | null>(null);
@@ -210,17 +212,17 @@ export default function WhatsAppConfig() {
                   {inst.migrada && (
                     <Button
                       variant="ghost" size="icon" className="h-8 w-8" title="Desconectar o WhatsApp deste número"
-                      onClick={() => { if (confirm("Desconectar o WhatsApp desta instância? Será preciso ler o QR Code de novo.")) desconectarMutation.mutate({ instanciaId: inst.id }); }}
+                      onClick={async () => { if (await confirmar({ titulo: "Desconectar o WhatsApp desta instância?", descricao: "Será preciso ler o QR Code de novo.", acao: "Desconectar", destrutivo: true })) desconectarMutation.mutate({ instanciaId: inst.id }); }}
                     >
                       <LogOut className="h-3.5 w-3.5" />
                     </Button>
                   )}
-                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEditar(inst)}>
+                  <Button aria-label="Editar" variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEditar(inst)}>
                     <Pencil className="h-3.5 w-3.5" />
                   </Button>
-                  <Button
+                  <Button aria-label="Excluir"
                     variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive"
-                    onClick={() => { if (confirm("Remover esta instância?")) deletarMutation.mutate({ id: inst.id }); }}
+                    onClick={async () => { if (await confirmar({ titulo: "Remover esta instância?", acao: "Remover", destrutivo: true })) deletarMutation.mutate({ id: inst.id }); }}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -240,13 +242,13 @@ export default function WhatsAppConfig() {
           <div className="space-y-4 py-2 max-h-[65vh] overflow-y-auto pr-1">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label>Nome *</Label>
-                <Input placeholder="ex: Cobrança" value={form.nome} onChange={e => setForm(f => ({ ...f, nome: e.target.value }))} />
+                <Label htmlFor="campo-nome">Nome *</Label>
+                <Input id="campo-nome" placeholder="ex: Cobrança" value={form.nome} onChange={e => setForm(f => ({ ...f, nome: e.target.value }))} />
               </div>
               <div className="space-y-1.5">
-                <Label>Setor *</Label>
+                <Label htmlFor="campo-setor">Setor *</Label>
                 <Select value={form.setor} onValueChange={v => setForm(f => ({ ...f, setor: v as any }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="campo-setor"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="cobranca">Cobrança</SelectItem>
                     <SelectItem value="juridico">Jurídico</SelectItem>
@@ -256,9 +258,9 @@ export default function WhatsAppConfig() {
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label>Status</Label>
+              <Label htmlFor="campo-status">Status</Label>
               <Select value={String(form.ativo)} onValueChange={v => setForm(f => ({ ...f, ativo: Number(v) }))}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger id="campo-status"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="1">Ativo</SelectItem>
                   <SelectItem value="0">Inativo</SelectItem>
@@ -275,13 +277,13 @@ export default function WhatsAppConfig() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Horário de início</Label>
-                  <Input type="time" value={form.horarioAtendimentoInicio}
+                  <Label htmlFor="campo-horario-de-inicio" className="text-xs">Horário de início</Label>
+                  <Input id="campo-horario-de-inicio" type="time" value={form.horarioAtendimentoInicio}
                     onChange={e => setForm(f => ({ ...f, horarioAtendimentoInicio: e.target.value }))} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Horário de fim</Label>
-                  <Input type="time" value={form.horarioAtendimentoFim}
+                  <Label htmlFor="campo-horario-de-fim" className="text-xs">Horário de fim</Label>
+                  <Input id="campo-horario-de-fim" type="time" value={form.horarioAtendimentoFim}
                     onChange={e => setForm(f => ({ ...f, horarioAtendimentoFim: e.target.value }))} />
                 </div>
               </div>
@@ -298,7 +300,7 @@ export default function WhatsAppConfig() {
                           setForm(f => ({ ...f, diasAtendimento: novos.sort().join(",") }));
                         }}
                         className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
-                          ativo ? "bg-green-500 text-white border-green-500" : "bg-background border-border text-muted-foreground"
+                          ativo ? "bg-green-700 text-white border-green-500" : "bg-background border-border text-muted-foreground"
                         }`}>
                         {d.l}
                       </button>
@@ -308,8 +310,8 @@ export default function WhatsAppConfig() {
                 <p className="text-xs text-muted-foreground">Fora destes dias e horários, quem for para a fila recebe a mensagem abaixo e é atendido no próximo expediente.</p>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs">Mensagem fora do horário (opcional)</Label>
-                <Textarea
+                <Label htmlFor="campo-mensagem-fora-do-horario-opcio" className="text-xs">Mensagem fora do horário (opcional)</Label>
+                <Textarea id="campo-mensagem-fora-do-horario-opcio"
                   placeholder="Ex: Nosso atendimento é das 08h às 20h.&#10;Retornaremos em breve!"
                   value={form.mensagemForaHorario}
                   onChange={e => setForm(f => ({ ...f, mensagemForaHorario: e.target.value }))}
@@ -329,37 +331,37 @@ export default function WhatsAppConfig() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Delay mínimo (segundos)</Label>
-                  <Input type="number" min={3} max={60} value={form.delayMinSegundos}
+                  <Label htmlFor="campo-delay-minimo-segundos" className="text-xs">Delay mínimo (segundos)</Label>
+                  <Input id="campo-delay-minimo-segundos" type="number" min={3} max={60} value={form.delayMinSegundos}
                     onChange={e => setForm(f => ({ ...f, delayMinSegundos: Number(e.target.value) }))} />
                   <p className="text-xs text-muted-foreground">Aguarda no mínimo N segundos entre mensagens</p>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Delay máximo (segundos)</Label>
-                  <Input type="number" min={5} max={120} value={form.delayMaxSegundos}
+                  <Label htmlFor="campo-delay-maximo-segundos" className="text-xs">Delay máximo (segundos)</Label>
+                  <Input id="campo-delay-maximo-segundos" type="number" min={5} max={120} value={form.delayMaxSegundos}
                     onChange={e => setForm(f => ({ ...f, delayMaxSegundos: Number(e.target.value) }))} />
                   <p className="text-xs text-muted-foreground">Aguarda no máximo N segundos (aleatório)</p>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Limite por hora</Label>
-                  <Input type="number" min={1} max={100} value={form.limiteHora}
+                  <Label htmlFor="campo-limite-por-hora" className="text-xs">Limite por hora</Label>
+                  <Input id="campo-limite-por-hora" type="number" min={1} max={100} value={form.limiteHora}
                     onChange={e => setForm(f => ({ ...f, limiteHora: Number(e.target.value) }))} />
                   <p className="text-xs text-muted-foreground">Máx. mensagens enviadas por hora</p>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Limite por dia</Label>
-                  <Input type="number" min={1} max={1000} value={form.limiteDia}
+                  <Label htmlFor="campo-limite-por-dia" className="text-xs">Limite por dia</Label>
+                  <Input id="campo-limite-por-dia" type="number" min={1} max={1000} value={form.limiteDia}
                     onChange={e => setForm(f => ({ ...f, limiteDia: Number(e.target.value) }))} />
                   <p className="text-xs text-muted-foreground">Máx. mensagens enviadas por dia</p>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Horário de início</Label>
-                  <Input type="time" value={form.horarioInicioEnvio}
+                  <Label htmlFor="campo-horario-de-inicio-2" className="text-xs">Horário de início</Label>
+                  <Input id="campo-horario-de-inicio-2" type="time" value={form.horarioInicioEnvio}
                     onChange={e => setForm(f => ({ ...f, horarioInicioEnvio: e.target.value }))} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Horário de fim</Label>
-                  <Input type="time" value={form.horarioFimEnvio}
+                  <Label htmlFor="campo-horario-de-fim-2" className="text-xs">Horário de fim</Label>
+                  <Input id="campo-horario-de-fim-2" type="time" value={form.horarioFimEnvio}
                     onChange={e => setForm(f => ({ ...f, horarioFimEnvio: e.target.value }))} />
                 </div>
               </div>
@@ -376,7 +378,7 @@ export default function WhatsAppConfig() {
                           setForm(f => ({ ...f, diasSemana: novos.sort().join(",") }));
                         }}
                         className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
-                          ativo ? "bg-green-500 text-white border-green-500" : "bg-background border-border text-muted-foreground"
+                          ativo ? "bg-green-700 text-white border-green-500" : "bg-background border-border text-muted-foreground"
                         }`}>
                         {d.l}
                       </button>

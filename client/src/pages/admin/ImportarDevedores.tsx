@@ -240,7 +240,7 @@ export default function ImportarDevedores() {
         </CardHeader>
         <CardContent>
           <Select value={condominioId.toString()} onValueChange={(v) => setCondominioId(Number(v))}>
-            <SelectTrigger className="w-full">
+            <SelectTrigger className="w-full" aria-label="Condomínio de destino">
               <SelectValue placeholder="Selecione um condomínio" />
             </SelectTrigger>
             <SelectContent>
@@ -268,6 +268,7 @@ export default function ImportarDevedores() {
         <CardContent>
           <input
             type="file"
+            aria-label="Planilha de devedores (.xlsx ou .xls)"
             accept=".xlsx,.xls"
             onChange={handleFileChange}
             disabled={!condominioId || processarPlanilhaMutation.isPending}
@@ -330,7 +331,7 @@ export default function ImportarDevedores() {
               ).map((grupo, idx) => (
                 <li key={idx}>
                   <strong>{grupo.campo}</strong>: {grupo.mensagem}
-                  <span className="ml-1 text-xs text-amber-600">
+                  <span className="ml-1 text-xs text-amber-700">
                     (linhas: {grupo.linhas.slice(0, 5).join(", ")}{grupo.linhas.length > 5 ? ` +${grupo.linhas.length - 5}` : ""})
                   </span>
                 </li>

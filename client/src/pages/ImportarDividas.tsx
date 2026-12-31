@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { mensagemDeErro } from "@/lib/mensagemDeErro";
+import { toast } from "sonner";
 import { useParams, useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
@@ -25,7 +27,7 @@ export default function ImportarDividas() {
     if (selectedFile) {
       // Validar extensão
       if (!selectedFile.name.endsWith(".xlsx") && !selectedFile.name.endsWith(".xls")) {
-        alert("Arquivo inválido. Por favor, selecione um arquivo Excel (.xlsx ou .xls)");
+        toast.error("Selecione uma planilha do Excel (.xlsx ou .xls).");
         return;
       }
       setFile(selectedFile);
@@ -51,13 +53,13 @@ export default function ImportarDividas() {
           });
           
           if (result.success) {
-            alert(`Importação concluída! ${result.imported} cobrança(s) importada(s) com sucesso.`);
+            toast.success(`Importação concluída: ${result.imported} cobrança(s) importada(s).`);
             navigate(`/devedores/${devedorId}/detalhes`);
           } else {
-            alert(`Importação concluída com erros: ${result.imported} cobrança(s) importada(s). ${result.errors.length} erro(s) encontrado(s).`);
+            toast.warning(`Importação concluída com erros: ${result.imported} cobrança(s) importada(s) e ${result.errors.length} linha(s) com erro.`);
           }
         } catch (error: any) {
-          alert(`Erro na importação: ${error.message || "Ocorreu um erro ao processar a planilha"}`);
+          toast.error(mensagemDeErro(error, "Não foi possível processar a planilha."));
         } finally {
           setUploading(false);
         }
@@ -65,7 +67,7 @@ export default function ImportarDividas() {
       
       reader.readAsDataURL(file);
     } catch (error: any) {
-      alert(`Erro ao ler arquivo: ${error.message}`);
+      toast.error("Não foi possível ler o arquivo. Confira se é uma planilha válida.");
       setUploading(false);
     }
   };
@@ -204,6 +206,7 @@ export default function ImportarDividas() {
             <div>
               <Input
                 type="file"
+                aria-label="Planilha de dívidas (.xlsx ou .xls)"
                 accept=".xlsx,.xls"
                 onChange={handleFileChange}
                 disabled={uploading}

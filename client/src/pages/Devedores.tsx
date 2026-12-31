@@ -212,7 +212,7 @@ export default function Devedores() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <Link href={getDashboardUrl()}>
-                <Button variant="ghost" size="icon">
+                <Button aria-label="Voltar" variant="ghost" size="icon">
                   <ArrowLeft className="h-5 w-5" />
                 </Button>
               </Link>
@@ -230,7 +230,7 @@ export default function Devedores() {
       </header>
 
       {/* Main Content */}
-      <main className="container mx-auto px-4 py-8">
+      <div className="container mx-auto px-4 py-8">
         <Card>
           <CardHeader>
             {/* Toggle de visão */}
@@ -375,8 +375,9 @@ export default function Devedores() {
                       <TableRow>
                         <TableHead>Nome</TableHead>
                         <TableHead>Unidade</TableHead>
-                        <TableHead>Bloco</TableHead>
-                        <TableHead>Contato</TableHead>
+                        {/* Abaixo de 1280 px (tablet grande) Bloco e Contato entram nas colunas ao lado, para as ações caberem na tela. */}
+                        <TableHead className="hidden xl:table-cell">Bloco</TableHead>
+                        <TableHead className="hidden xl:table-cell">Contato</TableHead>
                         <TableHead>Valor Devido</TableHead>
                         <TableHead>Prioridade</TableHead>
                         <TableHead>Status</TableHead>
@@ -386,10 +387,16 @@ export default function Devedores() {
                     <TableBody>
                       {paginateItems(filteredDevedores, currentPage, pageSize).map((dev) => (
                         <TableRow key={dev.id}>
-                          <TableCell className="font-medium">{getDevedorIdentificador(dev)}</TableCell>
-                          <TableCell>{dev.unitNumber}</TableCell>
-                          <TableCell>{dev.bloco || "-"}</TableCell>
+                          <TableCell className="font-medium">
+                            {getDevedorIdentificador(dev)}
+                            {dev.phone && <div className="xl:hidden text-xs font-normal text-muted-foreground">{dev.phone}</div>}
+                          </TableCell>
                           <TableCell>
+                            {dev.unitNumber}
+                            {dev.bloco && <span className="xl:hidden text-muted-foreground"> · Bl. {dev.bloco}</span>}
+                          </TableCell>
+                          <TableCell className="hidden xl:table-cell">{dev.bloco || "-"}</TableCell>
+                          <TableCell className="hidden xl:table-cell">
                             <div className="text-sm">
                               {dev.phone && <div>{dev.phone}</div>}
                               {dev.email && <div className="text-muted-foreground text-xs">{dev.email}</div>}
@@ -469,12 +476,13 @@ export default function Devedores() {
                             />
                           )}
                         </TableHead>
+                        {/* Abaixo de 1280 px: descrição, mês e valor original aparecem sob as colunas vizinhas. */}
                         <TableHead>Devedor</TableHead>
-                        <TableHead>Descrição</TableHead>
-                        <TableHead>Mês Ref.</TableHead>
+                        <TableHead className="hidden xl:table-cell">Descrição</TableHead>
+                        <TableHead className="hidden xl:table-cell">Mês Ref.</TableHead>
                         <TableHead>Vencimento</TableHead>
                         <TableHead>Atraso</TableHead>
-                        <TableHead>Valor Original</TableHead>
+                        <TableHead className="hidden xl:table-cell">Valor Original</TableHead>
                         <TableHead>Valor Atualizado</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead className="text-right">Ações</TableHead>
@@ -498,25 +506,33 @@ export default function Devedores() {
                                 />
                               )}
                             </TableCell>
-                            <TableCell className="font-medium">{getDevedorName(cob.devedorId)}</TableCell>
-                            <TableCell>{cob.description || "-"}</TableCell>
-                            <TableCell>{cob.monthReference || "-"}</TableCell>
-                            <TableCell>{formatarDataVencimento(cob.dueDate)}</TableCell>
+                            <TableCell className="font-medium">
+                              {getDevedorName(cob.devedorId)}
+                              {cob.description && <div className="xl:hidden text-xs font-normal text-muted-foreground">{cob.description}</div>}
+                            </TableCell>
+                            <TableCell className="hidden xl:table-cell">{cob.description || "-"}</TableCell>
+                            <TableCell className="hidden xl:table-cell">{cob.monthReference || "-"}</TableCell>
+                            <TableCell>
+                              {formatarDataVencimento(cob.dueDate)}
+                              {cob.monthReference && <div className="xl:hidden text-xs text-muted-foreground">{cob.monthReference}</div>}
+                            </TableCell>
                             <TableCell>
                               {cob.status === "pago" || cob.status === "cancelado" ? (
                                 <span className="text-xs text-muted-foreground">-</span>
                               ) : (
                                 <ReguaAtraso
+                                  className="min-w-[4.5rem] xl:min-w-[7.5rem]"
                                   vencimento={cob.dueDate}
                                   etapa={cob.status === "judicial" ? "juridico" : cob.status === "acordo" || cob.status === "em_acordo" ? "acordo" : undefined}
                                 />
                               )}
                             </TableCell>
-                            <TableCell className="font-semibold">
+                            <TableCell className="hidden xl:table-cell font-semibold">
                               R$ {(cob.amount / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                             </TableCell>
                             <TableCell className="font-bold text-primary">
                               {breakdown ? formatarMoeda(breakdown.valorTotal) : "R$ " + (cob.amount / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                              <div className="xl:hidden text-xs font-normal text-muted-foreground">original R$ {(cob.amount / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
                             </TableCell>
                             <TableCell>{getStatusCobrancaBadge(cob.status)}</TableCell>
                             <TableCell className="text-right">
@@ -575,7 +591,7 @@ export default function Devedores() {
             )}
           </CardContent>
         </Card>
-      </main>
+      </div>
 
       {/* ── Diálogo Alterar Status em Lote ── */}
       <Dialog open={statusLoteOpen} onOpenChange={setStatusLoteOpen}>

@@ -204,7 +204,7 @@ export default function CentralIntimacoes() {
       <Tabs value={statusFiltro} onValueChange={(v) => { setStatusFiltro(v as StatusFiltro); setIntimacaoSelecionadaId(null); }}>
         <TabsList className="mb-4">
           {(Object.keys(STATUS_LABELS) as StatusFiltro[]).map((s) => (
-            <TabsTrigger key={s} value={s} className="gap-1.5">
+            <TabsTrigger aria-controls={undefined} key={s} value={s} className="gap-1.5">
               {STATUS_LABELS[s]}
               {s === "pendente" && (countData ?? 0) > 0 && (
                 <span className="bg-red-500 text-white dark:text-white text-xs rounded-full px-1.5 py-0.5 leading-none">
@@ -328,8 +328,8 @@ export default function CentralIntimacoes() {
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <div className="px-6 pb-2">
-                          <Label className="text-sm">Observações (opcional)</Label>
-                          <Textarea
+                          <Label htmlFor="campo-observacoes-opcional" className="text-sm">Observações (opcional)</Label>
+                          <Textarea id="campo-observacoes-opcional"
                             value={observacoes}
                             onChange={(e) => setObservacoes(e.target.value)}
                             placeholder="Motivo do descarte..."
@@ -363,8 +363,8 @@ export default function CentralIntimacoes() {
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <div className="px-6 pb-2">
-                          <Label className="text-sm">Observações (opcional)</Label>
-                          <Textarea
+                          <Label htmlFor="campo-observacoes-opcional-2" className="text-sm">Observações (opcional)</Label>
+                          <Textarea id="campo-observacoes-opcional-2"
                             value={observacoes}
                             onChange={(e) => setObservacoes(e.target.value)}
                             placeholder="Ações tomadas, prazo gerado, etc..."

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useConfirmar } from "@/components/ConfirmarProvider";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,6 +41,7 @@ interface Props {
 }
 
 export function CustasJudiciais({ devedorId, condominioId }: Props) {
+  const confirmar = useConfirmar();
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({
     descricao: "",
@@ -236,12 +238,12 @@ export function CustasJudiciais({ devedorId, condominioId }: Props) {
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span className="text-sm font-semibold text-red-600">{formatarMoeda(custa.valor)}</span>
-                  <Button
+                  <Button aria-label="Excluir"
                     size="icon"
                     variant="ghost"
                     className="h-7 w-7 text-muted-foreground hover:text-red-600"
-                    onClick={() => {
-                      if (confirm("Remover esta custa judicial?")) {
+                    onClick={async () => {
+                      if (await confirmar({ titulo: "Remover esta custa judicial?", acao: "Remover", destrutivo: true })) {
                         deleteMutation.mutate({ id: custa.id });
                       }
                     }}

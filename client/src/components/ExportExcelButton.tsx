@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { mensagemDeErro } from "@/lib/mensagemDeErro";
+import { toast } from "sonner";
 import { Button } from "./ui/button";
 import { Download, Loader2 } from "lucide-react";
 
@@ -50,7 +52,7 @@ export function ExportExcelButton({
       }
     } catch (error: any) {
       console.error("Erro ao exportar:", error);
-      alert(`Erro ao exportar: ${error.message || "Não foi possível exportar o arquivo."}`);
+      toast.error(mensagemDeErro(error, "Não foi possível exportar o arquivo."));
     } finally {
       setLoading(false);
     }

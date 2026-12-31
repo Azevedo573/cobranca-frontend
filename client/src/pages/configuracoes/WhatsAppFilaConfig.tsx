@@ -110,7 +110,7 @@ export default function WhatsAppFilaConfig() {
               </div>
               <Clock className="h-8 w-8 text-yellow-400" />
             </div>
-            <p className="text-xs text-yellow-600 mt-2">Na fila para envio</p>
+            <p className="text-xs text-yellow-700 mt-2">Na fila para envio</p>
           </CardContent>
         </Card>
 
@@ -142,7 +142,7 @@ export default function WhatsAppFilaConfig() {
               </div>
               <AlertTriangle className="h-8 w-8 text-red-400" />
             </div>
-            <p className="text-xs text-red-600 mt-2">Falha no envio</p>
+            <p className="text-xs text-red-700 mt-2">Falha no envio</p>
           </CardContent>
         </Card>
 
@@ -157,7 +157,7 @@ export default function WhatsAppFilaConfig() {
               </div>
               <CheckCircle2 className="h-8 w-8 text-green-400" />
             </div>
-            <p className="text-xs text-green-600 mt-2">Histórico completo</p>
+            <p className="text-xs text-green-700 mt-2">Histórico completo</p>
           </CardContent>
         </Card>
       </div>

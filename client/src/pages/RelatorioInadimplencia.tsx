@@ -341,9 +341,9 @@ export default function RelatorioInadimplencia() {
             {/* Linha 1: Condomínio + Unidade + Categoria */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="space-y-1">
-                <Label className="text-xs font-medium">1. Condomínio *</Label>
+                <Label htmlFor="campo-condominio" className="text-xs font-medium">1. Condomínio *</Label>
                 <Select value={condominioId} onValueChange={v => { setCondominioId(v); setDevedorId(""); }}>
-                  <SelectTrigger className="h-9">
+                  <SelectTrigger id="campo-condominio" className="h-9">
                     <SelectValue placeholder="Selecionar condomínio..." />
                   </SelectTrigger>
                   <SelectContent>
@@ -356,9 +356,9 @@ export default function RelatorioInadimplencia() {
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs font-medium">2. Unidade</Label>
+                <Label htmlFor="campo-unidade" className="text-xs font-medium">2. Unidade</Label>
                 <Select value={devedorId} onValueChange={setDevedorId} disabled={!condominioIdNum}>
-                  <SelectTrigger className="h-9">
+                  <SelectTrigger id="campo-unidade" className="h-9">
                     <SelectValue placeholder={condominioIdNum ? "Todas as unidades" : "Selecione um condomínio"} />
                   </SelectTrigger>
                   <SelectContent>
@@ -373,9 +373,9 @@ export default function RelatorioInadimplencia() {
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs font-medium">6. Categoria</Label>
+                <Label htmlFor="campo-categoria" className="text-xs font-medium">6. Categoria</Label>
                 <Select value={categoria} onValueChange={v => setCategoria(v as any)}>
-                  <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="campo-categoria" className="h-9"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="todos">Todos (Padrão + Ajuizados)</SelectItem>
                     <SelectItem value="padrao">Somente Padrão</SelectItem>
@@ -388,16 +388,16 @@ export default function RelatorioInadimplencia() {
             {/* Linha 2: Período + Atualização */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="space-y-1">
-                <Label className="text-xs font-medium">3. Período — Início do vencimento</Label>
-                <Input type="date" value={dataInicio} onChange={e => setDataInicio(e.target.value)} className="h-9" />
+                <Label htmlFor="campo-periodo-inicio-do-vencimento" className="text-xs font-medium">3. Período — Início do vencimento</Label>
+                <Input id="campo-periodo-inicio-do-vencimento" type="date" value={dataInicio} onChange={e => setDataInicio(e.target.value)} className="h-9" />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-medium">3. Período — Fim do vencimento</Label>
-                <Input type="date" value={dataFim} onChange={e => setDataFim(e.target.value)} className="h-9" />
+                <Label htmlFor="campo-periodo-fim-do-vencimento" className="text-xs font-medium">3. Período — Fim do vencimento</Label>
+                <Input id="campo-periodo-fim-do-vencimento" type="date" value={dataFim} onChange={e => setDataFim(e.target.value)} className="h-9" />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-medium">4. Atualizado até *</Label>
-                <Input type="date" value={atualizadoAte} onChange={e => setAtualizadoAte(e.target.value)} className="h-9" />
+                <Label htmlFor="campo-atualizado-ate" className="text-xs font-medium">4. Atualizado até *</Label>
+                <Input id="campo-atualizado-ate" type="date" value={atualizadoAte} onChange={e => setAtualizadoAte(e.target.value)} className="h-9" />
                 <p className="text-[10px] text-muted-foreground">Data base para cálculo de juros, multa e correção</p>
               </div>
             </div>
@@ -587,9 +587,9 @@ export default function RelatorioInadimplencia() {
                               </span>
                             </TableCell>
                             <TableCell className="text-xs text-right">{fmtBRL(r.valorOriginal ?? 0)}</TableCell>
-                            <TableCell className="text-xs text-right text-orange-600">{fmtBRL(r.juros)}</TableCell>
-                            <TableCell className="text-xs text-right text-orange-600">{fmtBRL(r.multa)}</TableCell>
-                            <TableCell className="text-xs text-right text-orange-600">{fmtBRL(r.correcao)}</TableCell>
+                            <TableCell className="text-xs text-right text-orange-700">{fmtBRL(r.juros)}</TableCell>
+                            <TableCell className="text-xs text-right text-orange-700">{fmtBRL(r.multa)}</TableCell>
+                            <TableCell className="text-xs text-right text-orange-700">{fmtBRL(r.correcao)}</TableCell>
                             <TableCell className="text-xs text-right text-blue-600">{fmtBRL(r.honorarios)}</TableCell>
                             <TableCell className="text-xs text-right">{fmtBRL(r.custas + r.custasGlobais)}</TableCell>
                             <TableCell className="text-xs text-right">{fmtBRL(r.outrasDespesas)}</TableCell>
@@ -607,9 +607,9 @@ export default function RelatorioInadimplencia() {
                     <TableRow className="bg-yellow-50 border-t-2 font-bold">
                       <TableCell colSpan={5} className="text-xs font-bold">TOTAL GERAL</TableCell>
                       <TableCell className="text-xs text-right font-bold">{fmtBRL(dadosInad.totais.totalValorOriginal)}</TableCell>
-                      <TableCell className="text-xs text-right font-bold text-orange-600">{fmtBRL(dadosInad.totais.totalJuros)}</TableCell>
-                      <TableCell className="text-xs text-right font-bold text-orange-600">{fmtBRL(dadosInad.totais.totalMulta)}</TableCell>
-                      <TableCell className="text-xs text-right font-bold text-orange-600">{fmtBRL(dadosInad.totais.totalCorrecao)}</TableCell>
+                      <TableCell className="text-xs text-right font-bold text-orange-700">{fmtBRL(dadosInad.totais.totalJuros)}</TableCell>
+                      <TableCell className="text-xs text-right font-bold text-orange-700">{fmtBRL(dadosInad.totais.totalMulta)}</TableCell>
+                      <TableCell className="text-xs text-right font-bold text-orange-700">{fmtBRL(dadosInad.totais.totalCorrecao)}</TableCell>
                       <TableCell className="text-xs text-right font-bold text-blue-600">{fmtBRL(dadosInad.totais.totalHonorarios)}</TableCell>
                       <TableCell className="text-xs text-right font-bold">{fmtBRL(dadosInad.totais.totalCustas)}</TableCell>
                       <TableCell className="text-xs text-right font-bold">{fmtBRL(dadosInad.totais.totalOutras)}</TableCell>

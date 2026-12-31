@@ -217,7 +217,7 @@ export default function HistoricoImportacoes() {
                           </span>
                           {item.urlArquivo && (
                             <a href={item.urlArquivo} target="_blank" rel="noopener noreferrer">
-                              <Button variant="ghost" size="icon" className="h-6 w-6">
+                              <Button aria-label="Baixar" variant="ghost" size="icon" className="h-6 w-6">
                                 <Download className="h-3 w-3" />
                               </Button>
                             </a>
@@ -310,7 +310,7 @@ export default function HistoricoImportacoes() {
             )}
 
             {!effectiveCondominioId && (
-              <div className="flex items-center gap-2 text-amber-600 bg-amber-50 rounded p-3 text-sm">
+              <div className="flex items-center gap-2 text-amber-700 bg-amber-50 rounded p-3 text-sm">
                 <AlertTriangle className="h-4 w-4 flex-shrink-0" />
                 <span>Selecione um condomínio antes de prosseguir</span>
               </div>

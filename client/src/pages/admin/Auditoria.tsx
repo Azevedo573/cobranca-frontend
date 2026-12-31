@@ -280,7 +280,7 @@ export default function Auditoria() {
                 onKeyDown={e => e.key === "Enter" && handleSearch()}
                 className="flex-1"
               />
-              <Button size="sm" onClick={handleSearch}>
+              <Button aria-label="Buscar" size="sm" onClick={handleSearch}>
                 <Search className="w-4 h-4" />
               </Button>
             </div>
@@ -369,7 +369,7 @@ export default function Auditoria() {
                     <TableHead>IP</TableHead>
                     <TableHead>Severidade</TableHead>
                     <TableHead>Resultado</TableHead>
-                    <TableHead className="w-12"></TableHead>
+                    <TableHead className="w-12"><span className="sr-only">Ações</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -408,7 +408,7 @@ export default function Auditoria() {
                         </TableCell>
                         <TableCell>
                           {log.success ? (
-                            <span className="inline-flex items-center gap-1 text-xs text-green-600 dark:text-green-400">
+                            <span className="inline-flex items-center gap-1 text-xs text-green-700 dark:text-green-400">
                               <CheckCircle className="w-3.5 h-3.5" /> OK
                             </span>
                           ) : (
@@ -418,7 +418,7 @@ export default function Auditoria() {
                           )}
                         </TableCell>
                         <TableCell>
-                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={e => { e.stopPropagation(); setSelectedLog(log); }}>
+                          <Button aria-label="Ver detalhes" variant="ghost" size="icon" className="h-7 w-7" onClick={e => { e.stopPropagation(); setSelectedLog(log); }}>
                             <Eye className="w-3.5 h-3.5" />
                           </Button>
                         </TableCell>

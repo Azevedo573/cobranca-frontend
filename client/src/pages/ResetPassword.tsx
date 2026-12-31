@@ -237,7 +237,7 @@ export default function ResetPassword() {
                   ].map(({ key, label }) => {
                     const ok = strength.checks[key as keyof typeof strength.checks];
                     return (
-                      <li key={key} className={`flex items-center gap-2 text-xs transition-colors ${ok ? "text-green-600 dark:text-green-400" : "text-muted-foreground"}`}>
+                      <li key={key} className={`flex items-center gap-2 text-xs transition-colors ${ok ? "text-green-700 dark:text-green-400" : "text-muted-foreground"}`}>
                         {ok ? (
                           <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                         ) : (
@@ -284,12 +284,12 @@ export default function ResetPassword() {
                   </button>
                 </div>
                 {passwordsMismatch && (
-                  <p className="text-xs text-red-500 flex items-center gap-1">
+                  <p className="text-xs text-red-600 flex items-center gap-1">
                     <XCircle className="h-3.5 w-3.5" /> As senhas não coincidem
                   </p>
                 )}
                 {passwordsMatch && (
-                  <p className="text-xs text-green-600 dark:text-green-400 flex items-center gap-1">
+                  <p className="text-xs text-green-700 dark:text-green-400 flex items-center gap-1">
                     <CheckCircle2 className="h-3.5 w-3.5" /> As senhas coincidem
                   </p>
                 )}
