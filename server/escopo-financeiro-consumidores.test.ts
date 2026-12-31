@@ -192,8 +192,10 @@ describe("escopo financeiro — consumidores reais com ORM mockado", () => {
   it("quebra autorizada sem pagamento mantém reativação e cancelamento", async () => {
     const result = await appRouter.createCaller(context()).acordos.quebrarAcordo({ acordoId: 1000 });
     expect(result).toMatchObject({ caso: 1, novoStatus: "cancelado", valorJaPago: 0, cobrancasReativadas: 1, parcelasCanceladas: 1 });
-    expect(mutations[0]).toMatchObject({ table: "cobrancas", data: { status: "em_cobranca" } });
-    expect(mutations[1]).toMatchObject({ table: "parcelasAcordo", data: { status: "cancelado" } });
+    // Ajuizadas voltam para "judicial"; as demais, para "em_cobranca".
+    expect(mutations[0]).toMatchObject({ table: "cobrancas", data: { status: "judicial" } });
+    expect(mutations[1]).toMatchObject({ table: "cobrancas", data: { status: "em_cobranca" } });
+    expect(mutations[2]).toMatchObject({ table: "parcelasAcordo", data: { status: "cancelado" } });
     expect(mutations.find(m => m.table === "custasJudiciais")).toMatchObject({ data: { acordoId: null } });
     expect(f.transaction).toHaveBeenCalledTimes(1);
   });
@@ -202,7 +204,7 @@ describe("escopo financeiro — consumidores reais com ORM mockado", () => {
     tables.parcelasAcordo.push({ id: 4, acordoId: 1000, amount: 7000, status: "pendente", dueDate: now });
     const result = await appRouter.createCaller(context()).acordos.quebrarAcordo({ acordoId: 1000 });
     expect(result).toMatchObject({ caso: 2, novoStatus: "inadimplente", valorJaPago: 3000, parcelasCanceladas: 1 });
-    expect(mutations[0]).toMatchObject({ table: "cobrancas", data: { status: "em_cobranca" } });
+    expect(mutations.filter(m => m.table === "cobrancas").map(m => m.data.status)).toEqual(["judicial", "em_cobranca"]);
     expect(mutations.filter(m => m.table === "cobrancas").every(m => !("amount" in m.data))).toBe(true);
     expect(tables.cobrancas.find(c => c.id === 100)?.amount).toBe(10000);
   });

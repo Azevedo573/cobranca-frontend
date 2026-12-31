@@ -1520,16 +1520,39 @@ export const appRouter = router({
         outrasDespesasValor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
         taxaCobrancaValor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
         creditoAnteriorValor: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+        // Desconto no valor original aprovado em assembleia: data e ata em PDF (base64, até 10 MB).
+        descontoAssembleia: z.object({
+          data: z.date(),
+          ataBase64: z.string().min(1).max(14_000_000),
+          ataNome: z.string().min(1).max(200),
+        }).optional(),
       }).optional(),
     })).mutation(async ({ input, ctx }) => {
       await (await import("./escopo-financeiro")).preflightCriacaoAcordoFinanceiro(ctx.user, input);
-      const { criarAcordoTransacional } = await import("./criar-acordo");
+      const { criarAcordoTransacional, validarNovoAcordo } = await import("./criar-acordo");
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Banco indisponível." });
+      const { descontoAssembleia, ...composicaoBase } = input.composicao ?? {};
+      let assembleia: { data: Date; ataUrl: string } | undefined;
+      if (input.composicao && descontoAssembleia) {
+        const ata = Buffer.from(descontoAssembleia.ataBase64, "base64");
+        if (ata.length > 10 * 1024 * 1024) throw new TRPCError({ code: "BAD_REQUEST", message: "A ata da assembleia passa de 10 MB." });
+        if (ata.subarray(0, 5).toString("latin1") !== "%PDF-") throw new TRPCError({ code: "BAD_REQUEST", message: "A ata da assembleia precisa ser um arquivo PDF." });
+        // Regras conferidas antes de guardar o arquivo (sem ata órfã por desconto recusado).
+        validarNovoAcordo({ ...input, composicao: { ...(composicaoBase as NonNullable<typeof input.composicao>), descontoAssembleia: { data: descontoAssembleia.data, ataUrl: "pendente" } } });
+        const { storagePut } = await import("./storage");
+        const sufixo = Math.random().toString(36).slice(2, 10);
+        const { url } = await storagePut(`condominios/${input.condominioId}/atas-assembleia/devedor-${input.devedorId}-${Date.now()}-${sufixo}.pdf`, ata, "application/pdf");
+        assembleia = { data: descontoAssembleia.data, ataUrl: url };
+      }
+      const dadosAcordo = {
+        ...input,
+        composicao: input.composicao ? { ...(composicaoBase as NonNullable<typeof input.composicao>), descontoAssembleia: assembleia } : undefined,
+      };
       // Tudo ou nada: acordo, parcelas, vínculos, status das cobranças, custas,
       // consolidação e reserva de nosso número na mesma transação.
-      const { acordoId, custasVinculadas, creditoAnterior } = await criarAcordoTransacional(db, input);
-      await logAudit(ctx, { action: "create", entity: "acordo", entityId: String(acordoId), condominioId: input.condominioId, afterData: { devedorId: input.devedorId, totalAmount: input.totalAmount, agreedAmount: input.agreedAmount, installments: input.installments, custasVinculadas, ...(creditoAnterior.valor ? { creditoAnterior } : {}), ...(input.acordoOrigemId ? { acordoOrigemId: input.acordoOrigemId } : {}), ...(input.composicao ? { composicao: input.composicao } : {}) }, severity: "info" });
+      const { acordoId, custasVinculadas, creditoAnterior } = await criarAcordoTransacional(db, dadosAcordo);
+      await logAudit(ctx, { action: "create", entity: "acordo", entityId: String(acordoId), condominioId: input.condominioId, afterData: { devedorId: input.devedorId, totalAmount: (await import("./criar-acordo")).valorOriginalDoAcordo(dadosAcordo), agreedAmount: input.agreedAmount, installments: input.installments, custasVinculadas, ...(creditoAnterior.valor ? { creditoAnterior } : {}), ...(input.acordoOrigemId ? { acordoOrigemId: input.acordoOrigemId } : {}), ...(dadosAcordo.composicao ? { composicao: dadosAcordo.composicao } : {}) }, severity: "info" });
       return { success: true, acordoId };
     }),
     /** Valor já pago em acordo quebrado destas dívidas (vira crédito no novo acordo). */
@@ -1608,6 +1631,7 @@ export const appRouter = router({
             outrasDespesasValor: acordo.outrasDespesasValor,
             taxaCobrancaValor: acordo.taxaCobrancaValor,
             creditoAnteriorValor: acordo.creditoAnteriorValor,
+            descontoAssembleiaData: acordo.descontoAssembleiaData,
           },
           condominio: { name: condominio.name, cnpj: condominio.cnpj },
           devedor: {

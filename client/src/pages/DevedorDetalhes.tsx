@@ -32,7 +32,6 @@ import { formatarDataVencimento } from "@/lib/dateUtils";
 import { agruparParcelasPorAcordo } from "@/lib/resumoAcordos";
 import { formatarMoeda, type TaxasCondominio } from "../../../shared/calculos";
 import { useCalculoValorDevido } from "@/hooks/useCorrecaoIndice";
-import { SimuladorAcordoMultiplo } from "@/components/SimuladorAcordoMultiplo";
 import { DashboardDevedorMetricas } from "@/components/DashboardDevedorMetricas";
 import { HistoricoDevedor } from "@/components/cobranca/HistoricoDevedor";
 import { AcordosDevedor } from "@/components/AcordosDevedor";
@@ -1287,6 +1286,9 @@ function CobrancasTabela({
                           em_cobranca: "Em Cobrança",
                           em_acordo: "Em Acordo",
                           acordo: "Acordo",
+                          judicial: "Judicial",
+                          em_negociacao: "Em negociação",
+                          suspenso: "Suspenso",
                         };
                         const temSnapshot = isParcela && cob.snapshotPrincipal != null;
                         return (
@@ -1309,6 +1311,9 @@ function CobrancasTabela({
                               <div className="flex items-center gap-1.5">
                                 {isParcela && <Handshake className="h-3.5 w-3.5 text-st-acordo shrink-0" />}
                                 <span>{descricao}</span>
+                                {!isParcela && cob.ajuizada && cob.status !== "judicial" && (
+                                  <Badge variant="outline" className="h-4 px-1 text-[10px] border-amber-600 text-amber-800">Judicial</Badge>
+                                )}
                                 {temSnapshot && (
                                   <button
                                     onClick={() => toggleBreakdown(cob.id)}

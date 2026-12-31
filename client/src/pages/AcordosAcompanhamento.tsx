@@ -188,7 +188,7 @@ export default function AcordosAcompanhamento() {
                 <thead>
                   <tr className="border-b">
                     <th className="text-left p-3">Devedor</th>
-                    <th className="text-left p-3">Valor Total</th>
+                    <th className="text-left p-3">Valor original</th>
                     <th className="text-left p-3">Valor Acordado</th>
                     <th className="text-left p-3">Valor Pago</th>
                     <th className="text-left p-3">Parcelas</th>

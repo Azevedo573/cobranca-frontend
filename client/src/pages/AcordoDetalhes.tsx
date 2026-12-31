@@ -325,7 +325,7 @@ export default function AcordoDetalhes() {
                 <p className="font-semibold text-lg">Devedor ID: {acordo.devedorId}</p>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground mb-1">Valor Original</p>
+                <p className="text-sm text-muted-foreground mb-1" title="Total atualizado das dívidas na formalização, sem desconto">Valor original</p>
                 <p className="font-semibold text-lg text-red-600">
                   {formatCurrency(acordo.totalAmount)}
                 </p>
@@ -353,6 +353,19 @@ export default function AcordoDetalhes() {
                 <div>
                   <p className="text-sm text-muted-foreground mb-1">Já pago em acordo anterior</p>
                   <p className="font-semibold text-lg">{formatCurrency(acordo.creditoAnteriorValor ?? 0)}</p>
+                </div>
+              )}
+              {acordo.descontoAssembleiaData && (
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">Desconto aprovado em assembleia</p>
+                  <p className="font-semibold text-lg">
+                    {new Date(acordo.descontoAssembleiaData).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
+                  </p>
+                  {acordo.descontoAssembleiaAtaUrl && (
+                    <a href={acordo.descontoAssembleiaAtaUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">
+                      Ver ata (PDF)
+                    </a>
+                  )}
                 </div>
               )}
               {acordo.descontoValor != null && ((acordo.custasAvulsasValor ?? 0) + (acordo.outrasDespesasValor ?? 0) + (acordo.taxaCobrancaValor ?? 0)) > 0 && (

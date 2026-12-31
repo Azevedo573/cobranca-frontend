@@ -263,7 +263,7 @@ export default function Acordos() {
                       <TableHeader>
                         <TableRow>
                           <TableHead>Devedor</TableHead>
-                          <TableHead>Valor Total</TableHead>
+                          <TableHead>Valor original</TableHead>
                           <TableHead>Valor Acordado</TableHead>
                           <TableHead>Valor Pago</TableHead>
                           <TableHead>Parcelas</TableHead>

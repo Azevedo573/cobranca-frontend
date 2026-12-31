@@ -46,6 +46,7 @@ export interface PlanoCompletoAcordoPdfInput {
     outrasDespesasValor?: number | null;
     taxaCobrancaValor?: number | null;
     creditoAnteriorValor?: number | null;
+    descontoAssembleiaData?: Date | null;
   };
   condominio: {
     name: string;
@@ -403,7 +404,7 @@ export async function gerarPlanoCompletoAcordoPDF(input: PlanoCompletoAcordoPdfI
       "Composição financeira — continuação", COR_MUTED);
     const composicao = composicaoRegistrada(input.acordo);
     if (composicao) {
-      escreverTexto(`Ajustes registrados na negociação: desconto concedido ${formatarBRL(composicao.descontoValor)} · custas avulsas ${formatarBRL(composicao.custasAvulsasValor)} · outras despesas ${formatarBRL(composicao.outrasDespesasValor)} · taxa de cobrança ${formatarBRL(composicao.taxaCobrancaValor)}${(composicao.creditoAnteriorValor ?? 0) > 0 ? ` · valor já pago em acordo anterior ${formatarBRL(composicao.creditoAnteriorValor ?? 0)}` : ""}.`,
+      escreverTexto(`Ajustes registrados na negociação: desconto concedido ${formatarBRL(composicao.descontoValor)} · custas avulsas ${formatarBRL(composicao.custasAvulsasValor)} · outras despesas ${formatarBRL(composicao.outrasDespesasValor)} · taxa de cobrança ${formatarBRL(composicao.taxaCobrancaValor)}${(composicao.creditoAnteriorValor ?? 0) > 0 ? ` · valor já pago em acordo anterior ${formatarBRL(composicao.creditoAnteriorValor ?? 0)}` : ""}${input.acordo.descontoAssembleiaData ? ` · desconto no valor original aprovado em assembleia de ${new Date(input.acordo.descontoAssembleiaData).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : ""}.`,
         "Composição financeira — continuação", COR_TEXTO, true);
       const linha = textoComposicaoAcordo({ baseTitulos: origem?.totalFechamento ?? null, totalNegociado: input.acordo.agreedAmount, composicao });
       if (linha) escreverTexto(linha, "Composição financeira — continuação", COR_MUTED);

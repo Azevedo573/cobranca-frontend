@@ -78,7 +78,7 @@ export function HistoricoConsolidacoes({ acordoId }: HistoricoConsolidacoesProps
                 </div>
                 <div className="grid grid-cols-2 gap-4 text-sm">
                   <div>
-                    <span className="text-muted-foreground">Valor Total:</span>
+                    <span className="text-muted-foreground">Valor original:</span>
                     <span className="ml-2 font-medium">
                       R$ {(acordo.totalAmount / 100).toFixed(2)}
                     </span>

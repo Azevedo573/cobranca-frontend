@@ -154,6 +154,9 @@ export const cobrancas = mysqlTable("cobrancas", {
   dueDate: timestamp("dueDate"),
   monthReference: varchar("monthReference", { length: 20 }),
   status: mysqlEnum("status", ["pendente", "em_cobranca", "pago", "acordo", "em_acordo", "acordo_atrasado", "em_negociacao", "suspenso", "judicial", "cancelado"]).default("pendente").notNull(),
+  // Etiqueta "Judicial": a dívida foi ajuizada. Continua marcada quando entra em acordo
+  // (status em_acordo) e faz a quebra devolvê-la a "judicial", não a "em_cobranca".
+  ajuizada: boolean("ajuizada").default(false).notNull(),
   paidAt: timestamp("paidAt"),
   paidAmount: int("paidAmount"),
   nossoNumero: varchar("nossoNumero", { length: 30 }), // Número do boleto/título para CNAB
@@ -211,6 +214,9 @@ export const acordos = mysqlTable("acordos", {
   // de honorários contida nele; abatidos do total e dos honorários deste acordo.
   creditoAnteriorValor: int("creditoAnteriorValor"),
   creditoAnteriorHonorarios: int("creditoAnteriorHonorarios"),
+  // Desconto sobre o valor original só com aprovação da assembleia: data e ata (PDF).
+  descontoAssembleiaData: timestamp("descontoAssembleiaData"),
+  descontoAssembleiaAtaUrl: text("descontoAssembleiaAtaUrl"),
   notes: text("notes"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
