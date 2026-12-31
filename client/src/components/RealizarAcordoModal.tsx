@@ -35,6 +35,7 @@ import { BTGEnviarParcelasAcordoModal } from "@/components/BTGEnviarParcelasAcor
 import { calcularPlanoAcordo, entradaEmCentavos, formatarMoedaAcordo, frequenciaDoPlano, problemaDoPlano } from "@/../../shared/calculos-acordo";
 import { criarSnapshotBaseAcordo, valoresBaseDosTitulos } from "@/../../shared/snapshot-acordo";
 import { calcularComposicaoAcordo } from "@/../../shared/composicao-acordo";
+import { baseDoDesconto, descontoPedido, dividaAjuizada, problemaDoDesconto, STATUS_COBRANCA_ACORDAVEL } from "@/../../shared/desconto-acordo";
 import { format } from "date-fns";
 import { formatarDataVencimento } from "@/lib/dateUtils";
 import { Link } from "wouter";
@@ -48,6 +49,7 @@ interface CobrancaInput {
   dueDate: Date | null;
   monthReference: string | null;
   status: string;
+  ajuizada?: boolean | number | null;
   breakdown?: {
     valorOriginal: number;
     juros: number;
@@ -116,15 +118,31 @@ export function RealizarAcordoModal({
 
   const [descontoPct, setDescontoPct] = useState("0.0000");
   const [descontoRS, setDescontoRS] = useState("0.00");
+  // Desconto no valor original só com aprovação da assembleia (data + ata em PDF).
+  const [aprovadoAssembleia, setAprovadoAssembleia] = useState(false);
+  const [dataAssembleia, setDataAssembleia] = useState("");
+  const [ataAssembleia, setAtaAssembleia] = useState<File | null>(null);
 
   // ── Seleção de cobranças ───────────────────────────────────────────────────
+  // Dívidas ajuizadas entram, com a etiqueta "Judicial", mas não vêm marcadas.
+  const acordavel = (c: CobrancaInput) => (STATUS_COBRANCA_ACORDAVEL as readonly string[]).includes(c.status);
+  const [filtroJudicial, setFiltroJudicial] = useState<"todas" | "sem" | "so">("todas");
   const cobrancasDisponiveis = useMemo(
-    () => cobrancas.filter((c) => c.status === "pendente" || c.status === "em_cobranca"),
-    [cobrancas]
+    () => cobrancas.filter((c) => acordavel(c) && (
+      filtroJudicial === "todas" || (filtroJudicial === "so") === dividaAjuizada(c))),
+    [cobrancas, filtroJudicial]
   );
   const [selecionadas, setSelecionadas] = useState<Set<number>>(
-    () => new Set(cobrancas.filter((c) => c.status === "pendente" || c.status === "em_cobranca").map((c) => c.id))
+    () => new Set(cobrancas.filter((c) => acordavel(c) && !dividaAjuizada(c)).map((c) => c.id))
   );
+  const mudarFiltroJudicial = (v: "todas" | "sem" | "so") => {
+    setFiltroJudicial(v);
+    // O que some da lista também sai da seleção.
+    setSelecionadas((prev) => new Set(Array.from(prev).filter((id) => {
+      const c = cobrancas.find((x) => x.id === id);
+      return !!c && (v === "todas" || (v === "so") === dividaAjuizada(c));
+    })));
+  };
 
   const toggleCobranca = (id: number) => {
     setSelecionadas((prev) => {
@@ -178,6 +196,7 @@ export function RealizarAcordoModal({
 
       return {
         id: c.id,
+        ajuizada: dividaAjuizada(c),
         titulo: c.description || c.monthReference || tipoLabel[c.tipoCobranca] || c.tipoCobranca,
         tipoNeg: "-",
         indiceCM: "IPCA",
@@ -211,13 +230,19 @@ export function RealizarAcordoModal({
     };
   }, [titulos, selecionadas]);
 
-  // Desconto global — aplicado sobre o total dos títulos selecionados + honorários
-  const descontoGlobalBruto = useMemo(() => {
+  // Desconto: só sobre juros, multa e correção (honorários nunca); sobre o valor original
+  // apenas com aprovação da assembleia. Mesmas partes em centavos que o servidor confere.
+  const partesDesconto = useMemo(() => {
+    const v = valoresBaseDosTitulos(titulos.filter((t) => selecionadas.has(t.id)));
+    return { principal: v.principal, juros: v.juros, multa: v.multa, correcao: v.correcao };
+  }, [titulos, selecionadas]);
+  const baseDescontoCentavos = baseDoDesconto(partesDesconto, aprovadoAssembleia);
+  const descontoCentavos = useMemo(() => {
     const parseDecimal = (v: string) => parseFloat((v || "0").replace(/,/g, "."));
-    const pct = parseDecimal(descontoPct);
-    const rs = parseDecimal(descontoRS);
-    return (pct / 100) * totais.total + rs;
-  }, [descontoPct, descontoRS, totais.total]);
+    return descontoPedido(baseDescontoCentavos, parseDecimal(descontoPct), Math.round(parseDecimal(descontoRS) * 100));
+  }, [descontoPct, descontoRS, baseDescontoCentavos]);
+  const descontoGlobalBruto = descontoCentavos / 100;
+  const problemaDesconto = problemaDoDesconto(descontoCentavos, partesDesconto, aprovadoAssembleia);
 
   // Base dos títulos em centavos: o mesmo valor gravado no snapshot das parcelas.
   const baseTitulosCentavos = useMemo(
@@ -352,7 +377,7 @@ export function RealizarAcordoModal({
     onError: (e) => toast.error("Erro ao criar acordo: " + e.message),
   });
 
-  const handleCriarAcordo = () => {
+  const handleCriarAcordo = async () => {
     if (selecionadas.size === 0) {
       toast.error("Selecione pelo menos uma cobrança");
       return;
@@ -377,6 +402,20 @@ export function RealizarAcordoModal({
     if (problema) {
       toast.error(problema);
       return;
+    }
+    if (problemaDesconto) {
+      toast.error(problemaDesconto);
+      return;
+    }
+    let descontoAssembleia: { data: Date; ataBase64: string; ataNome: string } | undefined;
+    if (aprovadoAssembleia) {
+      if (!dataAssembleia) { toast.error("Informe a data da assembleia que aprovou o desconto."); return; }
+      if (!ataAssembleia) { toast.error("Anexe a ata da assembleia (PDF)."); return; }
+      if (ataAssembleia.size > 10 * 1024 * 1024) { toast.error("A ata da assembleia passa de 10 MB."); return; }
+      const bytes = new Uint8Array(await ataAssembleia.arrayBuffer());
+      let binario = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) binario += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + 0x8000)));
+      descontoAssembleia = { data: new Date(dataAssembleia + "T12:00:00"), ataBase64: btoa(binario), ataNome: ataAssembleia.name };
     }
     if (temEntrada && entradaEmCentavos(temEntrada, valorEntrada) > 0 && !dataVencimentoEntrada) {
       toast.error("Informe o vencimento da entrada.");
@@ -408,7 +447,8 @@ export function RealizarAcordoModal({
       cobrancaIds: Array.from(selecionadas),
       devedorId,
       condominioId,
-      totalAmount: plano.valorTotal,
+      // Valor original: total atualizado dos títulos, sem desconto (o servidor confere pelo snapshot).
+      totalAmount: composicao.baseTitulos,
       agreedAmount: plano.valorTotal,
       installments: plano.numeroParcelas,
       firstPaymentDate: parcelaEntrada.length
@@ -426,6 +466,7 @@ export function RealizarAcordoModal({
         outrasDespesasValor: composicao.outrasDespesas,
         taxaCobrancaValor: composicao.taxaCobranca,
         creditoAnteriorValor: composicao.creditoAnterior,
+        ...(descontoAssembleia ? { descontoAssembleia } : {}),
       },
       parcelas: [
         ...parcelaEntrada,
@@ -542,17 +583,57 @@ export function RealizarAcordoModal({
                       />
                     </div>
                   </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    Sobre juros, multa e correção{aprovadoAssembleia ? " + valor original" : ""}: até {fmt(baseDescontoCentavos / 100)}. Honorários sem desconto.
+                  </p>
                 </div>
               </div>
+              <div className="flex flex-wrap items-end gap-4 mt-3 pt-3 border-t">
+                <label className="flex items-center gap-2 text-xs cursor-pointer">
+                  <Checkbox checked={aprovadoAssembleia} onCheckedChange={(v) => setAprovadoAssembleia(v === true)} />
+                  Desconto no valor original aprovado em assembleia
+                </label>
+                {aprovadoAssembleia && (
+                  <>
+                    <div>
+                      <Label htmlFor="data-assembleia" className="text-xs">Data da assembleia</Label>
+                      <Input id="data-assembleia" type="date" value={dataAssembleia} max={hoje()}
+                        onChange={(e) => setDataAssembleia(e.target.value)} className="h-8 text-sm mt-1 w-40" />
+                    </div>
+                    <div>
+                      <Label htmlFor="ata-assembleia" className="text-xs">Ata da assembleia (PDF, até 10 MB)</Label>
+                      <Input id="ata-assembleia" type="file" accept="application/pdf,.pdf"
+                        onChange={(e) => setAtaAssembleia(e.target.files?.[0] ?? null)} className="h-8 text-xs mt-1 w-72" />
+                    </div>
+                  </>
+                )}
+              </div>
+              {problemaDesconto && (
+                <p role="alert" className="mt-2 text-xs text-destructive flex items-center gap-1">
+                  <AlertCircle className="h-3.5 w-3.5" />{problemaDesconto}
+                </p>
+              )}
             </div>
 
             {/* ── Tabela de títulos ── */}
             <div>
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-sm font-semibold">Títulos em Aberto</h3>
+                <div className="flex items-center gap-2">
+                <Select value={filtroJudicial} onValueChange={(v) => mudarFiltroJudicial(v as "todas" | "sem" | "so")}>
+                  <SelectTrigger className="h-7 text-xs w-48" aria-label="Filtrar dívidas ajuizadas">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todas">Todas as dívidas</SelectItem>
+                    <SelectItem value="sem">Sem as ajuizadas</SelectItem>
+                    <SelectItem value="so">Só as ajuizadas (Judicial)</SelectItem>
+                  </SelectContent>
+                </Select>
                 <Button variant="outline" size="sm" className="h-7 text-xs" onClick={toggleTodas}>
                   {selecionadas.size === cobrancasDisponiveis.length ? "Desmarcar Todas" : "Selecionar Todas"}
                 </Button>
+                </div>
               </div>
               <div className="border rounded-lg overflow-auto">
                 <table className="w-full text-xs">
@@ -586,7 +667,12 @@ export function RealizarAcordoModal({
                             onClick={(e) => e.stopPropagation()}
                           />
                         </td>
-                        <td className="p-2 font-medium max-w-[120px] truncate">{t.titulo}</td>
+                        <td className="p-2 font-medium max-w-[180px]">
+                          <span className="flex items-center gap-1.5">
+                            <span className="truncate">{t.titulo}</span>
+                            {t.ajuizada && <Badge variant="outline" className="h-4 px-1 text-[10px] border-amber-600 text-amber-800 shrink-0">Judicial</Badge>}
+                          </span>
+                        </td>
                         <td className="p-2 text-muted-foreground">{t.tipoTitulo}</td>
                         <td className="p-2 text-center">{t.vencimento}</td>
                         <td className="p-2 text-center">{t.dias}</td>

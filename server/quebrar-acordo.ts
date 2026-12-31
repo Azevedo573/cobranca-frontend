@@ -118,8 +118,12 @@ export async function quebrarAcordoTransacional(
       // no próximo acordo (shared/credito-acordo.ts), calculado a partir deste acordo.
       await tx.select({ id: cobrancas.id }).from(cobrancas).where(inArray(cobrancas.id, cobrancaIds))
         .orderBy(asc(cobrancas.id)).for("update");
+      // Dívida com etiqueta "Judicial" volta para "judicial"; as demais, para "em_cobranca".
+      const emAcordo = inArray(cobrancas.status, ["em_acordo", "acordo", "acordo_atrasado"] as const);
+      await tx.update(cobrancas).set({ status: "judicial" })
+        .where(and(inArray(cobrancas.id, cobrancaIds), emAcordo, eq(cobrancas.ajuizada, true)));
       await tx.update(cobrancas).set({ status: "em_cobranca" })
-        .where(and(inArray(cobrancas.id, cobrancaIds), inArray(cobrancas.status, ["em_acordo", "acordo", "acordo_atrasado"])));
+        .where(and(inArray(cobrancas.id, cobrancaIds), emAcordo, eq(cobrancas.ajuizada, false)));
     }
 
     // Só parcelas ainda em aberto são canceladas: a condição no WHERE impede

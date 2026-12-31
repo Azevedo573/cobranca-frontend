@@ -12,6 +12,9 @@ import type { getDb } from "./db";
 import { condicaoAcordoVivo } from "./acordo-vivo-sql";
 import { carregarCreditoAnterior } from "./credito-acordo";
 import type { CreditoAnterior } from "../shared/credito-acordo";
+import { STATUS_COBRANCA_ACORDAVEL, problemaDoDesconto } from "../shared/desconto-acordo";
+
+export { STATUS_COBRANCA_ACORDAVEL };
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
@@ -36,6 +39,8 @@ export interface ComposicaoNovoAcordo {
   taxaCobrancaValor: number;
   /** Valor já pago em acordo quebrado das mesmas dívidas, como a tela calculou. */
   creditoAnteriorValor?: number;
+  /** Desconto sobre o valor original aprovado em assembleia (ata já armazenada). */
+  descontoAssembleia?: { data: Date; ataUrl: string };
 }
 
 export interface NovoAcordoInput {
@@ -53,8 +58,6 @@ export interface NovoAcordoInput {
   composicao?: ComposicaoNovoAcordo;
 }
 
-/** Status de cobrança que podem entrar num acordo novo (mesmos que a tela oferece). */
-export const STATUS_COBRANCA_ACORDAVEL = ["pendente", "em_cobranca"] as const;
 
 const inteiroPositivo = (v: unknown) => Number.isSafeInteger(v) && (v as number) > 0;
 const recusar = (message: string) => new TRPCError({ code: "BAD_REQUEST", message });
@@ -87,11 +90,34 @@ export function validarNovoAcordo(input: NovoAcordoInput): void {
     throw recusar(`A soma das parcelas (${(soma / 100).toFixed(2)}) não confere com o total do acordo (${(input.agreedAmount / 100).toFixed(2)}).`);
   }
   if (input.composicao) {
-    const base = input.parcelas.find((p) => p.snapshotValorAtualizado != null)?.snapshotValorAtualizado;
+    const snap = input.parcelas.find((p) => p.snapshotValorAtualizado != null);
+    const base = snap?.snapshotValorAtualizado;
     if (base != null && input.composicao.descontoValor > base) {
       throw recusar("O desconto não pode ser maior que a base dos títulos.");
     }
+    const assembleia = input.composicao.descontoAssembleia;
+    if (assembleia) {
+      if (!(assembleia.data instanceof Date) || Number.isNaN(assembleia.data.getTime())) throw recusar("Informe a data da assembleia que aprovou o desconto.");
+      if (assembleia.data.getTime() > Date.now() + 24 * 3600_000) throw recusar("A data da assembleia não pode ser futura.");
+      if (!assembleia.ataUrl) throw recusar("Anexe a ata da assembleia que aprovou o desconto.");
+    }
+    if (input.composicao.descontoValor > 0) {
+      // Honorários nunca têm desconto; o valor original só com aprovação da assembleia.
+      if (!snap || snap.snapshotJuros == null || snap.snapshotMulta == null || snap.snapshotCorrecao == null || snap.snapshotPrincipal == null) {
+        throw recusar("Desconto sem a composição dos títulos (juros, multa e correção). Feche e abra o acordo de novo.");
+      }
+      const problema = problemaDoDesconto(input.composicao.descontoValor, {
+        principal: snap.snapshotPrincipal, juros: snap.snapshotJuros, multa: snap.snapshotMulta, correcao: snap.snapshotCorrecao,
+      }, !!assembleia);
+      if (problema) throw recusar(problema);
+    }
   }
+}
+
+/** Valor original do acordo: total atualizado dos títulos, sem desconto (snapshot da formalização). */
+export function valorOriginalDoAcordo(input: NovoAcordoInput): number {
+  const base = input.parcelas.find((p) => p.snapshotValorAtualizado != null)?.snapshotValorAtualizado;
+  return base != null && Number.isSafeInteger(base) && base >= 0 ? base : input.totalAmount;
 }
 
 /**
@@ -176,7 +202,7 @@ export async function criarAcordoTransacional(db: Db, input: NovoAcordoInput): P
       devedorId: input.devedorId,
       condominioId: input.condominioId,
       acordoOrigemId: input.acordoOrigemId,
-      totalAmount: input.totalAmount,
+      totalAmount: valorOriginalDoAcordo(input),
       agreedAmount: input.agreedAmount,
       installments: input.installments,
       firstPaymentDate: input.firstPaymentDate,
@@ -191,6 +217,8 @@ export async function criarAcordoTransacional(db: Db, input: NovoAcordoInput): P
         taxaCobrancaValor: input.composicao.taxaCobrancaValor,
         creditoAnteriorValor: credito.valor,
         creditoAnteriorHonorarios: credito.honorarios,
+        descontoAssembleiaData: input.composicao.descontoAssembleia?.data ?? null,
+        descontoAssembleiaAtaUrl: input.composicao.descontoAssembleia?.ataUrl ?? null,
       } : {}),
     });
     const acordoId = Number((res as { insertId?: number }).insertId ?? 0);
@@ -231,6 +259,9 @@ export async function criarAcordoTransacional(db: Db, input: NovoAcordoInput): P
 
     // 8. Vínculos com o valor original travado e cobranças em acordo.
     await tx.insert(acordoCobrancas).values(cobs.map((c) => ({ acordoId, cobrancaId: c.id, valorOriginal: c.amount })));
+    // A etiqueta "Judicial" acompanha a dívida: a quebra a devolve a "judicial".
+    const judiciais = cobs.filter((c) => c.status === "judicial").map((c) => c.id);
+    if (judiciais.length) await tx.update(cobrancas).set({ ajuizada: true }).where(inArray(cobrancas.id, judiciais));
     await tx.update(cobrancas).set({ status: "em_acordo" }).where(inArray(cobrancas.id, input.cobrancaIds));
 
     // 9. Custas que entraram no valor ficam presas a este acordo.

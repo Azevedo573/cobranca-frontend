@@ -230,13 +230,13 @@ function ModalQuebrarAcordo({
               <ul className="text-sm space-y-1 text-muted-foreground list-disc list-inside">
                 <li>Acordo será marcado como <strong>Cancelado</strong></li>
                 <li>Todas as parcelas serão canceladas</li>
-                <li>Dívidas originais voltam para <strong>Em Cobrança</strong> com o valor original</li>
+                <li>Dívidas originais voltam para <strong>Em Cobrança</strong> com o valor original (as ajuizadas voltam para <strong>Judicial</strong>)</li>
               </ul>
             ) : (
               <ul className="text-sm space-y-1 text-muted-foreground list-disc list-inside">
                 <li>Acordo será marcado como <strong>Inadimplente</strong></li>
                 <li>Parcelas não pagas serão canceladas</li>
-                <li>Dívidas originais voltam para <strong>Em Cobrança</strong> com o valor original e os encargos desde o vencimento</li>
+                <li>Dívidas originais voltam para <strong>Em Cobrança</strong> (as ajuizadas, para <strong>Judicial</strong>) com o valor original e os encargos desde o vencimento</li>
                 {previa.data && previa.data.valorJaPago > 0 && (
                   <li>O valor já pago (<strong>{new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(previa.data.valorJaPago / 100)}</strong>) vira crédito, descontado automaticamente no próximo acordo dessas dívidas</li>
                 )}
@@ -439,7 +439,7 @@ export function AcordosDevedor({ devedorId }: AcordosDevedorProps) {
                       <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-2 gap-3 mb-3">
                         <div className="space-y-0.5">
                           <p className="text-xs text-muted-foreground flex items-center gap-1">
-                            <DollarSign className="h-3 w-3" />Valor Total
+                            <DollarSign className="h-3 w-3" />Valor original
                           </p>
                           <p className="text-sm font-semibold">{formatarMoeda(acordo.totalAmount)}</p>
                         </div>
@@ -527,7 +527,7 @@ export function AcordosDevedor({ devedorId }: AcordosDevedorProps) {
 
                       <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-2 gap-3 mb-3">
                         <div className="space-y-0.5">
-                          <p className="text-xs text-muted-foreground">Valor Total</p>
+                          <p className="text-xs text-muted-foreground">Valor original</p>
                           <p className="text-sm font-semibold">{formatarMoeda(acordo.totalAmount)}</p>
                         </div>
                         <div className="space-y-0.5">
