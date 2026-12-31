@@ -37,3 +37,14 @@ sudo systemctl disable --now luminus-regua.timer luminus-whatsapp-fila.timer
 ```
 
 Para restaurar uma versão anterior do aplicativo, use o checkpoint correspondente e faça o deploy habitual. Não reative a inicialização em memória junto com os timers, pois isso causaria risco de execução duplicada.
+
+## Rotas `/api/scheduled/*` (cancelamento automático, alertas, DOERJ, PJe)
+
+Essas rotas vieram de um agendador externo da plataforma original, que ficava atrás de um gateway restrito. Na VPS não há esse gateway, então elas agora exigem uma chave:
+
+- Variável `SCHEDULED_JOBS_SECRET` no ambiente do processo, com no mínimo 32 caracteres.
+- A chamada envia `Authorization: Bearer <chave>` ou o cabeçalho `X-Chave-Agendamento: <chave>`.
+- Sem a variável configurada, todas essas rotas respondem 503 e nada é executado (falha fechada). Esse é o estado padrão depois do deploy.
+- Chave ausente ou errada: 401, com registro `[RotasAgendadas] Chamada recusada` no log, sem a chave.
+
+Não habilite o cancelamento automático de acordos antes de ele usar a mesma quebra do botão manual (retorno ao valor original e aviso dos boletos BTG ativos). Não coloque a chave em comandos enviados por chat, documentação versionada, logs ou scripts.
