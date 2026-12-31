@@ -105,9 +105,11 @@ export function GerarDocumentoModal({
   const [gerandoPDF, setGerandoPDF] = useState(false);
   const [gerandoPreview, setGerandoPreview] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewToken, setPreviewToken] = useState<string | null>(null);
   const [enviandoEmail, setEnviandoEmail] = useState(false);
   const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [documentoGeradoUrl, setDocumentoGeradoUrl] = useState<string | null>(null);
+  const [documentoGeradoToken, setDocumentoGeradoToken] = useState<string | null>(null);
   const [documentoGeradoNome, setDocumentoGeradoNome] = useState<string>("documento.pdf");
 
   // Buscar lista de modelos disponíveis
@@ -280,13 +282,15 @@ export function GerarDocumentoModal({
     if (!validar()) return;
     setGerandoPreview(true);
     setPreviewUrl(null);
+    setPreviewToken(null);
     try {
-      const { url } = await gerarPDFMutation.mutateAsync({
+      const { url, anexoToken } = await gerarPDFMutation.mutateAsync({
         modeloId: modeloId!,
         variaveis: montarVariaveis(),
         parcelas: montarParcelas(),
       });
       setPreviewUrl(url);
+      setPreviewToken(anexoToken);
     } catch (err: any) {
       toast.error("Erro ao gerar pré-visualização: " + err.message);
     } finally {
@@ -330,13 +334,15 @@ export function GerarDocumentoModal({
     try {
       // Usar URL já gerada (preview) ou gerar nova
       let urlDocumento = previewUrl;
-      if (!urlDocumento) {
-        const { url } = await gerarPDFMutation.mutateAsync({
+      let tokenDocumento = previewToken;
+      if (!urlDocumento || !tokenDocumento) {
+        const { url, anexoToken } = await gerarPDFMutation.mutateAsync({
           modeloId: modeloId!,
           variaveis: montarVariaveis(),
           parcelas: montarParcelas(),
         });
         urlDocumento = url;
+        tokenDocumento = anexoToken;
       }
       // Montar nome do arquivo a partir do modelo selecionado
       const modelo = modelos.find((m: any) => m.id === modeloId);
@@ -344,6 +350,7 @@ export function GerarDocumentoModal({
         ? `${modelo.nome.replace(/\s+/g, "-").toLowerCase()}-${devedor.name.replace(/\s+/g, "-").toLowerCase()}.pdf`
         : "documento.pdf";
       setDocumentoGeradoUrl(urlDocumento);
+      setDocumentoGeradoToken(tokenDocumento);
       setDocumentoGeradoNome(nomeArquivo);
       setEmailModalOpen(true);
     } catch (err: any) {
@@ -614,6 +621,7 @@ export function GerarDocumentoModal({
           anexoInicial={{
             nome: documentoGeradoNome,
             url: documentoGeradoUrl,
+            anexoToken: documentoGeradoToken ?? undefined,
             mimeType: "application/pdf",
           }}
         />

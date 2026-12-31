@@ -97,27 +97,6 @@ async function getAccessToken(tenantId: string, clientId: string, clientSecret: 
   return result.accessToken;
 }
 
-// ─── Buscar arquivo de URL pública e converter para base64 ───────────────────
-
-export async function urlParaBase64(url: string): Promise<{ base64: string; mimeType: string; nome: string }> {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Não foi possível baixar o arquivo: ${response.status} ${response.statusText}`);
-  }
-
-  const contentType = response.headers.get("content-type") ?? "application/octet-stream";
-  const mimeType = contentType.split(";")[0].trim();
-
-  const buffer = await response.arrayBuffer();
-  const base64 = Buffer.from(buffer).toString("base64");
-
-  // Extrair nome do arquivo da URL
-  const urlPath = new URL(url).pathname;
-  const nomeArquivo = urlPath.split("/").pop() ?? "documento.pdf";
-
-  return { base64, mimeType, nome: nomeArquivo };
-}
-
 // ─── Enviar e-mail via Microsoft Graph ───────────────────────────────────────
 
 export async function enviarEmailMicrosoft365(params: EnviarEmailParams): Promise<ResultadoEnvio> {

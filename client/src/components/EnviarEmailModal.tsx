@@ -24,6 +24,7 @@ import { ptBR } from "date-fns/locale";
 interface AnexoSelecionado {
   nome: string;
   url: string;
+  anexoToken?: string;
   mimeType: string;
   tipo: "boleto" | "acordo";
   label: string; // descrição para o usuário
@@ -32,6 +33,7 @@ interface AnexoSelecionado {
 interface AnexoInicial {
   nome: string;
   url: string;
+  anexoToken?: string;
   mimeType: string;
 }
 
@@ -76,6 +78,7 @@ export default function EnviarEmailModal({
         setAnexosSelecionados([{
           nome: anexoInicial.nome,
           url: anexoInicial.url,
+          anexoToken: anexoInicial.anexoToken,
           mimeType: anexoInicial.mimeType,
           tipo: "boleto" as const,
           label: anexoInicial.nome,
@@ -160,6 +163,7 @@ export default function EnviarEmailModal({
         anexos: anexosSelecionados.map((a) => ({
           nome: a.nome,
           url: a.url,
+          anexoToken: a.anexoToken,
           mimeType: a.mimeType,
         })),
       });

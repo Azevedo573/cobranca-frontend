@@ -5750,7 +5750,8 @@ export const appRouter = router({
         const randomSuffix = Math.random().toString(36).substring(2, 10);
         const fileKey = `modelos/pdfs/doc-${input.modeloId}-${randomSuffix}.pdf`;
         const { url } = await storagePut(fileKey, pdfBuffer, "application/pdf");
-        return { url };
+        const { assinarAnexo } = await import("./anexo-assinado");
+        return { url, anexoToken: assinarAnexo(ctx.user.id, url) };
       }),
 
     // Retorna lista de variáveis disponíveis para o editor
@@ -6429,7 +6430,8 @@ export const appRouter = router({
         // Anexos: cada item pode ser URL pública ou base64 direto
         anexos: z.array(z.object({
           nome: z.string().min(1),
-          url: z.string().optional(),          // URL pública (boleto S3, etc.)
+          url: z.string().max(4096).optional(), // URL gerada pelo próprio servidor (ver anexoToken)
+          anexoToken: z.string().max(200).optional(), // assinatura entregue com a URL
           conteudoBase64: z.string().optional(), // base64 direto
           mimeType: z.string().default("application/pdf"),
         })).optional(),
@@ -6437,7 +6439,12 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         // Mesma regra de acesso da ficha do devedor, de onde o e-mail é enviado.
         await (await import("./tenant-guard")).assertDevedorAcessivel(ctx.user, input.devedorId);
-        const { enviarEmailMicrosoft365, urlParaBase64 } = await import("./email-service");
+        const { enviarEmailMicrosoft365 } = await import("./email-service");
+        const { anexoAssinadoValido, baixarAnexo } = await import("./anexo-assinado");
+        for (const anexo of input.anexos ?? []) {
+          if (!anexo.conteudoBase64 && anexo.url && !anexoAssinadoValido(ctx.user.id, anexo.url, anexo.anexoToken))
+            throw new TRPCError({ code: "BAD_REQUEST", message: `O anexo "${anexo.nome}" não foi gerado nesta sessão ou expirou. Gere o documento de novo e envie.` });
+        }
 
         // Resolver anexos: baixar URLs e converter para base64
         const anexosResolvidos: { nome: string; conteudoBase64: string; mimeType: string }[] = [];
@@ -6450,7 +6457,7 @@ export const appRouter = router({
                 mimeType: anexo.mimeType,
               });
             } else if (anexo.url) {
-              const { base64, mimeType, nome } = await urlParaBase64(anexo.url);
+              const { base64, mimeType, nome } = await baixarAnexo(anexo.url);
               anexosResolvidos.push({
                 nome: anexo.nome || nome,
                 conteudoBase64: base64,
