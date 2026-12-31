@@ -38,6 +38,9 @@ async function startServer() {
   const server = createServer(app);
   const { aplicarSegurancaHttp } = await import("./seguranca-http");
   aplicarSegurancaHttp(app);
+  // Rotas de agendamento exigem chave antes de qualquer parser ou handler.
+  const { criarProtecaoRotasAgendadas } = await import("../rotas-agendadas-auth");
+  app.use("/api/scheduled", criarProtecaoRotasAgendadas());
   // Webhook BTG v2 usa os bytes originais para hash/deduplicação e autentica
   // pelo segredo Bearer. Deve vir antes dos parsers JSON globais.
   const { webhookBtgV2Handler } = await import("../btg-v2/webhook");
