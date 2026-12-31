@@ -64,7 +64,7 @@ function AudioPlayer({ src }: { src: string }) {
           if (tocando) a.pause();
           else a.play().catch(() => toast.error("Não foi possível reproduzir o áudio"));
         }}
-        className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 bg-emerald-600 text-white hover:bg-emerald-700 transition-colors"
+        className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 bg-emerald-700 text-white hover:bg-emerald-700 transition-colors"
       >
         {tocando ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 ml-0.5" />}
       </button>

@@ -157,8 +157,8 @@ export function ModalCriarDemanda({ open, onClose, colunaInicial, initialValues 
         <div className="grid grid-cols-2 gap-4 py-2">
           {/* Assunto */}
           <div className="col-span-2">
-            <Label>Assunto *</Label>
-            <Input
+            <Label htmlFor="campo-assunto">Assunto *</Label>
+            <Input id="campo-assunto"
               placeholder="Ex: Análise de convenção condominial"
               value={form.assunto}
               onChange={e => setForm(f => ({ ...f, assunto: e.target.value }))}
@@ -182,9 +182,9 @@ export function ModalCriarDemanda({ open, onClose, colunaInicial, initialValues 
           </div>
           {/* Coluna/Status */}
           <div>
-            <Label>Status / Coluna *</Label>
+            <Label htmlFor="campo-status-coluna">Status / Coluna *</Label>
             <Select value={form.colunaId} onValueChange={v => setForm(f => ({ ...f, colunaId: v }))}>
-              <SelectTrigger><SelectValue placeholder="Selecione o status" /></SelectTrigger>
+              <SelectTrigger id="campo-status-coluna"><SelectValue placeholder="Selecione o status" /></SelectTrigger>
               <SelectContent>
                 {colunas.map((c: any) => (
                   <SelectItem key={c.id} value={String(c.id)}>{c.icone} {c.nome}</SelectItem>
@@ -194,9 +194,9 @@ export function ModalCriarDemanda({ open, onClose, colunaInicial, initialValues 
           </div>
           {/* Tipo */}
           <div>
-            <Label>Tipo</Label>
+            <Label htmlFor="campo-tipo">Tipo</Label>
             <Select value={form.tipo} onValueChange={v => setForm(f => ({ ...f, tipo: v as any }))}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger id="campo-tipo"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {TIPO_OPTIONS.map(group => (
                   <div key={group.group}>
@@ -211,9 +211,9 @@ export function ModalCriarDemanda({ open, onClose, colunaInicial, initialValues 
           </div>
           {/* Canal */}
           <div>
-            <Label>Canal de Origem</Label>
+            <Label htmlFor="campo-canal-de-origem">Canal de Origem</Label>
             <Select value={form.canal} onValueChange={v => setForm(f => ({ ...f, canal: v as any }))}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger id="campo-canal-de-origem"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {Object.entries(CANAL_CONFIG).map(([k, v]) => (
                   <SelectItem key={k} value={k}>{v.label}</SelectItem>
@@ -223,9 +223,9 @@ export function ModalCriarDemanda({ open, onClose, colunaInicial, initialValues 
           </div>
           {/* Prioridade */}
           <div>
-            <Label>Prioridade</Label>
+            <Label htmlFor="campo-prioridade">Prioridade</Label>
             <Select value={form.prioridade} onValueChange={v => setForm(f => ({ ...f, prioridade: v as any }))}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger id="campo-prioridade"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {Object.entries(PRIORIDADE_CONFIG).map(([k, v]) => (
                   <SelectItem key={k} value={k}>{v.label}</SelectItem>
@@ -235,19 +235,19 @@ export function ModalCriarDemanda({ open, onClose, colunaInicial, initialValues 
           </div>
           {/* Prazo */}
           <div>
-            <Label>Prazo (SLA)</Label>
-            <Input type="date" value={form.prazo} onChange={e => setForm(f => ({ ...f, prazo: e.target.value }))} />
+            <Label htmlFor="campo-prazo-sla">Prazo (SLA)</Label>
+            <Input id="campo-prazo-sla" type="date" value={form.prazo} onChange={e => setForm(f => ({ ...f, prazo: e.target.value }))} />
           </div>
           {/* Solicitante */}
           <div>
-            <Label>Solicitante</Label>
-            <Input placeholder="Nome do solicitante" value={form.solicitante} onChange={e => setForm(f => ({ ...f, solicitante: e.target.value }))} />
+            <Label htmlFor="campo-solicitante">Solicitante</Label>
+            <Input id="campo-solicitante" placeholder="Nome do solicitante" value={form.solicitante} onChange={e => setForm(f => ({ ...f, solicitante: e.target.value }))} />
           </div>
           {/* Tipo do solicitante */}
           <div>
-            <Label>Tipo do Solicitante</Label>
+            <Label htmlFor="campo-tipo-do-solicitante">Tipo do Solicitante</Label>
             <Select value={form.solicitanteTipo} onValueChange={v => setForm(f => ({ ...f, solicitanteTipo: v }))}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger id="campo-tipo-do-solicitante"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {["Síndico", "Morador", "Administradora", "Conselho", "Advogado", "Outro"].map(t => (
                   <SelectItem key={t} value={t}>{t}</SelectItem>
@@ -281,8 +281,8 @@ export function ModalCriarDemanda({ open, onClose, colunaInicial, initialValues 
           </div>
           {/* Descrição */}
           <div className="col-span-2">
-            <Label>Descrição / Detalhes</Label>
-            <Textarea
+            <Label htmlFor="campo-descricao-detalhes">Descrição / Detalhes</Label>
+            <Textarea id="campo-descricao-detalhes"
               placeholder="Descreva a demanda em detalhes..."
               rows={4}
               value={form.descricao}
@@ -728,7 +728,7 @@ export default function CentralDemandas() {
               </Button>
             </>
           )}
-          <Button size="sm" variant="ghost" className="ml-auto" onClick={limparSelecao}>
+          <Button aria-label="Limpar seleção" size="sm" variant="ghost" className="ml-auto" onClick={limparSelecao}>
             <X className="h-4 w-4" />
           </Button>
         </div>
@@ -809,9 +809,9 @@ export default function CentralDemandas() {
             )}
             {acaoLote === "mover_coluna" && (
               <div className="space-y-2">
-                <Label>Coluna de destino</Label>
+                <Label htmlFor="campo-coluna-de-destino">Coluna de destino</Label>
                 <Select value={loteColunaId} onValueChange={setLoteColunaId}>
-                  <SelectTrigger>
+                  <SelectTrigger id="campo-coluna-de-destino">
                     <SelectValue placeholder="Selecione uma coluna..." />
                   </SelectTrigger>
                   <SelectContent>
@@ -824,9 +824,9 @@ export default function CentralDemandas() {
             )}
             {acaoLote === "alterar_prioridade" && (
               <div className="space-y-2">
-                <Label>Nova prioridade</Label>
+                <Label htmlFor="campo-nova-prioridade">Nova prioridade</Label>
                 <Select value={lotePrioridade} onValueChange={v => setLotePrioridade(v as any)}>
-                  <SelectTrigger>
+                  <SelectTrigger id="campo-nova-prioridade">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

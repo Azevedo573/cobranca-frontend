@@ -301,9 +301,9 @@ export default function RelatorioCobranca() {
             {/* Linha 1: Condomínio + Unidade + Responsável */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="space-y-1">
-                <Label className="text-xs font-medium">1. Condomínio</Label>
+                <Label htmlFor="campo-condominio" className="text-xs font-medium">1. Condomínio</Label>
                 <Select value={condominioId} onValueChange={v => { setCondominioId(v); setDevedorId(""); }}>
-                  <SelectTrigger className="h-9">
+                  <SelectTrigger id="campo-condominio" className="h-9">
                     <SelectValue placeholder="Todos os condomínios" />
                   </SelectTrigger>
                   <SelectContent>
@@ -316,9 +316,9 @@ export default function RelatorioCobranca() {
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs font-medium">2. Unidade</Label>
+                <Label htmlFor="campo-unidade" className="text-xs font-medium">2. Unidade</Label>
                 <Select value={devedorId} onValueChange={setDevedorId} disabled={!condominioIdNum}>
-                  <SelectTrigger className="h-9">
+                  <SelectTrigger id="campo-unidade" className="h-9">
                     <SelectValue placeholder={condominioIdNum ? "Todas as unidades" : "Selecione um condomínio"} />
                   </SelectTrigger>
                   <SelectContent>
@@ -333,9 +333,9 @@ export default function RelatorioCobranca() {
               </div>
 
               <div className="space-y-1">
-                <Label className="text-xs font-medium">6. Responsável</Label>
+                <Label htmlFor="campo-responsavel" className="text-xs font-medium">6. Responsável</Label>
                 <Select value={responsavelId} onValueChange={setResponsavelId}>
-                  <SelectTrigger className="h-9">
+                  <SelectTrigger id="campo-responsavel" className="h-9">
                     <SelectValue placeholder="Todos os operadores" />
                   </SelectTrigger>
                   <SelectContent>
@@ -351,12 +351,12 @@ export default function RelatorioCobranca() {
             {/* Linha 2: Período */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
-                <Label className="text-xs font-medium">3. Período do contato — Início</Label>
-                <Input type="date" value={dataInicio} onChange={e => setDataInicio(e.target.value)} className="h-9" />
+                <Label htmlFor="campo-periodo-do-contato-inicio" className="text-xs font-medium">3. Período do contato — Início</Label>
+                <Input id="campo-periodo-do-contato-inicio" type="date" value={dataInicio} onChange={e => setDataInicio(e.target.value)} className="h-9" />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-medium">3. Período do contato — Fim</Label>
-                <Input type="date" value={dataFim} onChange={e => setDataFim(e.target.value)} className="h-9" />
+                <Label htmlFor="campo-periodo-do-contato-fim" className="text-xs font-medium">3. Período do contato — Fim</Label>
+                <Input id="campo-periodo-do-contato-fim" type="date" value={dataFim} onChange={e => setDataFim(e.target.value)} className="h-9" />
               </div>
             </div>
 

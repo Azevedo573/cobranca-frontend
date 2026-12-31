@@ -67,7 +67,7 @@ export function Pagination({
                 onPageChange(1); // Resetar para primeira página ao mudar tamanho
               }}
             >
-              <SelectTrigger className="h-8 w-16">
+              <SelectTrigger className="h-8 w-20" aria-label="Itens por página">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

@@ -466,7 +466,7 @@ export default function CondominioForm() {
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <Button variant="ghost" size="icon" onClick={() => setLocation("/admin/condominios")}>
+              <Button aria-label="Voltar" variant="ghost" size="icon" onClick={() => setLocation("/admin/condominios")}>
                 <ArrowLeft className="h-5 w-5" />
               </Button>
               <div>
@@ -481,7 +481,7 @@ export default function CondominioForm() {
       </header>
 
       {/* Main Content */}
-      <main className="container mx-auto px-4 py-8 max-w-5xl">
+      <div className="container mx-auto px-4 py-8 max-w-5xl">
         <form onSubmit={handleSubmit}>
           <Tabs defaultValue="geral" className="space-y-6">
             {/* Tab Navigation */}
@@ -943,7 +943,7 @@ export default function CondominioForm() {
                     <div className="flex items-center gap-2 mb-4">
                       <AlertCircle className="h-5 w-5 text-orange-500" />
                       <h3 className="text-base font-semibold">Régua de Alertas de Inadimplência</h3>
-                      <Badge variant="outline" className="text-xs font-normal text-orange-600 border-orange-300 bg-orange-50">Acordos</Badge>
+                      <Badge variant="outline" className="text-xs font-normal text-orange-700 border-orange-300 bg-orange-50">Acordos</Badge>
                     </div>
                     <p className="text-sm text-muted-foreground mb-4">
                       Configure os prazos para geração de alertas progressivos quando parcelas de acordos ficarem em atraso.
@@ -955,7 +955,7 @@ export default function CondominioForm() {
                         <div className="flex items-center justify-between mb-2">
                           <div>
                             <p className="text-sm font-medium text-yellow-800">Aviso Inicial</p>
-                            <p className="text-xs text-yellow-600">Primeiro contato com o devedor</p>
+                            <p className="text-xs text-yellow-700">Primeiro contato com o devedor</p>
                           </div>
                           <button
                             type="button"
@@ -994,7 +994,7 @@ export default function CondominioForm() {
                         <div className="flex items-center justify-between mb-2">
                           <div>
                             <p className="text-sm font-medium text-orange-800">Segundo Aviso</p>
-                            <p className="text-xs text-orange-600">Reforço da necessidade de tratativa</p>
+                            <p className="text-xs text-orange-700">Reforço da necessidade de tratativa</p>
                           </div>
                           <button
                             type="button"
@@ -1474,7 +1474,7 @@ export default function CondominioForm() {
                         })}
                       </div>
                       {modulosAtivos.length === 0 && (
-                        <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                        <p className="text-xs text-amber-700 dark:text-amber-400 flex items-center gap-1">
                           <Info className="h-3.5 w-3.5" />
                           Nenhum módulo ativo. O síndico verá apenas a Central de Chamados.
                         </p>
@@ -1513,7 +1513,7 @@ export default function CondominioForm() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </main>
+      </div>
     </div>
   );
 }

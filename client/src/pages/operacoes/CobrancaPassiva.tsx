@@ -306,7 +306,7 @@ export default function CobrancaPassiva() {
                         href={`https://wa.me/55${devedorSelecionado.phone.replace(/\D/g, "")}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-1.5 text-xs text-green-600 hover:underline"
+                        className="flex items-center gap-1.5 text-xs text-green-700 hover:underline"
                       >
                         <MessageSquare className="h-3 w-3" />
                         WhatsApp
@@ -449,7 +449,7 @@ export default function CobrancaPassiva() {
                   </div>
 
                   {!cobrancaIdSelecionada && devedorSelecionado.cobrancasPendentes?.length > 0 && (
-                    <p className="text-xs text-amber-600 flex items-center gap-1">
+                    <p className="text-xs text-amber-700 flex items-center gap-1">
                       ⚠️ Expanda as cobranças acima e selecione qual será tratada neste atendimento.
                     </p>
                   )}
@@ -510,7 +510,7 @@ export default function CobrancaPassiva() {
                     }}
                     className="w-56 h-9 text-sm"
                   />
-                  <Button
+                  <Button aria-label="Buscar"
                     size="sm"
                     variant="outline"
                     className="h-9"

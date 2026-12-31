@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useConfirmar } from "@/components/ConfirmarProvider";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../_core/hooks/useAuth";
 import { Button } from "../components/ui/button";
@@ -8,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../components/
 import { AlertCircle, CheckCircle2, Clock, DollarSign, AlertTriangle, XCircle, Timer } from "lucide-react";
 
 export default function AcordosAcompanhamento() {
+  const confirmar = useConfirmar();
   const { user } = useAuth();
   const [selectedCondominio, setSelectedCondominio] = useState<number | undefined>(undefined);
   const [statusFilter, setStatusFilter] = useState<string>("todos");
@@ -392,8 +394,8 @@ export default function AcordosAcompanhamento() {
                             {parcela.status === "pendente" && user?.role !== "sindico" && (
                               <Button
                                 size="sm"
-                                onClick={() => {
-                                  if (confirm("Confirmar pagamento desta parcela?")) {
+                                onClick={async () => {
+                                  if (await confirmar({ titulo: "Confirmar o pagamento desta parcela?", descricao: "A parcela será registrada como paga hoje.", acao: "Confirmar pagamento" })) {
                                     darBaixa.mutate({ parcelaId: parcela.id });
                                   }
                                 }}

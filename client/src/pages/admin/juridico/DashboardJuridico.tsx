@@ -44,7 +44,7 @@ function MetricCard({ title, value, sub, icon, color = "text-foreground", trend,
             <p className={`text-3xl font-bold mt-1 ${color}`}>{value}</p>
             {sub && <p className="text-xs text-muted-foreground mt-1">{sub}</p>}
             {trend && (
-              <div className={`flex items-center gap-1 text-xs mt-2 ${trend.value >= 0 ? "text-green-600" : "text-red-500"}`}>
+              <div className={`flex items-center gap-1 text-xs mt-2 ${trend.value >= 0 ? "text-green-700" : "text-red-600"}`}>
                 <TrendingUp className="h-3 w-3" />
                 {trend.value >= 0 ? "+" : ""}{trend.value} {trend.label}
               </div>
@@ -226,7 +226,7 @@ export default function DashboardJuridico() {
                 </div>
                 <span className="text-2xl font-bold text-green-600">{taxaConclusao}%</span>
               </div>
-              <Progress value={taxaConclusao} className="h-3" />
+              <Progress value={taxaConclusao} className="h-3" aria-label="Taxa de conclusão" />
               <div className="flex justify-between text-xs text-muted-foreground mt-2">
                 <span>{concluidas} concluídas</span>
                 <span>{emAndamento} em andamento</span>
@@ -470,7 +470,7 @@ export default function DashboardJuridico() {
                           {taxaPrazos !== null && (
                             <Badge
                               variant="outline"
-                              className={`text-xs flex-shrink-0 ml-2 ${taxaPrazos >= 80 ? "text-green-600 border-green-200" : taxaPrazos >= 50 ? "text-yellow-600 border-yellow-200" : "text-red-500 border-red-200"}`}
+                              className={`text-xs flex-shrink-0 ml-2 ${taxaPrazos >= 80 ? "text-green-700 border-green-200" : taxaPrazos >= 50 ? "text-yellow-700 border-yellow-200" : "text-red-600 border-red-200"}`}
                             >
                               {taxaPrazos}% prazos ok
                             </Badge>
@@ -502,7 +502,7 @@ export default function DashboardJuridico() {
 
                         {taxaPrazos !== null && (
                           <div className="mt-2">
-                            <Progress value={taxaPrazos} className="h-1.5" />
+                            <Progress value={taxaPrazos} className="h-1.5" aria-label="Prazos cumpridos" />
                           </div>
                         )}
                       </div>
@@ -554,7 +554,7 @@ export default function DashboardJuridico() {
                         <p className="text-sm font-medium truncate">{d.assunto}</p>
                         <p className="text-xs text-muted-foreground">{d.numero}</p>
                       </div>
-                      <Badge variant="outline" className="text-xs text-red-500 border-red-200 ml-2 flex-shrink-0">
+                      <Badge variant="outline" className="text-xs text-red-600 border-red-200 ml-2 flex-shrink-0">
                         {diasAtraso}d atraso
                       </Badge>
                     </div>

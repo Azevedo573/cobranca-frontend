@@ -1,3 +1,4 @@
+import { AvisoIntegracaoBtg } from "@/components/btg/AvisoIntegracaoBtg";
 import { BtgBoletoParcela } from "@/components/btg/BtgBoletoParcela";
 import { rotuloAmbienteBtg } from "@/lib/btgBoletoUI";
 import { invalidarCanaisBtg } from "@/lib/invalidarCanaisBtg";
@@ -31,7 +32,7 @@ export default function BTGConciliacao() {
   const condId = condominioId !== "todos" ? Number(condominioId) : (user?.role === "admin" ? undefined : user?.condominioId ?? undefined);
   const { data: condominios } = trpc.condominios.list.useQuery(undefined, { enabled: user?.role === "admin" });
   const { data: painel } = trpc.btgV2.painel.useQuery();
-  const { data: emissoes, refetch, isLoading } = trpc.btgV2.listarEmissoes.useQuery(condId ? { condominioId: condId } : undefined);
+  const { data: emissoes, refetch, isLoading, error: erroEmissoes } = trpc.btgV2.listarEmissoes.useQuery(condId ? { condominioId: condId } : undefined);
 
   const conciliarMutation = trpc.btgV2.conciliarEmissao.useMutation({
     onSuccess: (res) => {
@@ -70,7 +71,7 @@ export default function BTGConciliacao() {
 
       <Card>
         <CardHeader><CardTitle className="text-base">Emissões BolePix v2</CardTitle><CardDescription>{emissoes?.length ?? 0} registro(s), limitado aos 100 mais recentes.</CardDescription></CardHeader>
-        <CardContent>{isLoading ? <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div> : !emissoes?.length ? <div className="py-8 text-center text-muted-foreground">Nenhuma emissão BolePix v2 encontrada.</div> : <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>ID</TableHead><TableHead>Condomínio / origem</TableHead><TableHead className="text-right">Valor</TableHead><TableHead>Vencimento</TableHead><TableHead>Status</TableHead><TableHead>Collection ID</TableHead><TableHead>Emitida</TableHead><TableHead className="text-right">Ações</TableHead></TableRow></TableHeader><TableBody>{emissoes.map((emissao) => {
+        <CardContent>{isLoading ? <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div> : erroEmissoes ? <AvisoIntegracaoBtg erro={erroEmissoes} onTentarDeNovo={() => void refetch()} /> : !emissoes?.length ? <div className="py-8 text-center text-muted-foreground">Nenhuma emissão BolePix v2 encontrada.</div> : <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>ID</TableHead><TableHead>Condomínio / origem</TableHead><TableHead className="text-right">Valor</TableHead><TableHead>Vencimento</TableHead><TableHead>Status</TableHead><TableHead>Collection ID</TableHead><TableHead>Emitida</TableHead><TableHead className="text-right">Ações</TableHead></TableRow></TableHeader><TableBody>{emissoes.map((emissao) => {
           const status = STATUS_CONFIG[emissao.status] ?? { label: emissao.status, variant: "outline" as const };
           return <TableRow key={emissao.id}><TableCell className="font-mono text-xs">#{emissao.id}</TableCell><TableCell><p className="font-medium text-sm">{emissao.condominioNome}</p><p className="text-xs text-muted-foreground">{emissao.origemTipo === "cobranca" ? "Cobrança" : "Parcela de acordo"} #{emissao.origemId}</p></TableCell><TableCell className="text-right font-medium">{formatCurrency(emissao.amount)}</TableCell><TableCell>{formatDate(emissao.dueDate)}</TableCell><TableCell><Badge variant={status.variant}>{status.label}</Badge>{emissao.erroCodigo && <p className="text-[10px] text-destructive mt-1">{emissao.erroCodigo}</p>}</TableCell><TableCell className="font-mono text-xs max-w-28 truncate">{emissao.collectionId || "—"}</TableCell><TableCell className="text-xs">{formatDate(emissao.emitidaEm)}</TableCell><TableCell><div className="flex justify-end gap-1"><Button size="icon" variant="ghost" title="Conciliar status" disabled={!emissao.collectionId || conciliarMutation.isPending} onClick={() => conciliarMutation.mutate({ emissaoId: emissao.id })}><RefreshCw className="h-3 w-3" /></Button>{emissao.origemTipo === "parcela_acordo" ? <BtgBoletoParcela parcelaId={emissao.origemId} /> : <span className="text-xs text-muted-foreground">Documento/cancelamento seguro disponível somente para parcelas de acordo.</span>}</div></TableCell></TableRow>;
         })}</TableBody></Table></div>}</CardContent>

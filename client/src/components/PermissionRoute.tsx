@@ -23,6 +23,25 @@ interface PermissionRouteProps {
   allowedRoles?: string[];
   /** Módulo RBAC necessário para visualizar. Aplicado apenas a colaboradores e advogados. */
   requiredModulo?: Modulo;
+  /**
+   * Tela de criação/edição: o síndico só visualiza e exporta (a API nega a gravação),
+   * então a tela nem abre para ele — em vez de abrir pela metade e falhar ao salvar.
+   */
+  somenteEscritorio?: boolean;
+}
+
+function AcessoNegado({ mensagem }: { mensagem: string }) {
+  return (
+    <div className="flex flex-1 items-center justify-center bg-background py-16">
+      <div className="text-center max-w-sm px-6">
+        <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mx-auto mb-4">
+          <ShieldOff className="h-8 w-8 text-destructive" aria-hidden="true" />
+        </div>
+        <h1 className="text-xl font-semibold mb-2">Acesso negado</h1>
+        <p className="text-sm text-muted-foreground">{mensagem}</p>
+      </div>
+    </div>
+  );
 }
 
 // Roles que usam o sistema de perfis (não têm bypass total)
@@ -32,6 +51,7 @@ export default function PermissionRoute({
   component: Component,
   allowedRoles,
   requiredModulo,
+  somenteEscritorio,
 }: PermissionRouteProps) {
   const { user, loading } = useAuth();
   const { can, isLoading: permsLoading } = usePermissions();
@@ -56,6 +76,10 @@ export default function PermissionRoute({
     return <Redirect to="/" />;
   }
 
+  if (somenteEscritorio && user.role === "sindico") {
+    return <AcessoNegado mensagem="Esta ação é restrita à equipe do escritório. Você pode consultar os dados e falar com o escritório pelos chamados." />;
+  }
+
   // Para colaboradores e advogados: verifica permissão RBAC
   if (requiredModulo && PROFILE_ROLES.includes(user.role)) {
     // Aguarda carregamento das permissões
@@ -72,19 +96,7 @@ export default function PermissionRoute({
 
     // Sem permissão de visualizar o módulo
     if (!can(requiredModulo, "visualizar")) {
-      return (
-        <div className="min-h-screen flex items-center justify-center bg-background">
-          <div className="text-center max-w-sm px-6">
-            <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mx-auto mb-4">
-              <ShieldOff className="h-8 w-8 text-destructive" />
-            </div>
-            <h2 className="text-xl font-semibold mb-2">Acesso negado</h2>
-            <p className="text-sm text-muted-foreground">
-              Você não tem permissão para acessar este módulo. Entre em contato com o administrador para solicitar acesso.
-            </p>
-          </div>
-        </div>
-      );
+      return <AcessoNegado mensagem="Você não tem permissão para acessar este módulo. Entre em contato com o administrador para solicitar acesso." />;
     }
   }
 

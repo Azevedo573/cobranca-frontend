@@ -125,7 +125,7 @@ function SecaoDepartamentos() {
                     {dep.descricao && <p className="text-xs text-muted-foreground">{dep.descricao}</p>}
                   </div>
                 </div>
-                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => abrirEditar(dep)}>
+                <Button aria-label="Editar" variant="ghost" size="icon" className="h-8 w-8" onClick={() => abrirEditar(dep)}>
                   <Pencil className="h-3.5 w-3.5" />
                 </Button>
               </div>
@@ -160,12 +160,12 @@ function SecaoDepartamentos() {
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-1.5">
-              <Label>Nome *</Label>
-              <Input value={form.nome} onChange={(e) => setForm(f => ({ ...f, nome: e.target.value }))} placeholder="Ex: Cobrança, Jurídico..." />
+              <Label htmlFor="campo-nome">Nome *</Label>
+              <Input id="campo-nome" value={form.nome} onChange={(e) => setForm(f => ({ ...f, nome: e.target.value }))} placeholder="Ex: Cobrança, Jurídico..." />
             </div>
             <div className="space-y-1.5">
-              <Label>Descrição</Label>
-              <Textarea value={form.descricao} onChange={(e) => setForm(f => ({ ...f, descricao: e.target.value }))} rows={2} className="resize-none" />
+              <Label htmlFor="campo-descricao">Descrição</Label>
+              <Textarea id="campo-descricao" value={form.descricao} onChange={(e) => setForm(f => ({ ...f, descricao: e.target.value }))} rows={2} className="resize-none" />
             </div>
             <div className="space-y-1.5">
               <Label>Cor</Label>
@@ -173,12 +173,12 @@ function SecaoDepartamentos() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label>SLA (minutos)</Label>
-                <Input type="number" min={1} value={form.slaMinutos} onChange={(e) => setForm(f => ({ ...f, slaMinutos: parseInt(e.target.value) || 60 }))} />
+                <Label htmlFor="campo-sla-minutos">SLA (minutos)</Label>
+                <Input id="campo-sla-minutos" type="number" min={1} value={form.slaMinutos} onChange={(e) => setForm(f => ({ ...f, slaMinutos: parseInt(e.target.value) || 60 }))} />
               </div>
               <div className="space-y-1.5">
-                <Label>Limite de chats simultâneos</Label>
-                <Input type="number" min={1} value={form.limiteChatsSimultaneos} onChange={(e) => setForm(f => ({ ...f, limiteChatsSimultaneos: parseInt(e.target.value) || 5 }))} />
+                <Label htmlFor="campo-limite-de-chats-simultaneos">Limite de chats simultâneos</Label>
+                <Input id="campo-limite-de-chats-simultaneos" type="number" min={1} value={form.limiteChatsSimultaneos} onChange={(e) => setForm(f => ({ ...f, limiteChatsSimultaneos: parseInt(e.target.value) || 5 }))} />
               </div>
             </div>
             <div className="flex items-center justify-between">
@@ -263,8 +263,8 @@ function SecaoEtiquetas() {
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-1.5">
-              <Label>Nome *</Label>
-              <Input value={form.nome} onChange={(e) => setForm(f => ({ ...f, nome: e.target.value }))} placeholder="Ex: Urgente, Acordo, Jurídico..." />
+              <Label htmlFor="campo-nome-2">Nome *</Label>
+              <Input id="campo-nome-2" value={form.nome} onChange={(e) => setForm(f => ({ ...f, nome: e.target.value }))} placeholder="Ex: Urgente, Acordo, Jurídico..." />
             </div>
             <div className="space-y-1.5">
               <Label>Cor</Label>
@@ -362,7 +362,7 @@ function SecaoMensagensRapidas() {
               </div>
               <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{mr.conteudo}</p>
             </div>
-            <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => abrirEditar(mr)}>
+            <Button aria-label="Editar" variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => abrirEditar(mr)}>
               <Pencil className="h-3.5 w-3.5" />
             </Button>
           </div>
@@ -384,12 +384,12 @@ function SecaoMensagensRapidas() {
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label>Título *</Label>
-                <Input value={form.titulo} onChange={(e) => setForm(f => ({ ...f, titulo: e.target.value }))} placeholder="Ex: Enviar Boleto" />
+                <Label htmlFor="campo-titulo">Título *</Label>
+                <Input id="campo-titulo" value={form.titulo} onChange={(e) => setForm(f => ({ ...f, titulo: e.target.value }))} placeholder="Ex: Enviar Boleto" />
               </div>
               <div className="space-y-1.5">
-                <Label>Atalho *</Label>
-                <Input
+                <Label htmlFor="campo-atalho">Atalho *</Label>
+                <Input id="campo-atalho"
                   value={form.atalho}
                   onChange={(e) => setForm(f => ({ ...f, atalho: e.target.value }))}
                   placeholder="Ex: /boleto"
@@ -398,8 +398,8 @@ function SecaoMensagensRapidas() {
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label>Conteúdo da mensagem *</Label>
-              <Textarea
+              <Label htmlFor="campo-conteudo-da-mensagem">Conteúdo da mensagem *</Label>
+              <Textarea id="campo-conteudo-da-mensagem"
                 value={form.conteudo}
                 onChange={(e) => setForm(f => ({ ...f, conteudo: e.target.value }))}
                 rows={5}

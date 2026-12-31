@@ -1,4 +1,5 @@
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useConfirmar } from "@/components/ConfirmarProvider";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +20,7 @@ interface ControleParcelasProps {
 }
 
 export function ControleParcelas({ cobrancaId }: ControleParcelasProps) {
+  const confirmar = useConfirmar();
   const { user } = useAuth();
   const utils = trpc.useUtils();
 
@@ -45,8 +47,8 @@ export function ControleParcelas({ cobrancaId }: ControleParcelasProps) {
     },
   });
 
-  const handleDarBaixa = (parcelaId: number) => {
-    if (confirm("Confirma o pagamento desta parcela?")) {
+  const handleDarBaixa = async (parcelaId: number) => {
+    if (await confirmar({ titulo: "Confirmar o pagamento desta parcela?", descricao: "A parcela será registrada como paga hoje.", acao: "Confirmar pagamento" })) {
       darBaixaMutation.mutate({
         parcelaId,
         dataPagamento: new Date(),

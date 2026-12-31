@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useConfirmar } from "@/components/ConfirmarProvider";
 import { AbaTarefas } from "@/components/AbaTarefas";
 import { PrioridadeBadge, PRIORIDADE_CONFIG } from "@/components/PrioridadeBadge";
 import { useLocation, useParams, Link } from "wouter";
@@ -83,8 +84,8 @@ function CampoEditavel({ label, value, onSave, type = "text" }: {
           <Input type={type} value={draft} onChange={e => setDraft(e.target.value)} autoFocus />
         )}
         <div className="flex gap-1">
-          <Button size="sm" className="h-7 px-2" onClick={handleSave}><Check className="h-3 w-3" /></Button>
-          <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => { setDraft(value); setEditing(false); }}><X className="h-3 w-3" /></Button>
+          <Button aria-label="Salvar" size="sm" className="h-7 px-2" onClick={handleSave}><Check className="h-3 w-3" /></Button>
+          <Button aria-label="Cancelar edição" size="sm" variant="ghost" className="h-7 px-2" onClick={() => { setDraft(value); setEditing(false); }}><X className="h-3 w-3" /></Button>
         </div>
       </div>
     );
@@ -95,7 +96,7 @@ function CampoEditavel({ label, value, onSave, type = "text" }: {
       <Label className="text-xs text-muted-foreground">{label}</Label>
       <div className="flex items-center gap-2 mt-0.5">
         <span className="text-sm">{value || <span className="text-muted-foreground italic">Não informado</span>}</span>
-        <Button
+        <Button aria-label="Editar"
           variant="ghost"
           size="icon"
           className="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity"
@@ -111,6 +112,7 @@ function CampoEditavel({ label, value, onSave, type = "text" }: {
 // ─── Página Principal ─────────────────────────────────────────────────────────
 
 export default function DemandaDetalhes() {
+  const confirmar = useConfirmar();
   const params = useParams<{ id: string }>();
   const [, navigate] = useLocation();
   const demandaId = Number(params.id);
@@ -205,7 +207,7 @@ export default function DemandaDetalhes() {
     <div className="p-6 max-w-6xl mx-auto space-y-6">
       {/* Header */}
       <div className="flex items-start gap-4">
-        <Button variant="ghost" size="icon" onClick={() => navigate("/admin/juridico")}>
+        <Button aria-label="Voltar" variant="ghost" size="icon" onClick={() => navigate("/admin/juridico")}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div className="flex-1">
@@ -213,7 +215,7 @@ export default function DemandaDetalhes() {
             <span className="text-sm font-mono text-muted-foreground">{d.numero}</span>
             <PrioridadeBadge prioridade={d.prioridade} variant="pill" />
             {atrasada && (
-              <Badge variant="outline" className="text-xs text-red-500 border-red-200">
+              <Badge variant="outline" className="text-xs text-red-600 border-red-200">
                 <AlertTriangle className="h-3 w-3 mr-1" />Em atraso
               </Badge>
             )}
@@ -245,8 +247,8 @@ export default function DemandaDetalhes() {
             variant="outline"
             size="sm"
             className="text-red-500 hover:text-red-600"
-            onClick={() => {
-              if (confirm("Excluir esta demanda?")) deleteMutation.mutate({ id: demandaId });
+            onClick={async () => {
+              if (await confirmar({ titulo: "Excluir esta demanda?", descricao: "Esta ação não pode ser desfeita.", acao: "Excluir", destrutivo: true })) deleteMutation.mutate({ id: demandaId });
             }}
           >
             <Trash2 className="h-4 w-4 mr-1" />Excluir
@@ -396,7 +398,7 @@ export default function DemandaDetalhes() {
           ) : (d.tipo === "cobranca_judicial" || d.tipo === "processo" || d.tipo === "execucao" || d.tipo === "acompanhamento") ? (
             <Card className="border-dashed border-blue-200 dark:border-blue-800">
               <CardContent className="p-4 text-center">
-                <Gavel className="h-6 w-6 text-muted-foreground/30 mx-auto mb-2" />
+                <Gavel className="h-6 w-6 text-muted-foreground mx-auto mb-2" />
                 <p className="text-xs text-muted-foreground">Nenhum processo judicial vinculado ainda</p>
                 <Button
                   variant="outline"

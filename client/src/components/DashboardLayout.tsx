@@ -257,7 +257,7 @@ function DashboardLayoutContent({
             </div>
           </div>
         )}
-        <main className="flex-1 overflow-hidden flex flex-col">{children}</main>
+        <div className="flex-1 overflow-hidden flex flex-col">{children}</div>
       </SidebarInset>
     </>
   );

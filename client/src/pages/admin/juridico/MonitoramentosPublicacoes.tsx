@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useConfirmar } from "@/components/ConfirmarProvider";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -178,6 +179,7 @@ function CardMonitoramento({ m, onEdit, onDelete, onToggle }: {
 }
 
 export default function MonitoramentosPublicacoes() {
+  const confirmar = useConfirmar();
   const [, navigate] = useLocation();
   const [modalAberto, setModalAberto] = useState(false);
   const [editando, setEditando] = useState<any>(null);
@@ -270,7 +272,7 @@ export default function MonitoramentosPublicacoes() {
       ) : filtrados.length === 0 ? (
         <Card className="border-dashed">
           <CardContent className="p-12 text-center">
-            <Newspaper className="h-12 w-12 text-muted-foreground/30 mx-auto mb-4" />
+            <Newspaper className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
             <p className="text-muted-foreground font-medium">
               {busca ? "Nenhum monitoramento encontrado para esta busca" : "Nenhum monitoramento cadastrado"}
             </p>
@@ -294,8 +296,8 @@ export default function MonitoramentosPublicacoes() {
               key={m.id}
               m={m}
               onEdit={() => { setEditando(m); setModalAberto(true); }}
-              onDelete={() => {
-                if (confirm(`Excluir monitoramento de "${m.nome}"?`)) {
+              onDelete={async () => {
+                if (await confirmar({ titulo: `Excluir o monitoramento "${m.nome}"?`, acao: "Excluir", destrutivo: true })) {
                   deleteMutation.mutate({ id: m.id });
                 }
               }}

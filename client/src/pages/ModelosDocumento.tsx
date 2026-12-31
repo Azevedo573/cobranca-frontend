@@ -111,7 +111,7 @@ export default function ModelosDocumento() {
           </div>
         ) : modelos.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 sm:py-20 text-center px-4">
-            <FileText className="h-12 w-12 sm:h-16 sm:w-16 text-muted-foreground/30 mb-4" />
+            <FileText className="h-12 w-12 sm:h-16 sm:w-16 text-muted-foreground mb-4" />
             <h3 className="text-base sm:text-lg font-semibold text-muted-foreground">Nenhum modelo cadastrado</h3>
             <p className="text-xs sm:text-sm text-muted-foreground mt-1 max-w-sm">
               Crie modelos de documentos reutilizáveis com variáveis dinâmicas como nome do devedor, valor do acordo e parcelas.
@@ -139,11 +139,11 @@ export default function ModelosDocumento() {
                       {podeEditar && (
                         <div className="flex gap-1 shrink-0 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                           <Link href={`/modelos-documento/${modelo.id}/editar`}>
-                            <Button size="icon" variant="ghost" className="h-7 w-7">
+                            <Button aria-label="Editar" size="icon" variant="ghost" className="h-7 w-7">
                               <Pencil className="h-3.5 w-3.5" />
                             </Button>
                           </Link>
-                          <Button
+                          <Button aria-label="Excluir"
                             size="icon"
                             variant="ghost"
                             className="h-7 w-7 text-destructive hover:text-destructive"
@@ -174,7 +174,7 @@ export default function ModelosDocumento() {
                         </span>
                       )}
                       {!modelo.logoUrl && !modelo.marcaDaguaUrl && (
-                        <span className="italic text-muted-foreground/60">Sem logo ou marca d'água</span>
+                        <span className="italic text-muted-foreground">Sem logo ou marca d'água</span>
                       )}
                     </div>
                     <div className="space-y-2 mt-auto pt-2">

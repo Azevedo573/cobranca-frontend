@@ -16,7 +16,7 @@ const FILTROS: Array<{ id: Filtro; label: string }> = [
 
 /** Cor do ponto e da etiqueta de cada grupo, a partir dos tokens de status. */
 const GRUPO: Record<Grupo, { label: string; ponto: string; etiqueta: string }> = {
-  cobranca: { label: "Cobrança", ponto: "bg-st-atraso", etiqueta: "bg-st-atraso/12 text-st-atraso" },
+  cobranca: { label: "Cobrança", ponto: "bg-st-atraso", etiqueta: "bg-st-atraso/8 text-st-atraso" },
   acordo: { label: "Acordo", ponto: "bg-st-pago", etiqueta: "bg-st-pago/12 text-st-pago" },
   pagamento: { label: "Pagamento", ponto: "bg-st-acordo", etiqueta: "bg-st-acordo/12 text-st-acordo" },
   juridico: { label: "Jurídico", ponto: "bg-st-juridico", etiqueta: "bg-st-juridico/10 text-st-juridico" },

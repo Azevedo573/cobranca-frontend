@@ -173,8 +173,8 @@ function ModalCriarPrazo({ open, onClose, onSuccess }: {
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label>Título *</Label>
-            <Input
+            <Label htmlFor="campo-titulo">Título *</Label>
+            <Input id="campo-titulo"
               value={form.titulo}
               onChange={(e) => setForm(p => ({ ...p, titulo: e.target.value }))}
               placeholder="Ex: Prazo para contestação"
@@ -182,9 +182,9 @@ function ModalCriarPrazo({ open, onClose, onSuccess }: {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>Tipo</Label>
+              <Label htmlFor="campo-tipo">Tipo</Label>
               <Select value={form.tipo} onValueChange={(v: any) => setForm(p => ({ ...p, tipo: v }))}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger id="campo-tipo"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {Object.entries(TIPO_PRAZO_LABELS).map(([v, l]) => (
                     <SelectItem key={v} value={v}>{l}</SelectItem>
@@ -194,8 +194,8 @@ function ModalCriarPrazo({ open, onClose, onSuccess }: {
             </div>
             {!calculo.ativo && (
               <div className="space-y-1.5">
-                <Label>Data Limite *</Label>
-                <Input
+                <Label htmlFor="campo-data-limite">Data Limite *</Label>
+                <Input id="campo-data-limite"
                   type="date"
                   value={form.dataLimite}
                   onChange={(e) => setForm(p => ({ ...p, dataLimite: e.target.value }))}
@@ -206,8 +206,8 @@ function ModalCriarPrazo({ open, onClose, onSuccess }: {
           <CalculadoraPrazo value={calculo} onChange={setCalculo} />
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>Condomínio</Label>
-              <Input
+              <Label htmlFor="campo-condominio">Condomínio</Label>
+              <Input id="campo-condominio"
                 value={form.condominioNome}
                 onChange={(e) => setForm(p => ({ ...p, condominioNome: e.target.value }))}
                 placeholder="Nome do condomínio"
@@ -233,8 +233,8 @@ function ModalCriarPrazo({ open, onClose, onSuccess }: {
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label>Observações</Label>
-            <Textarea
+            <Label htmlFor="campo-observacoes">Observações</Label>
+            <Textarea id="campo-observacoes"
               value={form.observacoes}
               onChange={(e) => setForm(p => ({ ...p, observacoes: e.target.value }))}
               rows={2}
@@ -265,12 +265,12 @@ const DIAS_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 const COR_URGENCIA: Record<string, string> = {
   atrasado: "bg-red-500 text-white",
-  hoje:     "bg-orange-500 text-white",
+  hoje:     "bg-orange-700 text-white",
   "7dias":  "bg-amber-400 text-white",
   "15dias": "bg-yellow-400 text-gray-900",
   "30dias": "bg-blue-400 text-white",
-  futuro:   "bg-slate-400 text-white",
-  concluido:"bg-emerald-500 text-white",
+  futuro:   "bg-slate-500 text-white",
+  concluido:"bg-emerald-700 text-white",
 };
 
 function CalendarioPrazos({ prazos, assembleias }: { prazos: any[]; assembleias: any[] }) {
@@ -324,13 +324,13 @@ function CalendarioPrazos({ prazos, assembleias }: { prazos: any[]; assembleias:
       {/* Cabeçalho de navegação */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon" className="h-8 w-8" onClick={irParaMesAnterior}>
+          <Button aria-label="Período anterior" variant="outline" size="icon" className="h-8 w-8" onClick={irParaMesAnterior}>
             <ChevronLeft className="w-4 h-4" />
           </Button>
           <h2 className="text-base font-semibold min-w-[160px] text-center">
             {mes.toLocaleDateString("pt-BR", { month: "long", year: "numeric" }).replace(/^./, c => c.toUpperCase())}
           </h2>
-          <Button variant="outline" size="icon" className="h-8 w-8" onClick={irParaProximoMes}>
+          <Button aria-label="Próximo período" variant="outline" size="icon" className="h-8 w-8" onClick={irParaProximoMes}>
             <ChevronRight className="w-4 h-4" />
           </Button>
         </div>
@@ -389,7 +389,7 @@ function CalendarioPrazos({ prazos, assembleias }: { prazos: any[]; assembleias:
 
                 {/* Prazos */}
                 {eventos?.prazos.slice(0, maxVisiveis).map((p: any, i: number) => {
-                  const cor = COR_URGENCIA[p.urgencia ?? "futuro"] ?? "bg-slate-400 text-white";
+                  const cor = COR_URGENCIA[p.urgencia ?? "futuro"] ?? "bg-slate-500 text-white";
                   return (
                     <div key={p.id} className={`text-[10px] leading-tight px-1.5 py-0.5 rounded mb-0.5 truncate ${cor}`}>
                       {p.titulo}
@@ -582,7 +582,7 @@ export default function PrazosJuridicos() {
           <Button variant="outline" size="sm" onClick={() => setSuspensoesAberto(true)}>
             Feriados e suspensões
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => refetch()}>
+          <Button aria-label="Atualizar" variant="ghost" size="sm" onClick={() => refetch()}>
             <RefreshCw className="w-4 h-4" />
           </Button>
           {podeCriar && (
@@ -701,9 +701,9 @@ export default function PrazosJuridicos() {
         </div>
       ) : prazosOrdenados.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
-          <Timer className="w-12 h-12 text-muted-foreground/30 mb-4" />
+          <Timer className="w-12 h-12 text-muted-foreground mb-4" />
           <p className="text-muted-foreground text-lg font-medium">Nenhum prazo encontrado</p>
-          <p className="text-muted-foreground/60 text-sm mt-1">Crie um novo prazo ou ajuste os filtros</p>
+          <p className="text-muted-foreground text-sm mt-1">Crie um novo prazo ou ajuste os filtros</p>
           <Button onClick={() => setModalAberto(true)} className="mt-4">
             <Plus className="w-4 h-4 mr-1.5" />
             Novo Prazo
@@ -748,7 +748,7 @@ export default function PrazosJuridicos() {
 
                         {/* Status concluído/cancelado */}
                         {isConcluido && (
-                          <Badge className="text-xs bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 flex items-center gap-1">
+                          <Badge className="text-xs bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 flex items-center gap-1">
                             <CheckCircle2 className="w-3 h-3" />
                             Concluído
                           </Badge>
@@ -791,7 +791,7 @@ export default function PrazosJuridicos() {
                       </div>
 
                       {prazo.observacoes && (
-                        <p className="text-xs text-muted-foreground/70 mt-1.5 truncate">{prazo.observacoes}</p>
+                        <p className="text-xs text-muted-foreground mt-1.5 truncate">{prazo.observacoes}</p>
                       )}
                     </div>
 
@@ -802,7 +802,7 @@ export default function PrazosJuridicos() {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleConcluir(prazo.id)}
-                          className="text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 h-8 px-2 text-xs"
+                          className="text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 h-8 px-2 text-xs"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
                           Concluir
@@ -819,7 +819,7 @@ export default function PrazosJuridicos() {
                       </div>
                     )}
 
-                    <Button
+                    <Button aria-label="Excluir"
                       variant="ghost"
                       size="sm"
                       onClick={() => handleDelete(prazo.id)}

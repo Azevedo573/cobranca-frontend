@@ -77,6 +77,7 @@ export default function EmailConfig() {
 
   return (
     <div className="space-y-6 max-w-2xl">
+      <h1 className="sr-only">Configuração de e-mail</h1>
       {/* Status atual */}
       <Card>
         <CardHeader className="pb-3">
@@ -86,7 +87,7 @@ export default function EmailConfig() {
               <CardTitle className="text-base">Microsoft 365 — Envio de E-mails</CardTitle>
             </div>
             {config ? (
-              <Badge variant="default" className="gap-1 bg-green-600">
+              <Badge variant="default" className="gap-1 bg-green-700">
                 <CheckCircle2 className="h-3 w-3" /> Configurado
               </Badge>
             ) : (
@@ -156,6 +157,7 @@ export default function EmailConfig() {
                 <div className="flex gap-2">
                   <Input
                     value={config.clientSecretMasked}
+                    aria-label="Segredo do cliente (oculto)"
                     readOnly
                     className="font-mono text-sm bg-muted"
                   />

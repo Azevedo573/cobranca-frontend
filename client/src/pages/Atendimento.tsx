@@ -108,9 +108,9 @@ const nomeDoContato = (a: Pick<Atendimento, "nomeContato" | "telefone">) => a.no
 
 const prioridadeConfig: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
   urgente: { label: "Urgente", color: "bg-red-500 text-white", icon: <AlertTriangle className="h-3 w-3" /> },
-  alta: { label: "Alta", color: "bg-orange-500 text-white", icon: <Zap className="h-3 w-3" /> },
+  alta: { label: "Alta", color: "bg-orange-700 text-white", icon: <Zap className="h-3 w-3" /> },
   normal: { label: "Normal", color: "bg-blue-500 text-white", icon: <Circle className="h-3 w-3" /> },
-  baixa: { label: "Baixa", color: "bg-gray-400 text-white", icon: <ChevronDown className="h-3 w-3" /> },
+  baixa: { label: "Baixa", color: "bg-gray-500 text-white", icon: <ChevronDown className="h-3 w-3" /> },
 };
 
 const statusOperadorConfig: Record<string, { label: string; color: string }> = {
@@ -229,7 +229,7 @@ function ItemConversa({ atend, origem, selecionado, onAbrir, onAssumir, assumind
             {previa || (atend.devedorNome ? `Cadastro: ${atend.devedorNome}` : atend.protocolo)}
           </p>
           {naoLidas > 0 && (
-            <span className="shrink-0 min-w-5 h-5 px-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-semibold flex items-center justify-center" aria-label={`${naoLidas} não lidas`}>
+            <span className="shrink-0 min-w-5 h-5 px-1.5 rounded-full bg-emerald-700 text-white text-[11px] font-semibold flex items-center justify-center" aria-label={`${naoLidas} não lidas`}>
               {naoLidas}
             </span>
           )}
@@ -280,7 +280,7 @@ function ItemConversa({ atend, origem, selecionado, onAbrir, onAssumir, assumind
 function ListaVazia({ icone, titulo, texto }: { icone: React.ReactNode; titulo: string; texto?: string }) {
   return (
     <div className="flex flex-col items-center justify-center text-center px-6 py-12">
-      <div className="text-muted-foreground/40 mb-3">{icone}</div>
+      <div className="text-muted-foreground mb-3">{icone}</div>
       <p className="text-sm font-medium text-muted-foreground">{titulo}</p>
       {texto && <p className="text-xs text-muted-foreground mt-1">{texto}</p>}
     </div>
@@ -494,9 +494,9 @@ function ModalTransferencia({ atendimentoId, open, onClose, onSuccess }: { atend
 
           {modo === "operador" && (
             <div className="space-y-1.5">
-              <Label>Selecione o operador</Label>
+              <Label htmlFor="campo-selecione-o-operador">Selecione o operador</Label>
               <Select value={paraOperadorId} onValueChange={setParaOperadorId}>
-                <SelectTrigger><SelectValue placeholder="Escolha um operador online" /></SelectTrigger>
+                <SelectTrigger id="campo-selecione-o-operador"><SelectValue placeholder="Escolha um operador online" /></SelectTrigger>
                 <SelectContent>
                   {(operadores as any[]).filter(op => op.status === "online").map((op) => (
                     <SelectItem key={op.userId} value={op.userId.toString()}>
@@ -517,9 +517,9 @@ function ModalTransferencia({ atendimentoId, open, onClose, onSuccess }: { atend
 
           {modo === "departamento" && (
             <div className="space-y-1.5">
-              <Label>Selecione o departamento</Label>
+              <Label htmlFor="campo-selecione-o-departamento">Selecione o departamento</Label>
               <Select value={paraDepartamentoId} onValueChange={setParaDepartamentoId}>
-                <SelectTrigger><SelectValue placeholder="Escolha um departamento" /></SelectTrigger>
+                <SelectTrigger id="campo-selecione-o-departamento"><SelectValue placeholder="Escolha um departamento" /></SelectTrigger>
                 <SelectContent>
                   {(departamentos as any[]).map((dep) => (
                     <SelectItem key={dep.id} value={dep.id.toString()}>
@@ -616,9 +616,9 @@ function ModalNovaConversa({ open, onClose, instancias, instanciaAtualId, onConv
         <DialogHeader><DialogTitle className="flex items-center gap-2"><MessageCircle className="h-5 w-5 text-green-600" />Nova Conversa</DialogTitle></DialogHeader>
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
-            <Label>Instância WhatsApp</Label>
+            <Label htmlFor="campo-instancia-whatsapp">Instância WhatsApp</Label>
             <Select value={instanciaId} onValueChange={setInstanciaId}>
-              <SelectTrigger><SelectValue placeholder="Selecione a instância" /></SelectTrigger>
+              <SelectTrigger id="campo-instancia-whatsapp"><SelectValue placeholder="Selecione a instância" /></SelectTrigger>
               <SelectContent>
                 {instancias.map((inst) => (
                   <SelectItem key={inst.id} value={inst.id.toString()}>
@@ -910,7 +910,7 @@ function CampoMensagem({ texto, setTexto, arquivo, setArquivo, onEnviar, mensage
         </div>
 
         <Button onClick={onEnviar} disabled={!podeEnviar} size="icon" aria-label="Enviar"
-          className="h-10 w-10 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shrink-0 disabled:bg-muted disabled:text-muted-foreground">
+          className="h-10 w-10 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white shrink-0 disabled:bg-muted disabled:text-muted-foreground">
           <Send className="h-4 w-4" />
         </Button>
       </div>
@@ -1241,6 +1241,7 @@ export default function Atendimento() {
 
   return (
     <div className="flex h-full bg-background overflow-hidden">
+      <h1 className="sr-only">Central de Atendimento</h1>
 
       {/* ── Coluna 1: Lista de atendimentos ─────────────────────────────────────── */}
       <div className="w-[300px] xl:w-80 flex flex-col border-r shrink-0">
@@ -1249,8 +1250,9 @@ export default function Atendimento() {
           <div className="flex items-center justify-between">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button type="button" className="flex items-center gap-2 rounded-lg px-1 py-0.5 hover:bg-muted text-left min-w-0" aria-label="Mudar meu status">
-                  <span className="relative shrink-0">
+                <button type="button" className="flex items-center gap-2 rounded-lg px-1 py-0.5 hover:bg-muted text-left min-w-0">
+                  <span className="sr-only">Mudar meu status:</span>
+                  <span className="relative shrink-0" aria-hidden="true">
                     <Avatar className="h-8 w-8">
                       <AvatarFallback className="text-xs bg-primary text-primary-foreground">{initials(user?.name)}</AvatarFallback>
                     </Avatar>
@@ -1310,7 +1312,7 @@ export default function Atendimento() {
           {statusAtual !== "online" && (
             <div className="flex items-center gap-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 px-2.5 py-1.5">
               <span className="text-[11px] text-amber-900 dark:text-amber-200 flex-1">Você está <strong>{stConf.label.toLowerCase()}</strong>: a fila não te passa atendimentos.</span>
-              <Button size="sm" className="h-6 px-2 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => atualizarStatusMutation.mutate({ status: "online" })}>Ficar online</Button>
+              <Button size="sm" className="h-6 px-2 text-[11px] bg-emerald-700 hover:bg-emerald-800 text-white" onClick={() => atualizarStatusMutation.mutate({ status: "online" })}>Ficar online</Button>
             </div>
           )}
 
@@ -1326,7 +1328,7 @@ export default function Atendimento() {
                 {aba.count !== null && aba.count > 0 && (
                   <span className={cn(
                     "min-w-4 h-4 px-1 rounded-full text-[10px] leading-4 font-semibold",
-                    aba.destaque ? "bg-emerald-600 text-white" : "bg-muted-foreground/15 text-muted-foreground",
+                    aba.destaque ? "bg-emerald-700 text-white" : "bg-muted-foreground/15 text-muted-foreground",
                   )}>{aba.count}</span>
                 )}
               </button>
@@ -1409,7 +1411,7 @@ export default function Atendimento() {
             <div className="flex flex-col h-full">
               {!instanciaGrupoId ? (
                 <div className="flex flex-col items-center justify-center h-full text-center p-4">
-                  <Users className="h-8 w-8 text-muted-foreground/30 mb-2" />
+                  <Users className="h-8 w-8 text-muted-foreground mb-2" />
                   <p className="text-xs text-muted-foreground">Selecione uma instância acima</p>
                 </div>
               ) : (
@@ -1439,7 +1441,7 @@ export default function Atendimento() {
                         <p className="text-[10px] text-muted-foreground truncate">{conversa.ultimaMensagem || "Nenhuma mensagem"}</p>
                       </div>
                       {Number(conversa.naoLidas) > 0 && (
-                        <Badge className="bg-green-500 text-white text-[10px] h-4 px-1 shrink-0">{conversa.naoLidas}</Badge>
+                        <Badge className="bg-green-700 text-white text-[10px] h-4 px-1 shrink-0">{conversa.naoLidas}</Badge>
                       )}
                     </button>
                   ))}
@@ -1469,7 +1471,7 @@ export default function Atendimento() {
                   ))}
                   {(conversasGrupo as any[]).length === 0 && gruposFiltrados.length === 0 && (
                     <div className="flex flex-col items-center justify-center py-8 text-center px-3">
-                      <Users className="h-7 w-7 text-muted-foreground/30 mb-2" />
+                      <Users className="h-7 w-7 text-muted-foreground mb-2" />
                       <p className="text-xs text-muted-foreground">{buscaGrupo ? "Nenhum grupo encontrado" : "Nenhum grupo disponível"}</p>
                     </div>
                   )}
@@ -1530,7 +1532,7 @@ export default function Atendimento() {
               <div className="flex-1 overflow-y-auto p-4 space-y-2 bg-muted/5">
                 {(mensagensGrupo as any[]).length === 0 ? (
                   <div className="flex flex-col items-center justify-center h-full text-center">
-                    <MessageCircle className="h-10 w-10 text-muted-foreground/20 mb-3" />
+                    <MessageCircle className="h-10 w-10 text-muted-foreground mb-3" />
                     <p className="text-sm text-muted-foreground">Nenhuma mensagem ainda</p>
                     <p className="text-xs text-muted-foreground mt-1">Envie uma mensagem para iniciar a conversa</p>
                   </div>
@@ -1540,7 +1542,7 @@ export default function Atendimento() {
                       <div className={cn(
                         "max-w-[70%] rounded-2xl px-3 py-2 text-sm shadow-sm",
                         msg.direction === "out"
-                          ? "bg-green-600 text-white rounded-br-sm"
+                          ? "bg-green-700 text-white rounded-br-sm"
                           : "bg-background border rounded-bl-sm"
                       )}>
                         {msg.tipo === "image" && msg.mediaUrl && (
@@ -1583,7 +1585,7 @@ export default function Atendimento() {
                       }
                     }}
                   />
-                  <Button
+                  <Button aria-label="Enviar mensagem"
                     size="icon"
                     className="h-10 w-10 bg-green-600 hover:bg-green-700 shrink-0"
                     disabled={!mensagemGrupo.trim() || enviarMensagemGrupoMutation.isPending}
@@ -1650,7 +1652,7 @@ export default function Atendimento() {
                   <Button variant="outline" size="sm" className="h-8 text-xs gap-1" onClick={() => setModalTransferencia(true)}>
                     <Shuffle className="h-3.5 w-3.5" />Transferir
                   </Button>
-                  <Button size="sm" className="h-8 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => setModalFinalizacao(true)}>
+                  <Button size="sm" className="h-8 text-xs gap-1 bg-emerald-700 hover:bg-emerald-800 text-white" onClick={() => setModalFinalizacao(true)}>
                     <CheckCircle2 className="h-3.5 w-3.5" />Finalizar
                   </Button>
                   <Tooltip>

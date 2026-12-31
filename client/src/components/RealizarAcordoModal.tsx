@@ -532,14 +532,14 @@ export function RealizarAcordoModal({
 
                 {/* Multa */}
                 <div>
-                  <Label className="text-xs">Multa (%)</Label>
-                  <Input value={multaPct} onChange={(e) => setMultaPct(e.target.value)} className="w-24 h-8 text-sm mt-1" />
+                  <Label htmlFor="campo-multa" className="text-xs">Multa (%)</Label>
+                  <Input id="campo-multa" value={multaPct} onChange={(e) => setMultaPct(e.target.value)} className="w-24 h-8 text-sm mt-1" />
                 </div>
 
                 {/* Juros */}
                 <div>
-                  <Label className="text-xs">Juros (%)</Label>
-                  <Input value={jurosPct} onChange={(e) => setJurosPct(e.target.value)} className="w-24 h-8 text-sm mt-1" />
+                  <Label htmlFor="campo-juros" className="text-xs">Juros (%)</Label>
+                  <Input id="campo-juros" value={jurosPct} onChange={(e) => setJurosPct(e.target.value)} className="w-24 h-8 text-sm mt-1" />
                 </div>
 
                 {/* Honorário */}
@@ -548,11 +548,11 @@ export function RealizarAcordoModal({
                   <div className="flex gap-1 mt-1">
                     <div className="flex items-center gap-1">
                       <span className="text-xs text-muted-foreground">%</span>
-                      <Input value={honorarioPct} onChange={(e) => setHonorarioPct(e.target.value)} className="w-20 h-8 text-sm" />
+                      <Input aria-label="Honorário (%)" value={honorarioPct} onChange={(e) => setHonorarioPct(e.target.value)} className="w-20 h-8 text-sm" />
                     </div>
                     <div className="flex items-center gap-1">
                       <span className="text-xs text-muted-foreground">R$</span>
-                      <Input
+                      <Input aria-label="Honorário (R$)"
                         value={honorarioRS}
                         onChange={(e) => setHonorarioRS(e.target.value.replace(/[^0-9.,]/g, ""))}
                         placeholder="0,00"
@@ -570,11 +570,11 @@ export function RealizarAcordoModal({
                   <div className="flex gap-1 mt-1">
                     <div className="flex items-center gap-1">
                       <span className="text-xs text-muted-foreground">%</span>
-                      <Input value={descontoPct} onChange={(e) => setDescontoPct(e.target.value)} className="w-20 h-8 text-sm" />
+                      <Input aria-label="Desconto (%)" value={descontoPct} onChange={(e) => setDescontoPct(e.target.value)} className="w-20 h-8 text-sm" />
                     </div>
                     <div className="flex items-center gap-1">
                       <span className="text-xs text-muted-foreground">R$</span>
-                      <Input
+                      <Input aria-label="Desconto (R$)"
                         value={descontoRS}
                         onChange={(e) => setDescontoRS(e.target.value.replace(/[^0-9.,]/g, ""))}
                         placeholder="0,00"
@@ -905,7 +905,7 @@ export function RealizarAcordoModal({
                       <Label className="text-sm">Percentual (%)</Label>
                       <div className="flex items-center gap-1 mt-1">
                         <span className="text-xs text-muted-foreground">%</span>
-                        <Input
+                        <Input aria-label="Percentual (%)"
                           type="text"
                           inputMode="decimal"
                           value={outrasDespesasPct}
@@ -919,7 +919,7 @@ export function RealizarAcordoModal({
                       <Label className="text-sm">Valor (R$)</Label>
                       <div className="flex items-center gap-1 mt-1">
                         <span className="text-xs text-muted-foreground">R$</span>
-                        <Input
+                        <Input aria-label="Valor (R$)"
                           type="text"
                           inputMode="decimal"
                           value={outrasDespesasRS}
@@ -931,8 +931,8 @@ export function RealizarAcordoModal({
                     </div>
                   </div>
                   <div>
-                    <Label className="text-sm">Referência / Descrição</Label>
-                    <Input
+                    <Label htmlFor="campo-referencia-descricao" className="text-sm">Referência / Descrição</Label>
+                    <Input id="campo-referencia-descricao"
                       type="text"
                       value={outrasDespesasDesc}
                       onChange={(e) => setOutrasDespesasDesc(e.target.value)}
@@ -992,8 +992,8 @@ export function RealizarAcordoModal({
                   {temEntrada && (
                     <div className="mt-2 ml-6 grid grid-cols-2 gap-3 p-3 rounded-lg border bg-muted/20">
                       <div>
-                        <Label className="text-xs">Vencimento da Entrada</Label>
-                        <Input
+                        <Label htmlFor="campo-vencimento-da-entrada" className="text-xs">Vencimento da Entrada</Label>
+                        <Input id="campo-vencimento-da-entrada"
                           type="date"
                           value={dataVencimentoEntrada}
                           onChange={(e) => setDataVencimentoEntrada(e.target.value)}
@@ -1006,7 +1006,7 @@ export function RealizarAcordoModal({
                           value={formaPagamentoEntrada}
                           onValueChange={setFormaPagamentoEntrada}
                         >
-                          <SelectTrigger className="h-8 text-sm mt-1">
+                          <SelectTrigger aria-label="Forma de pagamento da entrada" className="h-8 text-sm mt-1">
                             <SelectValue placeholder="Selecione" />
                           </SelectTrigger>
                           <SelectContent>
@@ -1026,7 +1026,7 @@ export function RealizarAcordoModal({
                 <div>
                   <Label className="text-xs">Nº Parcelas</Label>
                   <div className="flex items-center gap-1 mt-1">
-                    <Input
+                    <Input aria-label="Nº Parcelas"
                       type="number"
                       min="1"
                       max="120"
@@ -1040,8 +1040,8 @@ export function RealizarAcordoModal({
 
                 {/* Data de Pagamento */}
                 <div>
-                  <Label className="text-xs">Data de Pagamento</Label>
-                  <Input
+                  <Label htmlFor="campo-data-de-pagamento" className="text-xs">Data de Pagamento</Label>
+                  <Input id="campo-data-de-pagamento"
                     type="date"
                     value={dataPagamento}
                     onChange={(e) => setDataPagamento(e.target.value)}
@@ -1057,7 +1057,7 @@ export function RealizarAcordoModal({
                       if (v === "boleto") setPortador("BTG Pactual");
                       else if (portador === "BTG Pactual") setPortador("");
                     }}>
-                    <SelectTrigger className="h-8 text-sm mt-1">
+                    <SelectTrigger aria-label="Forma de pagamento" className="h-8 text-sm mt-1">
                       <SelectValue placeholder="Selecione" />
                     </SelectTrigger>
                     <SelectContent>
@@ -1072,8 +1072,8 @@ export function RealizarAcordoModal({
 
                 {/* Portador */}
                 <div>
-                  <Label className="text-xs">Portador</Label>
-                  <Input
+                  <Label htmlFor="campo-portador" className="text-xs">Portador</Label>
+                  <Input id="campo-portador"
                     value={portador}
                     onChange={(e) => setPortador(e.target.value)}
                     placeholder="Ex: BTG Pactual"
@@ -1087,19 +1087,19 @@ export function RealizarAcordoModal({
                   <div className="flex gap-1 mt-1">
                     <div className="flex items-center gap-0.5">
                       <span className="text-xs text-muted-foreground">%</span>
-                      <Input value={taxaCobrancaPct} onChange={(e) => setTaxaCobrancaPct(e.target.value)} className="w-16 h-8 text-sm" />
+                      <Input aria-label="Taxa de cobrança (%)" value={taxaCobrancaPct} onChange={(e) => setTaxaCobrancaPct(e.target.value)} className="w-16 h-8 text-sm" />
                     </div>
                     <div className="flex items-center gap-0.5">
                       <span className="text-xs text-muted-foreground">R$</span>
-                      <Input value={taxaCobrancaRS} onChange={(e) => setTaxaCobrancaRS(e.target.value)} className="w-16 h-8 text-sm" />
+                      <Input aria-label="Taxa de cobrança (R$)" value={taxaCobrancaRS} onChange={(e) => setTaxaCobrancaRS(e.target.value)} className="w-16 h-8 text-sm" />
                     </div>
                   </div>
                 </div>
 
                 {/* Juros do parcelamento */}
                 <div>
-                  <Label className="text-xs">Juros (%)</Label>
-                  <Input
+                  <Label htmlFor="campo-juros-2" className="text-xs">Juros (%)</Label>
+                  <Input id="campo-juros-2"
                     type="number"
                     min="0"
                     step="0.0001"
@@ -1145,8 +1145,8 @@ export function RealizarAcordoModal({
 
                 {/* Observação */}
                 <div className="col-span-2 md:col-span-4">
-                  <Label className="text-xs">Observação</Label>
-                  <Textarea
+                  <Label htmlFor="campo-observacao" className="text-xs">Observação</Label>
+                  <Textarea id="campo-observacao"
                     value={observacao}
                     onChange={(e) => setObservacao(e.target.value)}
                     className="mt-1 text-sm"
@@ -1273,7 +1273,7 @@ export function RealizarAcordoModal({
             <Button
               onClick={handleCriarAcordo}
               disabled={selecionadas.size === 0 || createAcordoMutation.isPending || !!acordoCriadoId}
-              className="gap-2 bg-green-600 hover:bg-green-700 text-white"
+              className="gap-2 bg-green-700 hover:bg-green-800 text-white"
             >
               {createAcordoMutation.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

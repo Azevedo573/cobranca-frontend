@@ -240,7 +240,7 @@ export default function WhatsAppGrupos() {
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Button variant="outline" size="icon" onClick={() => refetchGrupos()}>
+                      <Button aria-label="Atualizar lista" variant="outline" size="icon" onClick={() => refetchGrupos()}>
                         <RefreshCw className="h-4 w-4" />
                       </Button>
                     </TooltipTrigger>
@@ -328,7 +328,7 @@ export default function WhatsAppGrupos() {
                           </p>
                         </div>
                         {Number(grupo.unread) > 0 && (
-                          <Badge className="bg-green-500 text-white text-xs shrink-0">
+                          <Badge className="bg-green-700 text-white text-xs shrink-0">
                             {grupo.unread}
                           </Badge>
                         )}
@@ -423,7 +423,7 @@ export default function WhatsAppGrupos() {
                       onClick={() => setActiveTab(tab)}
                       className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
                         activeTab === tab
-                          ? "border-green-600 text-green-600"
+                          ? "border-green-600 text-green-700"
                           : "border-transparent text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -504,7 +504,7 @@ export default function WhatsAppGrupos() {
                                   value={linkConvite.invitationLink}
                                   className="font-mono text-xs"
                                 />
-                                <Button
+                                <Button aria-label="Copiar"
                                   variant="outline"
                                   size="icon"
                                   onClick={() => {
@@ -597,7 +597,7 @@ export default function WhatsAppGrupos() {
                                       </Badge>
                                     )}
                                     {p.isAdmin && !p.isSuperAdmin && (
-                                      <Badge variant="outline" className="text-xs border-green-500 text-green-600">
+                                      <Badge variant="outline" className="text-xs border-green-500 text-green-700">
                                         Admin
                                       </Badge>
                                     )}
@@ -611,7 +611,7 @@ export default function WhatsAppGrupos() {
                                     <TooltipProvider>
                                       <Tooltip>
                                         <TooltipTrigger asChild>
-                                          <Button
+                                          <Button aria-label="Remover admin"
                                             variant="ghost"
                                             size="icon"
                                             className="h-8 w-8 text-orange-500 hover:text-orange-600"
@@ -633,7 +633,7 @@ export default function WhatsAppGrupos() {
                                     <TooltipProvider>
                                       <Tooltip>
                                         <TooltipTrigger asChild>
-                                          <Button
+                                          <Button aria-label="Promover a admin"
                                             variant="ghost"
                                             size="icon"
                                             className="h-8 w-8 text-green-600 hover:text-green-700"
@@ -655,7 +655,7 @@ export default function WhatsAppGrupos() {
                                   <TooltipProvider>
                                     <Tooltip>
                                       <TooltipTrigger asChild>
-                                        <Button
+                                        <Button aria-label="Remover do grupo"
                                           variant="ghost"
                                           size="icon"
                                           className="h-8 w-8 text-destructive hover:text-destructive"
@@ -696,8 +696,8 @@ export default function WhatsAppGrupos() {
                               </p>
                             </div>
                             <div className="space-y-2">
-                              <Label>Mensagem</Label>
-                              <Textarea
+                              <Label htmlFor="campo-mensagem">Mensagem</Label>
+                              <Textarea id="campo-mensagem"
                                 placeholder="Digite a mensagem para o grupo..."
                                 value={mensagem}
                                 onChange={(e) => setMensagem(e.target.value)}
@@ -745,16 +745,16 @@ export default function WhatsAppGrupos() {
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-2">
-              <Label>Nome do grupo *</Label>
-              <Input
+              <Label htmlFor="campo-nome-do-grupo">Nome do grupo *</Label>
+              <Input id="campo-nome-do-grupo"
                 placeholder="Ex: Condomínio Jardim das Flores"
                 value={novoGrupoNome}
                 onChange={(e) => setNovoGrupoNome(e.target.value)}
               />
             </div>
             <div className="space-y-2">
-              <Label>Participantes *</Label>
-              <Textarea
+              <Label htmlFor="campo-participantes">Participantes *</Label>
+              <Textarea id="campo-participantes"
                 placeholder={"Um número por linha:\n5511999990001\n5511999990002"}
                 value={novoGrupoTelefones}
                 onChange={(e) => setNovoGrupoTelefones(e.target.value)}
@@ -815,8 +815,8 @@ export default function WhatsAppGrupos() {
           </DialogHeader>
           <div className="space-y-3 py-2">
             <div className="space-y-2">
-              <Label>Número(s) — um por linha</Label>
-              <Textarea
+              <Label htmlFor="campo-numero-s-um-por-linha">Número(s) — um por linha</Label>
+              <Textarea id="campo-numero-s-um-por-linha"
                 placeholder={"5511999990001\n5511999990002"}
                 value={novoParticipante}
                 onChange={(e) => setNovoParticipante(e.target.value)}
@@ -861,8 +861,8 @@ export default function WhatsAppGrupos() {
           </DialogHeader>
           <div className="space-y-3 py-2">
             <div className="space-y-2">
-              <Label>Novo nome</Label>
-              <Input
+              <Label htmlFor="campo-novo-nome">Novo nome</Label>
+              <Input id="campo-novo-nome"
                 value={novoNome}
                 onChange={(e) => setNovoNome(e.target.value)}
                 placeholder="Nome do grupo"
@@ -897,8 +897,8 @@ export default function WhatsAppGrupos() {
           </DialogHeader>
           <div className="space-y-3 py-2">
             <div className="space-y-2">
-              <Label>Descrição</Label>
-              <Textarea
+              <Label htmlFor="campo-descricao">Descrição</Label>
+              <Textarea id="campo-descricao"
                 value={novaDescricao}
                 onChange={(e) => setNovaDescricao(e.target.value)}
                 placeholder="Descrição do grupo..."

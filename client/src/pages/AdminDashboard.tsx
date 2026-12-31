@@ -107,7 +107,7 @@ export default function AdminDashboard() {
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-6 space-y-6">
+      <div className="container mx-auto px-4 py-6 space-y-6">
 
         {/* ── Dinheiro do mês: o que mais importa para quem cobra ── */}
         <section aria-labelledby="titulo-mes" className="overflow-hidden rounded-xl border bg-card">
@@ -122,9 +122,9 @@ export default function AdminDashboard() {
                 {loadingKpisMes ? "…" : fmtBRL(kpisMes?.valorRecuperado ?? 0)}
               </dd>
               {kpisMes && kpisMes.variacaoRecuperacao !== 0 && (
-                <p className="text-xs text-muted-foreground mt-0.5">
+                <dd className="text-xs text-muted-foreground mt-0.5">
                   {kpisMes.variacaoRecuperacao > 0 ? "+" : ""}{kpisMes.variacaoRecuperacao}% sobre o mês anterior
-                </p>
+                </dd>
               )}
             </div>
             <div className="px-5 py-4">
@@ -133,7 +133,7 @@ export default function AdminDashboard() {
                 {loadingKpisMes ? "…" : kpisMes?.qtdAcordos ?? 0}
               </dd>
               {kpisMes && kpisMes.ticketMedio > 0 && (
-                <p className="text-xs text-muted-foreground mt-0.5">Ticket médio {fmtBRL(kpisMes.ticketMedio)}</p>
+                <dd className="text-xs text-muted-foreground mt-0.5">Ticket médio {fmtBRL(kpisMes.ticketMedio)}</dd>
               )}
             </div>
             <div className="px-5 py-4">
@@ -141,9 +141,9 @@ export default function AdminDashboard() {
               <dd className={cn("mt-1 text-2xl sm:text-3xl font-semibold tabular-nums", (kpisMes?.qtdParcelasAtrasadas ?? 0) > 0 && "text-st-critico")}>
                 {loadingKpisMes ? "…" : fmtBRL(kpisMes?.valorParcelasAtrasadas ?? 0)}
               </dd>
-              <p className="text-xs text-muted-foreground mt-0.5">
+              <dd className="text-xs text-muted-foreground mt-0.5">
                 {kpisMes?.qtdParcelasAtrasadas ?? 0} {(kpisMes?.qtdParcelasAtrasadas ?? 0) === 1 ? "parcela" : "parcelas"}
-              </p>
+              </dd>
             </div>
             <div className="px-5 py-4">
               <dt className="text-sm text-muted-foreground">Devedores inadimplentes</dt>
@@ -151,7 +151,7 @@ export default function AdminDashboard() {
                 {loadingKpisMes ? "…" : kpisMes?.totalInadimplentes ?? 0}
               </dd>
               {kpisMes && (
-                <p className="text-xs text-muted-foreground mt-0.5">Taxa de recuperação {kpisMes.taxaRecuperacao}%</p>
+                <dd className="text-xs text-muted-foreground mt-0.5">Taxa de recuperação {kpisMes.taxaRecuperacao}%</dd>
               )}
             </div>
           </dl>
@@ -509,7 +509,7 @@ export default function AdminDashboard() {
             </CardContent>
           </Card>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

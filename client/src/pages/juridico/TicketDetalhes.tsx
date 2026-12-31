@@ -335,7 +335,7 @@ export default function TicketDetalhes() {
     <div className="p-6 max-w-5xl mx-auto space-y-5">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={() => navigate("/juridico/solicitacoes")}>
+        <Button aria-label="Voltar" variant="ghost" size="icon" onClick={() => navigate("/juridico/solicitacoes")}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <Scale className="h-5 w-5 text-primary" />
@@ -485,7 +485,7 @@ export default function TicketDetalhes() {
                         >
                           {getFileIcon(file)}
                           <span className="truncate flex-1">{file.name}</span>
-                          <button
+                          <button aria-label="Remover anexo"
                             onClick={() => removerAnexo(idx)}
                             className="text-muted-foreground hover:text-destructive flex-shrink-0"
                           >

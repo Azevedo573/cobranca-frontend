@@ -461,7 +461,7 @@ function KanbanColuna({
               <div
                 {...attributes}
                 {...listeners}
-                className="cursor-grab active:cursor-grabbing text-muted-foreground/40 hover:text-muted-foreground transition-colors shrink-0"
+                className="cursor-grab active:cursor-grabbing text-muted-foreground hover:text-muted-foreground transition-colors shrink-0"
               >
                 <GripHorizontal className="h-3.5 w-3.5" />
               </div>
@@ -474,7 +474,7 @@ function KanbanColuna({
             {/* Botão de colapso */}
             <button
               onClick={(e) => { e.stopPropagation(); onToggleCollapse(); }}
-              className="text-muted-foreground/40 hover:text-muted-foreground transition-colors"
+              className="text-muted-foreground hover:text-muted-foreground transition-colors"
               title="Minimizar coluna"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
@@ -495,14 +495,14 @@ function KanbanColuna({
               </Badge>
             )}
             {urgentes > 0 && !isSaida && (
-              <Badge className="text-xs px-1.5 py-0 h-5 bg-orange-500 hover:bg-orange-500 text-white">
+              <Badge className="text-xs px-1.5 py-0 h-5 bg-orange-700 hover:bg-orange-500 text-white">
                 {urgentes} 🔴
               </Badge>
             )}
             {!isFixa && onGerenciar && (
-              <button
+              <button aria-label="Mais ações"
                 onClick={onGerenciar}
-                className="text-muted-foreground/50 hover:text-muted-foreground transition-colors"
+                className="text-muted-foreground hover:text-muted-foreground transition-colors"
               >
                 <MoreVertical className="h-3.5 w-3.5" />
               </button>
@@ -510,12 +510,12 @@ function KanbanColuna({
           </div>
         </div>
         {isEntrada && (
-          <p className="text-[10px] text-blue-500/70 dark:text-blue-400/60 mt-0.5">
+          <p className="text-[10px] text-blue-500 dark:text-blue-400/60 mt-0.5">
             Entrada automática de novas demandas
           </p>
         )}
         {isSaida && (
-          <p className="text-[10px] text-emerald-500/70 dark:text-emerald-400/60 mt-0.5">
+          <p className="text-[10px] text-emerald-500 dark:text-emerald-400/60 mt-0.5">
             Mover aqui encerra a demanda
           </p>
         )}
@@ -541,7 +541,7 @@ function KanbanColuna({
               />
             ))}
             {demandas.length === 0 && !showPlaceholder && (
-              <div className="h-16 flex items-center justify-center text-xs text-muted-foreground/50 italic">
+              <div className="h-16 flex items-center justify-center text-xs text-muted-foreground italic">
                 {isSaida ? "Nenhuma demanda concluída" : "Arraste cards aqui"}
               </div>
             )}
@@ -683,7 +683,7 @@ function ModalGerenciarColunas({
               <div className="space-y-1.5">
                 {colunasIntermedias.map((col) => (
                   <div key={col.id} className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/40 border group">
-                    <GripHorizontal className="h-3.5 w-3.5 text-muted-foreground/40" />
+                    <GripHorizontal className="h-3.5 w-3.5 text-muted-foreground" />
                     <span>{col.icone}</span>
                     {editando?.id === col.id ? (
                       <div className="flex-1 flex items-center gap-2">
@@ -717,7 +717,7 @@ function ModalGerenciarColunas({
                       <>
                         <span className="text-sm flex-1">{col.nome}</span>
                         <div className="opacity-0 group-hover:opacity-100 flex gap-1">
-                          <Button
+                          <Button aria-label="Editar"
                             variant="ghost"
                             size="icon"
                             className="h-6 w-6"
@@ -725,7 +725,7 @@ function ModalGerenciarColunas({
                           >
                             <Pencil className="h-3 w-3" />
                           </Button>
-                          <Button
+                          <Button aria-label="Excluir"
                             variant="ghost"
                             size="icon"
                             className="h-6 w-6 text-destructive hover:text-destructive hover:bg-destructive/10"
@@ -1309,6 +1309,7 @@ export default function KanbanDemandas() {
               <Users2 className="h-3.5 w-3.5 text-muted-foreground" />
               <span className="text-xs text-muted-foreground font-medium">Visão Admin</span>
               <Switch
+                aria-label="Visão Admin"
                 checked={visaoAdmin}
                 onCheckedChange={(v) => {
                   setVisaoAdmin(v);
@@ -1372,7 +1373,7 @@ export default function KanbanDemandas() {
             className={`w-full pl-8 pr-8 h-8 text-sm rounded-md border bg-background focus:outline-none focus:ring-1 transition-all duration-200 ${filtroBusca.trim() ? "border-primary ring-1 ring-primary/40 bg-primary/5 focus:ring-primary" : "border-input focus:ring-primary"}`}
           />
           {filtroBusca && (
-            <button onClick={() => setFiltroBusca("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors">
+            <button aria-label="Limpar busca" onClick={() => setFiltroBusca("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors">
               <X className="h-3.5 w-3.5" />
             </button>
           )}
@@ -1424,9 +1425,9 @@ export default function KanbanDemandas() {
             <Inbox className="h-3.5 w-3.5" />
             <span className="font-medium">Demandas Recebidas</span>
           </div>
-          <ArrowRight className="h-3.5 w-3.5 text-muted-foreground/50" />
+          <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
           <span className="italic">Etapas configuráveis pela equipe</span>
-          <ArrowRight className="h-3.5 w-3.5 text-muted-foreground/50" />
+          <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
           <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
             <CheckCircle2 className="h-3.5 w-3.5" />
             <span className="font-medium">Demandas Resolvidas</span>
@@ -1448,14 +1449,14 @@ export default function KanbanDemandas() {
             <Inbox className="h-3.5 w-3.5" />
             <span>Recebidas</span>
           </div>
-          <ArrowRight className="h-3.5 w-3.5 text-muted-foreground/50" />
+          <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
           <span className="text-violet-600 dark:text-violet-400 font-medium">Em Andamento (todas as etapas)</span>
-          <ArrowRight className="h-3.5 w-3.5 text-muted-foreground/50" />
+          <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
           <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
             <CheckCircle2 className="h-3.5 w-3.5" />
             <span>Resolvidas</span>
           </div>
-          <span className="ml-auto text-[10px] text-muted-foreground/60 italic">
+          <span className="ml-auto text-[10px] text-muted-foreground italic">
             Cada card mostra a etapa original e o advogado responsável
           </span>
         </div>
@@ -1510,7 +1511,7 @@ export default function KanbanDemandas() {
                     <span className="text-sm font-semibold">{activeColuna.nome}</span>
                   </div>
                 </div>
-                <div className="p-2 text-xs text-muted-foreground/50 italic text-center py-4">
+                <div className="p-2 text-xs text-muted-foreground italic text-center py-4">
                   Reordenando coluna...
                 </div>
               </div>
@@ -1538,7 +1539,7 @@ export default function KanbanDemandas() {
                     </div>
                     <span className="text-xs bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 px-1.5 py-0.5 rounded-full font-medium">{demandasCol.length}</span>
                   </div>
-                  <p className="text-[10px] text-blue-500/70 dark:text-blue-400/60 mt-0.5">Entrada automática de novas demandas</p>
+                  <p className="text-[10px] text-blue-500 dark:text-blue-400/60 mt-0.5">Entrada automática de novas demandas</p>
                 </div>
                 <div className="flex-1 overflow-y-auto min-h-0">
                   <div className="p-2 space-y-2 min-h-[80px]">
@@ -1556,7 +1557,7 @@ export default function KanbanDemandas() {
                       />
                     ))}
                     {demandasCol.length === 0 && (
-                      <div className="h-16 flex items-center justify-center text-xs text-muted-foreground/50 italic">Arraste cards aqui</div>
+                      <div className="h-16 flex items-center justify-center text-xs text-muted-foreground italic">Arraste cards aqui</div>
                     )}
                   </div>
                 </div>
@@ -1621,7 +1622,7 @@ export default function KanbanDemandas() {
                     <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                   </div>
                 ) : demandasConsolidadasFiltradas.length === 0 ? (
-                  <div className="h-16 flex items-center justify-center text-xs text-muted-foreground/50 italic">
+                  <div className="h-16 flex items-center justify-center text-xs text-muted-foreground italic">
                     Nenhuma demanda em andamento
                   </div>
                 ) : (
@@ -1655,7 +1656,7 @@ export default function KanbanDemandas() {
                     </div>
                     <span className="text-xs bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 px-1.5 py-0.5 rounded-full font-medium">{demandasCol.length}</span>
                   </div>
-                  <p className="text-[10px] text-emerald-500/70 dark:text-emerald-400/60 mt-0.5">Mover aqui encerra a demanda</p>
+                  <p className="text-[10px] text-emerald-500 dark:text-emerald-400/60 mt-0.5">Mover aqui encerra a demanda</p>
                 </div>
                 <div className="flex-1 overflow-y-auto min-h-0">
                   <div className="p-2 space-y-2 min-h-[80px]">
@@ -1668,7 +1669,7 @@ export default function KanbanDemandas() {
                       />
                     ))}
                     {demandasCol.length === 0 && (
-                      <div className="h-16 flex items-center justify-center text-xs text-muted-foreground/50 italic">Nenhuma demanda concluída</div>
+                      <div className="h-16 flex items-center justify-center text-xs text-muted-foreground italic">Nenhuma demanda concluída</div>
                     )}
                   </div>
                 </div>

@@ -167,9 +167,9 @@ export default function AgendaJuridica() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1">
-          <Button variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => navegar(-1)}><ChevronLeft className="h-4 w-4" /></Button>
+          <Button aria-label="Mês anterior" variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => navegar(-1)}><ChevronLeft className="h-4 w-4" /></Button>
           <Button variant="outline" size="sm" className="h-8" onClick={() => setReferencia(hojeDia())}>Hoje</Button>
-          <Button variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => navegar(1)}><ChevronRight className="h-4 w-4" /></Button>
+          <Button aria-label="Próximo mês" variant="outline" size="sm" className="h-8 w-8 p-0" onClick={() => navegar(1)}><ChevronRight className="h-4 w-4" /></Button>
           <span className={`ml-2 text-sm font-semibold text-foreground ${visao === "mes" ? "capitalize" : ""}`}>{titulo}</span>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -214,7 +214,7 @@ export default function AgendaJuridica() {
                 </p>
                 <div className="space-y-1.5">
                   {lista.map(i => <Cartao key={i.chave} item={i} />)}
-                  {!lista.length && <p className="text-[11px] text-muted-foreground/50">Livre</p>}
+                  {!lista.length && <p className="text-[11px] text-muted-foreground">Livre</p>}
                 </div>
               </div>
             );
@@ -231,7 +231,7 @@ export default function AgendaJuridica() {
               const foraDoMes = dia.slice(0, 7) !== referencia.slice(0, 7);
               return (
                 <div key={dia} className={`min-h-28 border-b border-r p-1.5 ${foraDoMes ? "bg-muted/40" : ""}`}>
-                  <p className={`mb-1 text-xs ${dia === hoje ? "inline-flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-white" : foraDoMes ? "text-muted-foreground/50" : "text-muted-foreground"}`}>
+                  <p className={`mb-1 text-xs ${dia === hoje ? "inline-flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-white" : foraDoMes ? "text-muted-foreground" : "text-muted-foreground"}`}>
                     {Number(dia.slice(8))}
                   </p>
                   <div className="space-y-0.5">

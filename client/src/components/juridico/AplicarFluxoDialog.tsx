@@ -75,8 +75,8 @@ export function AplicarFluxoDialog({
           <div className="space-y-3">
             <div className="grid grid-cols-3 gap-2">
               <div className="col-span-2 space-y-1">
-                <Label className="text-xs">Fluxo</Label>
-                <select
+                <Label htmlFor="campo-fluxo" className="text-xs">Fluxo</Label>
+                <select id="campo-fluxo"
                   className="h-9 w-full rounded-md border bg-background px-2 text-sm"
                   value={fluxoId ?? ""}
                   onChange={e => setFluxoId(e.target.value ? Number(e.target.value) : null)}
@@ -90,8 +90,8 @@ export function AplicarFluxoDialog({
                 </select>
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Início</Label>
-                <Input type="date" value={inicio} onChange={e => setInicio(e.target.value)} />
+                <Label htmlFor="campo-inicio" className="text-xs">Início</Label>
+                <Input id="campo-inicio" type="date" value={inicio} onChange={e => setInicio(e.target.value)} />
               </div>
             </div>
             {plano.length > 0 && (

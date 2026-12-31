@@ -15,7 +15,7 @@ export type EtapaCobranca =
 
 const ETAPA_CLASSES: Record<EtapaCobranca, { badge: string; bar: string; text: string }> = {
   vencendo: { badge: "bg-st-vencendo/12 text-st-vencendo border-st-vencendo/30", bar: "bg-st-vencendo", text: "text-st-vencendo" },
-  atraso: { badge: "bg-st-atraso/12 text-st-atraso border-st-atraso/30", bar: "bg-st-atraso", text: "text-st-atraso" },
+  atraso: { badge: "bg-st-atraso/8 text-st-atraso border-st-atraso/30", bar: "bg-st-atraso", text: "text-st-atraso" },
   critico: { badge: "bg-st-critico/12 text-st-critico border-st-critico/30", bar: "bg-st-critico", text: "text-st-critico" },
   acordo: { badge: "bg-st-acordo/12 text-st-acordo border-st-acordo/30", bar: "bg-st-acordo", text: "text-st-acordo" },
   juridico: { badge: "bg-st-juridico/10 text-st-juridico border-st-juridico/30", bar: "bg-st-juridico", text: "text-st-juridico" },

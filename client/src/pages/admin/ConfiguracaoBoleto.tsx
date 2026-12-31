@@ -335,11 +335,11 @@ export default function ConfiguracaoBoleto() {
             Compartilhado por todos os condomínios
           </Badge>
           {configGlobal ? (
-            <Badge variant="outline" className="text-green-600 border-green-600 gap-1">
+            <Badge variant="outline" className="text-green-700 border-green-600 gap-1">
               <CheckCircle2 className="h-3 w-3" /> Configurado
             </Badge>
           ) : (
-            <Badge variant="outline" className="text-amber-600 border-amber-600 gap-1">
+            <Badge variant="outline" className="text-amber-700 border-amber-600 gap-1">
               <AlertCircle className="h-3 w-3" /> Não configurado
             </Badge>
           )}
@@ -383,8 +383,8 @@ export default function ConfiguracaoBoleto() {
                 {/* Banco */}
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <Label>Portador</Label>
-                    <Input
+                    <Label htmlFor="campo-portador">Portador</Label>
+                    <Input id="campo-portador"
                       value={globalForm.nomeBanco}
                       onChange={e => updateGlobal("nomeBanco", e.target.value)}
                       placeholder="BTG Pactual"
@@ -410,12 +410,12 @@ export default function ConfiguracaoBoleto() {
                 {/* Agência */}
                 <div className="grid grid-cols-4 gap-4">
                   <div className="col-span-2 space-y-1.5">
-                    <Label>Agência</Label>
-                    <Input value={globalForm.agencia} onChange={e => updateGlobal("agencia", e.target.value)} placeholder="0050" />
+                    <Label htmlFor="campo-agencia">Agência</Label>
+                    <Input id="campo-agencia" value={globalForm.agencia} onChange={e => updateGlobal("agencia", e.target.value)} placeholder="0050" />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Dígito Agência</Label>
-                    <Input value={globalForm.digitoAgencia} onChange={e => updateGlobal("digitoAgencia", e.target.value)} maxLength={1} placeholder="0" />
+                    <Label htmlFor="campo-digito-agencia">Dígito Agência</Label>
+                    <Input id="campo-digito-agencia" value={globalForm.digitoAgencia} onChange={e => updateGlobal("digitoAgencia", e.target.value)} maxLength={1} placeholder="0" />
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-muted-foreground text-xs">Preview</Label>
@@ -426,12 +426,12 @@ export default function ConfiguracaoBoleto() {
                 {/* Conta */}
                 <div className="grid grid-cols-4 gap-4">
                   <div className="col-span-2 space-y-1.5">
-                    <Label>Conta</Label>
-                    <Input value={globalForm.conta} onChange={e => updateGlobal("conta", e.target.value)} placeholder="432260" />
+                    <Label htmlFor="campo-conta">Conta</Label>
+                    <Input id="campo-conta" value={globalForm.conta} onChange={e => updateGlobal("conta", e.target.value)} placeholder="432260" />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Dígito Conta</Label>
-                    <Input value={globalForm.digitoConta} onChange={e => updateGlobal("digitoConta", e.target.value)} maxLength={1} placeholder="0" />
+                    <Label htmlFor="campo-digito-conta">Dígito Conta</Label>
+                    <Input id="campo-digito-conta" value={globalForm.digitoConta} onChange={e => updateGlobal("digitoConta", e.target.value)} maxLength={1} placeholder="0" />
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-muted-foreground text-xs">Preview</Label>
@@ -441,8 +441,8 @@ export default function ConfiguracaoBoleto() {
 
                 {/* Convênio */}
                 <div className="space-y-1.5">
-                  <Label>Convênio / Código do Cedente</Label>
-                  <Input value={globalForm.convenio} onChange={e => updateGlobal("convenio", e.target.value)} placeholder="Código fornecido pelo banco ao habilitar a cobrança" />
+                  <Label htmlFor="campo-convenio-codigo-do-cedente">Convênio / Código do Cedente</Label>
+                  <Input id="campo-convenio-codigo-do-cedente" value={globalForm.convenio} onChange={e => updateGlobal("convenio", e.target.value)} placeholder="Código fornecido pelo banco ao habilitar a cobrança" />
                   <p className="text-xs text-muted-foreground">Deixe em branco se não utilizar convênio.</p>
                 </div>
 
@@ -494,9 +494,9 @@ export default function ConfiguracaoBoleto() {
               <CardContent className="space-y-5">
                 <div className="grid grid-cols-5 gap-4">
                   <div className="col-span-2 space-y-1.5">
-                    <Label>Carteira</Label>
+                    <Label htmlFor="campo-carteira">Carteira</Label>
                     <Select value={globalForm.carteira} onValueChange={v => updateGlobal("carteira", v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger id="campo-carteira"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="1">1 | Cobrança Simples</SelectItem>
                         <SelectItem value="2">2 | Cobrança Vinculada</SelectItem>
@@ -505,9 +505,9 @@ export default function ConfiguracaoBoleto() {
                     </Select>
                   </div>
                   <div className="col-span-2 space-y-1.5">
-                    <Label>Espécie</Label>
+                    <Label htmlFor="campo-especie">Espécie</Label>
                     <Select value={globalForm.especieDocumento} onValueChange={v => updateGlobal("especieDocumento", v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger id="campo-especie"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {ESPECIES.map(e => (
                           <SelectItem key={e.codigo} value={e.codigo}>{e.nome}</SelectItem>
@@ -516,9 +516,9 @@ export default function ConfiguracaoBoleto() {
                     </Select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Aceite</Label>
+                    <Label htmlFor="campo-aceite">Aceite</Label>
                     <Select value={globalForm.aceite} onValueChange={v => updateGlobal("aceite", v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger id="campo-aceite"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="N">N</SelectItem>
                         <SelectItem value="S">S</SelectItem>
@@ -528,8 +528,8 @@ export default function ConfiguracaoBoleto() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>Local de Pagamento</Label>
-                  <Textarea value={globalForm.localPagamento} onChange={e => updateGlobal("localPagamento", e.target.value)} rows={2} className="resize-none" />
+                  <Label htmlFor="campo-local-de-pagamento">Local de Pagamento</Label>
+                  <Textarea id="campo-local-de-pagamento" value={globalForm.localPagamento} onChange={e => updateGlobal("localPagamento", e.target.value)} rows={2} className="resize-none" />
                 </div>
 
                 <div className="space-y-1.5">
@@ -552,8 +552,8 @@ export default function ConfiguracaoBoleto() {
                     <p className="text-xs text-muted-foreground">1% ao mês = 0,03333% ao dia</p>
                   </div>
                   <div className="space-y-1.5">
-                    <Label>% Multa</Label>
-                    <Input value={globalForm.taxaMulta} onChange={e => updateGlobal("taxaMulta", e.target.value)} placeholder="2.00" className="w-32" />
+                    <Label htmlFor="campo-multa">% Multa</Label>
+                    <Input id="campo-multa" value={globalForm.taxaMulta} onChange={e => updateGlobal("taxaMulta", e.target.value)} placeholder="2.00" className="w-32" />
                     <p className="text-xs text-muted-foreground">Multa aplicada após o vencimento</p>
                   </div>
                 </div>
@@ -599,19 +599,19 @@ export default function ConfiguracaoBoleto() {
               <CardContent className="space-y-5">
                 <div className="grid grid-cols-3 gap-4">
                   <div className="space-y-1.5">
-                    <Label>Nº Sequencial do Arquivo</Label>
-                    <Input value={configGlobal?.numeroSequencialArquivo ?? 1} disabled className="bg-muted" />
+                    <Label htmlFor="campo-no-sequencial-do-arquivo">Nº Sequencial do Arquivo</Label>
+                    <Input id="campo-no-sequencial-do-arquivo" value={configGlobal?.numeroSequencialArquivo ?? 1} disabled className="bg-muted" />
                     <p className="text-xs text-muted-foreground">Incrementado automaticamente a cada remessa</p>
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Nome Arquivo</Label>
-                    <Input value={globalForm.padraoNomeArquivo} onChange={e => updateGlobal("padraoNomeArquivo", e.target.value)} placeholder="REMESSA_ddmmyyyy.rem" />
+                    <Label htmlFor="campo-nome-arquivo">Nome Arquivo</Label>
+                    <Input id="campo-nome-arquivo" value={globalForm.padraoNomeArquivo} onChange={e => updateGlobal("padraoNomeArquivo", e.target.value)} placeholder="REMESSA_ddmmyyyy.rem" />
                     <p className="text-xs text-muted-foreground">Use <code className="bg-muted px-1 rounded">ddmmyyyy</code> para data</p>
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Layout do Arquivo</Label>
+                    <Label htmlFor="campo-layout-do-arquivo">Layout do Arquivo</Label>
                     <Select value={globalForm.layoutArquivo} onValueChange={v => updateGlobal("layoutArquivo", v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectTrigger id="campo-layout-do-arquivo"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="CNAB240">CNAB240</SelectItem>
                         <SelectItem value="CNAB400">CNAB400</SelectItem>
@@ -756,7 +756,7 @@ export default function ConfiguracaoBoleto() {
                   <AlertCircle className="h-4 w-4 flex-shrink-0" />
                   <span className="text-sm font-semibold">Dados obrigatórios para o arquivo CNAB</span>
                 </div>
-                <p className="text-xs text-amber-600 dark:text-amber-500">
+                <p className="text-xs text-amber-700 dark:text-amber-500">
                   O CNPJ deve corresponder exatamente ao cadastro da conta no banco. O banco rejeita o arquivo se houver divergência.
                 </p>
                 <div className="grid grid-cols-2 gap-4">
@@ -771,12 +771,12 @@ export default function ConfiguracaoBoleto() {
                       className={!condForm.cnpjBeneficiario ? "border-amber-400 focus-visible:ring-amber-400" : ""}
                     />
                     {!condForm.cnpjBeneficiario && (
-                      <p className="text-xs text-amber-600">Campo obrigatório — sem ele o arquivo será rejeitado pelo banco</p>
+                      <p className="text-xs text-amber-700">Campo obrigatório — sem ele o arquivo será rejeitado pelo banco</p>
                     )}
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Nome Beneficiário</Label>
-                    <Input
+                    <Label htmlFor="campo-nome-beneficiario">Nome Beneficiário</Label>
+                    <Input id="campo-nome-beneficiario"
                       value={condForm.nomeBeneficiario}
                       onChange={e => updateCond("nomeBeneficiario", e.target.value)}
                       placeholder="Nome conforme cadastro no banco"
@@ -787,8 +787,8 @@ export default function ConfiguracaoBoleto() {
 
               {/* Endereço */}
               <div className="space-y-1.5">
-                <Label>Endereço Beneficiário</Label>
-                <Input
+                <Label htmlFor="campo-endereco-beneficiario">Endereço Beneficiário</Label>
+                <Input id="campo-endereco-beneficiario"
                   value={condForm.enderecoBeneficiario}
                   onChange={e => updateCond("enderecoBeneficiario", e.target.value)}
                   placeholder="Rua, número, complemento"
@@ -805,9 +805,9 @@ export default function ConfiguracaoBoleto() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <Label>Tipo de Chave</Label>
+                    <Label htmlFor="campo-tipo-de-chave">Tipo de Chave</Label>
                     <Select value={condForm.tipoChavePix} onValueChange={v => updateCond("tipoChavePix", v as CondForm["tipoChavePix"])}>
-                      <SelectTrigger><SelectValue placeholder="Selecione o tipo" /></SelectTrigger>
+                      <SelectTrigger id="campo-tipo-de-chave"><SelectValue placeholder="Selecione o tipo" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="CNPJ">CNPJ</SelectItem>
                         <SelectItem value="CPF">CPF</SelectItem>
@@ -818,8 +818,8 @@ export default function ConfiguracaoBoleto() {
                     </Select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Chave Pix</Label>
-                    <Input
+                    <Label htmlFor="campo-chave-pix">Chave Pix</Label>
+                    <Input id="campo-chave-pix"
                       value={condForm.chavePix}
                       onChange={e => updateCond("chavePix", e.target.value)}
                       placeholder={
@@ -833,7 +833,7 @@ export default function ConfiguracaoBoleto() {
                   </div>
                 </div>
                 {condForm.chavePix && (
-                  <p className="text-xs text-green-600">✓ Botão "Copiar Pix" ficará disponível nos boletos gerados</p>
+                  <p className="text-xs text-green-700">✓ Botão "Copiar Pix" ficará disponível nos boletos gerados</p>
                 )}
               </div>
 
@@ -848,12 +848,12 @@ export default function ConfiguracaoBoleto() {
                   </Label>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <Label>Valor</Label>
-                      <Input value={condForm.taxaCobrancaValor} onChange={e => updateCond("taxaCobrancaValor", e.target.value)} placeholder="3.50" />
+                      <Label htmlFor="campo-valor">Valor</Label>
+                      <Input id="campo-valor" value={condForm.taxaCobrancaValor} onChange={e => updateCond("taxaCobrancaValor", e.target.value)} placeholder="3.50" />
                     </div>
                     <div className="space-y-1.5">
-                      <Label>Percentual (%)</Label>
-                      <Input value={condForm.taxaCobrancaPercentual} onChange={e => updateCond("taxaCobrancaPercentual", e.target.value)} placeholder="0.00" />
+                      <Label htmlFor="campo-percentual">Percentual (%)</Label>
+                      <Input id="campo-percentual" value={condForm.taxaCobrancaPercentual} onChange={e => updateCond("taxaCobrancaPercentual", e.target.value)} placeholder="0.00" />
                     </div>
                   </div>
                 </div>
@@ -865,12 +865,12 @@ export default function ConfiguracaoBoleto() {
                   </Label>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <Label>Valor</Label>
-                      <Input value={condForm.despesaValor} onChange={e => updateCond("despesaValor", e.target.value)} placeholder="0.00" />
+                      <Label htmlFor="campo-valor-2">Valor</Label>
+                      <Input id="campo-valor-2" value={condForm.despesaValor} onChange={e => updateCond("despesaValor", e.target.value)} placeholder="0.00" />
                     </div>
                     <div className="space-y-1.5">
-                      <Label>Percentual (%)</Label>
-                      <Input value={condForm.despesaPercentual} onChange={e => updateCond("despesaPercentual", e.target.value)} placeholder="0.00" />
+                      <Label htmlFor="campo-percentual-2">Percentual (%)</Label>
+                      <Input id="campo-percentual-2" value={condForm.despesaPercentual} onChange={e => updateCond("despesaPercentual", e.target.value)} placeholder="0.00" />
                     </div>
                   </div>
                 </div>

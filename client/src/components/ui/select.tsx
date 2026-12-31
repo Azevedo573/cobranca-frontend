@@ -16,10 +16,14 @@ function SelectGroup({
   return <SelectPrimitive.Group data-slot="select-group" {...props} />;
 }
 
+/** id do texto visível do campo, usado como nome acessível quando não há rótulo. */
+const ValorDoCampoContext = React.createContext<string | undefined>(undefined);
+
 function SelectValue({
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Value>) {
-  return <SelectPrimitive.Value data-slot="select-value" {...props} />;
+  const idValor = React.useContext(ValorDoCampoContext);
+  return <SelectPrimitive.Value data-slot="select-value" id={idValor} {...props} />;
 }
 
 function SelectTrigger({
@@ -30,10 +34,17 @@ function SelectTrigger({
 }: React.ComponentProps<typeof SelectPrimitive.Trigger> & {
   size?: "sm" | "default";
 }) {
+  // Sem rótulo explícito (aria-label, aria-labelledby ou <Label htmlFor={id}>), o
+  // campo se nomeia pelo próprio texto visível (valor ou placeholder): o leitor de
+  // tela anuncia "Todos os status, caixa de seleção" em vez de um botão sem nome.
+  const idValor = React.useId();
+  const semRotulo = !props["aria-label"] && !props["aria-labelledby"] && !props.id;
   return (
+    <ValorDoCampoContext.Provider value={semRotulo ? idValor : undefined}>
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       data-size={size}
+      {...(semRotulo ? { "aria-labelledby": idValor } : {})}
       className={cn(
         "border-input data-[placeholder]:text-muted-foreground [&_svg:not([class*='text-'])]:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:bg-input/30 dark:hover:bg-input/50 flex w-fit items-center justify-between gap-2 rounded-md border bg-transparent px-3 py-2 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
@@ -45,6 +56,7 @@ function SelectTrigger({
         <ChevronDownIcon className="size-4 opacity-50" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
+    </ValorDoCampoContext.Provider>
   );
 }
 

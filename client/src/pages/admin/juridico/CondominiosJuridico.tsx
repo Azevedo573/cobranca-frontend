@@ -195,7 +195,7 @@ function CondominioCard({ cond, onClick }: CondominioCardProps) {
             <div>
               <p className="text-xs text-muted-foreground">Prazos urgentes</p>
               <p className={`text-sm font-semibold ${
-                temAlerta ? "text-red-500" : temUrgencia ? "text-amber-500" : ""
+                temAlerta ? "text-red-600" : temUrgencia ? "text-amber-700" : ""
               }`}>{cond.prazosUrgentes}</p>
             </div>
           </div>

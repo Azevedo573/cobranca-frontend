@@ -74,8 +74,8 @@ export function CalculadoraPrazo({
         <>
           <div className="grid grid-cols-3 gap-2">
             <div className="space-y-1 col-span-1">
-              <Label className="text-xs">Publicação</Label>
-              <Input
+              <Label htmlFor="campo-publicacao" className="text-xs">Publicação</Label>
+              <Input id="campo-publicacao"
                 type="date"
                 className="h-8"
                 value={value.dataPublicacao}
@@ -83,8 +83,8 @@ export function CalculadoraPrazo({
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Dias</Label>
-              <Input
+              <Label htmlFor="campo-dias" className="text-xs">Dias</Label>
+              <Input id="campo-dias"
                 type="number"
                 min={1}
                 max={365}
@@ -94,8 +94,8 @@ export function CalculadoraPrazo({
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Contagem</Label>
-              <select
+              <Label htmlFor="campo-contagem" className="text-xs">Contagem</Label>
+              <select id="campo-contagem"
                 className="h-8 w-full rounded-md border bg-background px-2 text-sm"
                 value={value.contagem}
                 onChange={e => set({ contagem: e.target.value as CalculoPrazoForm["contagem"] })}

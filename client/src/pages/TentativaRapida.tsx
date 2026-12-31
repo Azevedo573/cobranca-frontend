@@ -122,7 +122,7 @@ export default function TentativaRapida() {
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <Button variant="ghost" size="icon" onClick={() => navigate(getDashboardUrl())}>
+              <Button aria-label="Voltar" variant="ghost" size="icon" onClick={() => navigate(getDashboardUrl())}>
                 <ArrowLeft className="h-5 w-5" />
               </Button>
               <div>
@@ -135,7 +135,7 @@ export default function TentativaRapida() {
       </header>
 
       {/* Main Content */}
-      <main className="container mx-auto px-4 py-8 max-w-4xl">
+      <div className="container mx-auto px-4 py-8 max-w-4xl">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Seleção de Devedor */}
           <Card>
@@ -334,7 +334,7 @@ export default function TentativaRapida() {
             </CardContent>
           </Card>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

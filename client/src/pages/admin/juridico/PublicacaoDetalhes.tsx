@@ -183,7 +183,7 @@ function ProcessoVinculado({
     return (
       <Card className="border-dashed">
         <CardContent className="p-6 text-center">
-          <Link2 className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
+          <Link2 className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
           <p className="text-sm text-muted-foreground">Nenhum número de processo identificado</p>
           <p className="text-xs text-muted-foreground mt-1">O número CNJ não foi extraído desta publicação</p>
         </CardContent>
@@ -206,7 +206,7 @@ function ProcessoVinculado({
     return (
       <Card className="border-dashed">
         <CardContent className="p-6 text-center">
-          <AlertCircle className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
+          <AlertCircle className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
           <p className="text-sm font-medium text-muted-foreground">Processo não cadastrado</p>
           <p className="text-xs text-muted-foreground mt-1">
             O processo <span className="font-mono">{numeroProcesso}</span> não foi encontrado na base de dados.
@@ -276,7 +276,7 @@ function ProcessoVinculado({
           <Button
             variant="outline"
             size="sm"
-            className="h-7 text-xs gap-1 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10"
+            className="h-7 text-xs gap-1 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10"
             onClick={() => {
               const dataStr = pubData
                 ? (typeof pubData === "string" ? pubData.split("T")[0] : new Date(pubData).toISOString().split("T")[0])
@@ -359,13 +359,13 @@ function ProcessoVinculado({
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label>Data *</Label>
-            <Input type="date" value={formMov.data} onChange={(e) => setFormMov(p => ({ ...p, data: e.target.value }))} />
+            <Label htmlFor="campo-data">Data *</Label>
+            <Input id="campo-data" type="date" value={formMov.data} onChange={(e) => setFormMov(p => ({ ...p, data: e.target.value }))} />
           </div>
           <div className="space-y-1.5">
-            <Label>Tipo</Label>
+            <Label htmlFor="campo-tipo">Tipo</Label>
             <Select value={formMov.tipo} onValueChange={(v) => setFormMov(p => ({ ...p, tipo: v }))}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger id="campo-tipo"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {[
                   ["distribuicao","Distribuição"],["citacao","Citação"],["contestacao","Contestação"],
@@ -377,8 +377,8 @@ function ProcessoVinculado({
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label>Descrição *</Label>
-            <Textarea
+            <Label htmlFor="campo-descricao">Descrição *</Label>
+            <Textarea id="campo-descricao"
               value={formMov.descricao}
               onChange={(e) => setFormMov(p => ({ ...p, descricao: e.target.value }))}
               rows={5}
@@ -388,7 +388,7 @@ function ProcessoVinculado({
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => setModalMov(false)}>Cancelar</Button>
-          <Button onClick={handleRegistrarMov} disabled={addMovimentacao.isPending} className="bg-emerald-600 hover:bg-emerald-700 text-white">
+          <Button onClick={handleRegistrarMov} disabled={addMovimentacao.isPending} className="bg-emerald-700 hover:bg-emerald-800 text-white">
             {addMovimentacao.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <PlusCircle className="w-4 h-4 mr-1" />}
             Registrar Movimentação
           </Button>

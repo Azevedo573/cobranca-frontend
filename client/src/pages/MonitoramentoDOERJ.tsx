@@ -117,8 +117,8 @@ export default function MonitoramentoDOERJ() {
         {/* Filtros */}
         <Tabs value={filtroLida} onValueChange={(v) => { setFiltroLida(v as typeof filtroLida); setOffset(0); }}>
           <TabsList>
-            <TabsTrigger value="todas">Todas ({total})</TabsTrigger>
-            <TabsTrigger value="nao_lidas">
+            <TabsTrigger aria-controls={undefined} value="todas">Todas ({total})</TabsTrigger>
+            <TabsTrigger aria-controls={undefined} value="nao_lidas">
               Não lidas
               {(contador?.total ?? 0) > 0 && (
                 <Badge variant="destructive" className="ml-1.5 text-xs px-1.5 py-0">
@@ -126,7 +126,7 @@ export default function MonitoramentoDOERJ() {
                 </Badge>
               )}
             </TabsTrigger>
-            <TabsTrigger value="lidas">Lidas</TabsTrigger>
+            <TabsTrigger aria-controls={undefined} value="lidas">Lidas</TabsTrigger>
           </TabsList>
         </Tabs>
 
@@ -142,7 +142,7 @@ export default function MonitoramentoDOERJ() {
         ) : publicacoes.length === 0 ? (
           <Card>
             <CardContent className="pt-12 pb-12 text-center">
-              <Newspaper className="h-12 w-12 mx-auto text-muted-foreground/40 mb-3" />
+              <Newspaper className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
               <p className="text-muted-foreground font-medium">Nenhuma publicação encontrada</p>
               <p className="text-sm text-muted-foreground mt-1">
                 {filtroLida === "nao_lidas"

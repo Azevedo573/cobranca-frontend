@@ -18,7 +18,10 @@ export function useAuth(options?: UseAuthOptions) {
 
   const meQuery = trpc.auth.me.useQuery(undefined, {
     retry: false,
-    staleTime: 0,
+    // Várias partes da tela usam useAuth ao mesmo tempo: com staleTime 0, cada uma
+    // pedia /auth.me de novo. 30 s evita a repetição; ao voltar para a aba a
+    // sessão é sempre conferida (perfil revogado), e login/logout já atualizam o cache.
+    staleTime: 30_000,
     refetchOnWindowFocus: "always",
   });
 

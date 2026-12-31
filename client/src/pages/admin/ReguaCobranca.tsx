@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useConfirmar } from "@/components/ConfirmarProvider";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -196,6 +197,7 @@ function formToPayload(f: FormRegua) {
 // ─── Componente principal ───────────────────────────────────────────────────────
 
 export default function ReguaCobranca() {
+  const confirmar = useConfirmar();
   const utils = trpc.useUtils();
 
   const { data: reguas, isLoading } = trpc.regua.list.useQuery({});
@@ -341,18 +343,18 @@ export default function ReguaCobranca() {
       <TabsContent value="geral" className="space-y-4">
         <div className="grid gap-4">
           <div>
-            <Label>Nome da Régua *</Label>
-            <Input value={formRegua.nome} onChange={e => setFormRegua(p => ({ ...p, nome: e.target.value }))} placeholder="Ex: Cobrança Padrão 30 dias" />
+            <Label htmlFor="campo-nome-da-regua">Nome da Régua *</Label>
+            <Input id="campo-nome-da-regua" value={formRegua.nome} onChange={e => setFormRegua(p => ({ ...p, nome: e.target.value }))} placeholder="Ex: Cobrança Padrão 30 dias" />
           </div>
           <div>
-            <Label>Descrição</Label>
-            <Textarea value={formRegua.descricao} onChange={e => setFormRegua(p => ({ ...p, descricao: e.target.value }))} placeholder="Descreva o objetivo desta régua..." rows={2} />
+            <Label htmlFor="campo-descricao">Descrição</Label>
+            <Textarea id="campo-descricao" value={formRegua.descricao} onChange={e => setFormRegua(p => ({ ...p, descricao: e.target.value }))} placeholder="Descreva o objetivo desta régua..." rows={2} />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <Label>Tipo de Cobrança</Label>
+              <Label htmlFor="campo-tipo-de-cobranca">Tipo de Cobrança</Label>
               <Select value={formRegua.tipoCobranca} onValueChange={v => setFormRegua(p => ({ ...p, tipoCobranca: v }))}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger id="campo-tipo-de-cobranca"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="todos">Todos os tipos</SelectItem>
                   <SelectItem value="condominio">Cota Condominial</SelectItem>
@@ -365,14 +367,14 @@ export default function ReguaCobranca() {
               </Select>
             </div>
             <div>
-              <Label>Prioridade</Label>
-              <Input type="number" min={0} max={100} value={formRegua.prioridade} onChange={e => setFormRegua(p => ({ ...p, prioridade: Number(e.target.value) }))} />
+              <Label htmlFor="campo-prioridade">Prioridade</Label>
+              <Input id="campo-prioridade" type="number" min={0} max={100} value={formRegua.prioridade} onChange={e => setFormRegua(p => ({ ...p, prioridade: Number(e.target.value) }))} />
               <p className="text-xs text-muted-foreground mt-1">Maior valor = mais prioritária quando houver conflito</p>
             </div>
           </div>
           <div>
-            <Label>Intervalo mínimo entre contatos (dias)</Label>
-            <Input type="number" min={0} value={formRegua.intervaloMinimoContatos} onChange={e => setFormRegua(p => ({ ...p, intervaloMinimoContatos: Number(e.target.value) }))} />
+            <Label htmlFor="campo-intervalo-minimo-entre-contato">Intervalo mínimo entre contatos (dias)</Label>
+            <Input id="campo-intervalo-minimo-entre-contato" type="number" min={0} value={formRegua.intervaloMinimoContatos} onChange={e => setFormRegua(p => ({ ...p, intervaloMinimoContatos: Number(e.target.value) }))} />
           </div>
           <div className="flex items-center gap-2">
             <Switch checked={formRegua.ativa} onCheckedChange={v => setFormRegua(p => ({ ...p, ativa: v }))} />
@@ -447,14 +449,14 @@ export default function ReguaCobranca() {
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <Label>Dias de atraso mínimo</Label>
-            <Input type="number" min={0} placeholder="Sem mínimo"
+            <Label htmlFor="campo-dias-de-atraso-minimo">Dias de atraso mínimo</Label>
+            <Input id="campo-dias-de-atraso-minimo" type="number" min={0} placeholder="Sem mínimo"
               value={formRegua.criterios.diasAtrasoMin ?? ""}
               onChange={e => setFormRegua(p => ({ ...p, criterios: { ...p.criterios, diasAtrasoMin: e.target.value ? Number(e.target.value) : null } }))} />
           </div>
           <div>
-            <Label>Dias de atraso máximo</Label>
-            <Input type="number" min={0} placeholder="Sem máximo"
+            <Label htmlFor="campo-dias-de-atraso-maximo">Dias de atraso máximo</Label>
+            <Input id="campo-dias-de-atraso-maximo" type="number" min={0} placeholder="Sem máximo"
               value={formRegua.criterios.diasAtrasoMax ?? ""}
               onChange={e => setFormRegua(p => ({ ...p, criterios: { ...p.criterios, diasAtrasoMax: e.target.value ? Number(e.target.value) : null } }))} />
           </div>
@@ -495,8 +497,8 @@ export default function ReguaCobranca() {
               <p className="text-sm font-medium">Não disparar se houver contato recente</p>
               {formRegua.regrasBloqueio.naoDisparar_seContatoRecente && (
                 <div className="mt-2 flex items-center gap-2">
-                  <Label className="text-xs">Intervalo (dias):</Label>
-                  <Input type="number" min={1} className="w-24 h-7 text-sm"
+                  <Label htmlFor="campo-intervalo-dias" className="text-xs">Intervalo (dias):</Label>
+                  <Input id="campo-intervalo-dias" type="number" min={1} className="w-24 h-7 text-sm"
                     value={formRegua.regrasBloqueio.diasIntervaloBloqueio}
                     onChange={e => setFormRegua(p => ({ ...p, regrasBloqueio: { ...p.regrasBloqueio, diasIntervaloBloqueio: Number(e.target.value) } }))} />
                 </div>
@@ -631,8 +633,8 @@ export default function ReguaCobranca() {
                       <label className="flex items-center gap-1.5 text-xs text-muted-foreground mr-1" title={(regua.ativa ?? 1) === 1 ? "Desativar régua" : "Ativar régua (passa a enviar na execução automática)"}>
                         <Switch checked={(regua.ativa ?? 1) === 1} disabled={alternarAtiva.isPending}
                           aria-label={(regua.ativa ?? 1) === 1 ? "Desativar régua" : "Ativar régua"}
-                          onCheckedChange={v => {
-                            if (v && !confirm(`Ativar "${regua.nome}"? A partir da próxima execução automática os e-mails passam a ser enviados aos devedores. Recomendado: confira antes a prévia (▶).`)) return;
+                          onCheckedChange={async v => {
+                            if (v && !(await confirmar({ titulo: `Ativar "${regua.nome}"?`, descricao: "A partir da próxima execução automática os e-mails passam a ser enviados aos devedores. Confira antes a prévia (▶).", acao: "Ativar régua" }))) return;
                             alternarAtiva.mutate({ id: regua.id, ativa: v ? 1 : 0 });
                           }} />
                         {(regua.ativa ?? 1) === 1 ? "Ligada" : "Ligar"}
@@ -648,10 +650,10 @@ export default function ReguaCobranca() {
                         title="Prévia e execução">
                         <Play className="w-4 h-4 text-green-600" />
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => { if (confirm("Excluir esta régua?")) deleteRegua.mutate({ id: regua.id }); }} title="Excluir">
+                      <Button variant="ghost" size="sm" onClick={async () => { if (await confirmar({ titulo: "Excluir esta régua?", acao: "Excluir", destrutivo: true })) deleteRegua.mutate({ id: regua.id }); }} title="Excluir">
                         <Trash2 className="w-4 h-4 text-red-500" />
                       </Button>
-                      <Button variant="ghost" size="sm" onClick={() => setExpandedRegua(isExpanded ? null : regua.id)}>
+                      <Button variant="ghost" size="sm" aria-expanded={isExpanded} aria-label={isExpanded ? "Recolher etapas" : "Ver etapas"} onClick={() => setExpandedRegua(isExpanded ? null : regua.id)}>
                         {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                       </Button>
                     </div>
@@ -741,7 +743,7 @@ export default function ReguaCobranca() {
 
                                 {/* Indicador de loop */}
                                 {(pos.loopAtivo ?? 0) === 1 && (
-                                  <div className="mt-1 flex items-center justify-center gap-1 text-[10px] text-amber-600 font-medium">
+                                  <div className="mt-1 flex items-center justify-center gap-1 text-[10px] text-amber-700 font-medium">
                                     <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
                                     Loop
                                     {(pos.loopMaxRepeticoes ?? 0) > 0 && <span>×{pos.loopMaxRepeticoes}</span>}
@@ -749,7 +751,7 @@ export default function ReguaCobranca() {
                                 )}
                                 {/* Ações */}
                                 <div className="flex gap-0.5 mt-1">
-                                  <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => setShowEditPosicao(pos)}>
+                                  <Button aria-label="Editar" variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => setShowEditPosicao(pos)}>
                                     <Edit className="w-3 h-3" />
                                   </Button>
                                   {pos.tipoAcao === "email" && (
@@ -758,7 +760,7 @@ export default function ReguaCobranca() {
                                       <Send className="w-3 h-3 text-blue-600" />
                                     </Button>
                                   )}
-                                  <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => { if (confirm("Remover esta etapa?")) deletePosicao.mutate({ id: pos.id }); }}>
+                                  <Button aria-label="Excluir" variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={async () => { if (await confirmar({ titulo: "Remover esta etapa?", acao: "Remover", destrutivo: true })) deletePosicao.mutate({ id: pos.id }); }}>
                                     <Trash2 className="w-3 h-3 text-red-500" />
                                   </Button>
                                 </div>
@@ -768,7 +770,7 @@ export default function ReguaCobranca() {
 
                           {/* Botão de adicionar no final da linha */}
                           <div className="relative flex flex-col items-center w-20 px-2 z-10">
-                            <button
+                            <button aria-label="Adicionar etapa"
                               onClick={() => {
                                 setFormPosicao({ diasInadimplencia: 0, tipoAcao: "whatsapp", titulo: "", template: TEMPLATES_PADRAO.whatsapp, ativa: true, loopAtivo: false, loopAlvoPosicaoId: null, loopIntervaloDias: 7, loopMaxRepeticoes: 3 });
                                 setShowAddPosicao(regua.id);
@@ -836,14 +838,14 @@ export default function ReguaCobranca() {
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label>Título da Etapa *</Label>
-              <Input value={formPosicao.titulo} onChange={e => setFormPosicao(p => ({ ...p, titulo: e.target.value }))} placeholder="Ex: Aviso de Vencimento" />
+              <Label htmlFor="campo-titulo-da-etapa">Título da Etapa *</Label>
+              <Input id="campo-titulo-da-etapa" value={formPosicao.titulo} onChange={e => setFormPosicao(p => ({ ...p, titulo: e.target.value }))} placeholder="Ex: Aviso de Vencimento" />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label>Canal de Comunicação</Label>
+                <Label htmlFor="campo-canal-de-comunicacao">Canal de Comunicação</Label>
                 <Select value={formPosicao.tipoAcao} onValueChange={v => setFormPosicao(p => ({ ...p, tipoAcao: v, template: p.template || TEMPLATES_PADRAO[v] || "" }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="campo-canal-de-comunicacao"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {Object.entries(TIPO_ACAO_LABELS).map(([k, v]) => (
                       <SelectItem key={k} value={k}>{v.label}</SelectItem>
@@ -852,13 +854,13 @@ export default function ReguaCobranca() {
                 </Select>
               </div>
               <div>
-                <Label>Dias (negativo = antes, 0 = no dia, positivo = após vencimento)</Label>
-                <Input type="number" value={formPosicao.diasInadimplencia} onChange={e => setFormPosicao(p => ({ ...p, diasInadimplencia: Number(e.target.value) }))} />
+                <Label htmlFor="campo-dias-negativo-antes-0-no-dia-p">Dias (negativo = antes, 0 = no dia, positivo = após vencimento)</Label>
+                <Input id="campo-dias-negativo-antes-0-no-dia-p" type="number" value={formPosicao.diasInadimplencia} onChange={e => setFormPosicao(p => ({ ...p, diasInadimplencia: Number(e.target.value) }))} />
               </div>
             </div>
             <div>
-              <Label>Modelo de Mensagem</Label>
-              <Textarea value={formPosicao.template} onChange={e => setFormPosicao(p => ({ ...p, template: e.target.value }))} rows={6} placeholder="Use {{nome}}, {{valor}}, {{vencimento}}, {{dias_atraso}}, {{unidade}}, {{bloco}}, {{condominio}}" />
+              <Label htmlFor="campo-modelo-de-mensagem">Modelo de Mensagem</Label>
+              <Textarea id="campo-modelo-de-mensagem" value={formPosicao.template} onChange={e => setFormPosicao(p => ({ ...p, template: e.target.value }))} rows={6} placeholder="Use {{nome}}, {{valor}}, {{vencimento}}, {{dias_atraso}}, {{unidade}}, {{bloco}}, {{condominio}}" />
               <p className="text-xs text-muted-foreground mt-1">Variáveis: {"{{nome}}"}, {"{{valor}}"} (total), {"{{vencimento}}"} (mais antigo), {"{{dias_atraso}}"}, {"{{quantidade_debitos}}"}, {"{{lista_debitos}}"}, {"{{unidade}}"}, {"{{bloco}}"}, {"{{condominio}}"}, {"{{cpf_cnpj}}"}. O título da etapa é o assunto do e-mail; sem {"{{lista_debitos}}"}, a tabela de débitos é incluída ao final.</p>
             </div>
             <div className="flex items-center gap-2">
@@ -877,21 +879,21 @@ export default function ReguaCobranca() {
                   <p className="text-xs text-muted-foreground">Após executar esta etapa, o sistema retornará a uma etapa anterior e repetirá o fluxo.</p>
                   <div className="grid grid-cols-3 gap-3">
                     <div className="col-span-3">
-                      <Label className="text-xs">Retornar à etapa (ID da posição alvo)</Label>
-                      <Input type="number" placeholder="Deixe vazio para repetir esta mesma etapa"
+                      <Label htmlFor="campo-retornar-a-etapa-id-da-posicao" className="text-xs">Retornar à etapa (ID da posição alvo)</Label>
+                      <Input id="campo-retornar-a-etapa-id-da-posicao" type="number" placeholder="Deixe vazio para repetir esta mesma etapa"
                         value={formPosicao.loopAlvoPosicaoId ?? ""}
                         onChange={e => setFormPosicao(p => ({ ...p, loopAlvoPosicaoId: e.target.value ? Number(e.target.value) : null }))}
                       />
                       <p className="text-xs text-muted-foreground mt-1">Vazio = repete esta etapa. Informe o ID de outra etapa para voltar a ela.</p>
                     </div>
                     <div>
-                      <Label className="text-xs">Intervalo (dias)</Label>
-                      <Input type="number" min={1} value={formPosicao.loopIntervaloDias}
+                      <Label htmlFor="campo-intervalo-dias-2" className="text-xs">Intervalo (dias)</Label>
+                      <Input id="campo-intervalo-dias-2" type="number" min={1} value={formPosicao.loopIntervaloDias}
                         onChange={e => setFormPosicao(p => ({ ...p, loopIntervaloDias: Number(e.target.value) }))} />
                     </div>
                     <div>
-                      <Label className="text-xs">Máx. repetições</Label>
-                      <Input type="number" min={0} value={formPosicao.loopMaxRepeticoes}
+                      <Label htmlFor="campo-max-repeticoes" className="text-xs">Máx. repetições</Label>
+                      <Input id="campo-max-repeticoes" type="number" min={0} value={formPosicao.loopMaxRepeticoes}
                         onChange={e => setFormPosicao(p => ({ ...p, loopMaxRepeticoes: Number(e.target.value) }))} />
                       <p className="text-xs text-muted-foreground mt-1">0 = ilimitado</p>
                     </div>
@@ -921,14 +923,14 @@ export default function ReguaCobranca() {
           {showEditPosicao && (
             <div className="space-y-4">
               <div>
-                <Label>Título *</Label>
-                <Input value={showEditPosicao.titulo} onChange={e => setShowEditPosicao(p => p ? { ...p, titulo: e.target.value } : null)} />
+                <Label htmlFor="campo-titulo">Título *</Label>
+                <Input id="campo-titulo" value={showEditPosicao.titulo} onChange={e => setShowEditPosicao(p => p ? { ...p, titulo: e.target.value } : null)} />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label>Canal</Label>
+                  <Label htmlFor="campo-canal">Canal</Label>
                   <Select value={showEditPosicao.tipoAcao} onValueChange={v => setShowEditPosicao(p => p ? { ...p, tipoAcao: v } : null)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger id="campo-canal"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {Object.entries(TIPO_ACAO_LABELS).map(([k, v]) => (
                         <SelectItem key={k} value={k}>{v.label}</SelectItem>
@@ -937,13 +939,13 @@ export default function ReguaCobranca() {
                   </Select>
                 </div>
                 <div>
-                  <Label>Dias</Label>
-                  <Input type="number" value={showEditPosicao.diasInadimplencia} onChange={e => setShowEditPosicao(p => p ? { ...p, diasInadimplencia: Number(e.target.value) } : null)} />
+                  <Label htmlFor="campo-dias">Dias</Label>
+                  <Input id="campo-dias" type="number" value={showEditPosicao.diasInadimplencia} onChange={e => setShowEditPosicao(p => p ? { ...p, diasInadimplencia: Number(e.target.value) } : null)} />
                 </div>
               </div>
               <div>
-                <Label>Modelo de Mensagem</Label>
-                <Textarea value={showEditPosicao.template ?? ""} onChange={e => setShowEditPosicao(p => p ? { ...p, template: e.target.value } : null)} rows={6} />
+                <Label htmlFor="campo-modelo-de-mensagem-2">Modelo de Mensagem</Label>
+                <Textarea id="campo-modelo-de-mensagem-2" value={showEditPosicao.template ?? ""} onChange={e => setShowEditPosicao(p => p ? { ...p, template: e.target.value } : null)} rows={6} />
               </div>
               <div className="flex items-center gap-2">
                 <Switch checked={(showEditPosicao.ativa ?? 1) === 1} onCheckedChange={v => setShowEditPosicao(p => p ? { ...p, ativa: v ? 1 : 0 } : null)} />
@@ -964,23 +966,23 @@ export default function ReguaCobranca() {
                     <p className="text-xs text-muted-foreground">Após executar esta etapa, o sistema retornará a uma etapa anterior e repetirá o fluxo.</p>
                     <div className="grid grid-cols-3 gap-3">
                       <div className="col-span-3">
-                        <Label className="text-xs">Retornar à etapa (ID da posição alvo)</Label>
-                        <Input type="number" placeholder="Deixe vazio para repetir esta mesma etapa"
+                        <Label htmlFor="campo-retornar-a-etapa-id-da-posicao-2" className="text-xs">Retornar à etapa (ID da posição alvo)</Label>
+                        <Input id="campo-retornar-a-etapa-id-da-posicao-2" type="number" placeholder="Deixe vazio para repetir esta mesma etapa"
                           value={showEditPosicao.loopAlvoPosicaoId ?? ""}
                           onChange={e => setShowEditPosicao(p => p ? { ...p, loopAlvoPosicaoId: e.target.value ? Number(e.target.value) : null } : null)}
                         />
                         <p className="text-xs text-muted-foreground mt-1">Vazio = repete esta etapa. Informe o ID de outra etapa para voltar a ela.</p>
                       </div>
                       <div>
-                        <Label className="text-xs">Intervalo (dias)</Label>
-                        <Input type="number" min={1}
+                        <Label htmlFor="campo-intervalo-dias-3" className="text-xs">Intervalo (dias)</Label>
+                        <Input id="campo-intervalo-dias-3" type="number" min={1}
                           value={showEditPosicao.loopIntervaloDias ?? 7}
                           onChange={e => setShowEditPosicao(p => p ? { ...p, loopIntervaloDias: Number(e.target.value) } : null)}
                         />
                       </div>
                       <div>
-                        <Label className="text-xs">Máx. repetições</Label>
-                        <Input type="number" min={0}
+                        <Label htmlFor="campo-max-repeticoes-2" className="text-xs">Máx. repetições</Label>
+                        <Input id="campo-max-repeticoes-2" type="number" min={0}
                           value={showEditPosicao.loopMaxRepeticoes ?? 3}
                           onChange={e => setShowEditPosicao(p => p ? { ...p, loopMaxRepeticoes: Number(e.target.value) } : null)}
                         />

@@ -260,8 +260,8 @@ function MinhasTarefasJuridico() {
               }}
             >
               <TabsList>
-                <TabsTrigger value="minhas">Minhas Tarefas</TabsTrigger>
-                {canManage && <TabsTrigger value="equipe">Equipe</TabsTrigger>}
+                <TabsTrigger aria-controls={undefined} value="minhas">Minhas Tarefas</TabsTrigger>
+                {canManage && <TabsTrigger aria-controls={undefined} value="equipe">Equipe</TabsTrigger>}
               </TabsList>
             </Tabs>
             <div className="flex items-center gap-2">
@@ -528,7 +528,7 @@ function MinhasTarefasJuridico() {
             <>
               {!filtradas.length && (
                 <div className="rounded-xl border border-dashed border-border bg-card p-8 text-center">
-                  <ListTodo className="mx-auto mb-2 h-8 w-8 text-muted-foreground/50" />
+                  <ListTodo className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
                   <h2 className="text-sm font-semibold text-foreground">
                     Nenhuma tarefa neste recorte
                   </h2>

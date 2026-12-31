@@ -38,9 +38,9 @@ function formatCurrency(v: number) {
 function getPrioridadeBadge(score: number | null) {
   const s = score ?? 0;
   if (s >= 80) return <Badge className="bg-red-600 text-white text-xs">URGENTE</Badge>;
-  if (s >= 60) return <Badge className="bg-orange-500 text-white text-xs">ALTA</Badge>;
+  if (s >= 60) return <Badge className="bg-orange-700 text-white text-xs">ALTA</Badge>;
   if (s >= 40) return <Badge className="bg-yellow-500 text-white text-xs">MÉDIA</Badge>;
-  return <Badge className="bg-gray-400 text-white text-xs">BAIXA</Badge>;
+  return <Badge className="bg-gray-500 text-white text-xs">BAIXA</Badge>;
 }
 
 export default function CobrancaAtiva() {
@@ -314,7 +314,7 @@ export default function CobrancaAtiva() {
                         href={`https://wa.me/55${devedorDetalhes.devedor.phone.replace(/\D/g, "")}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-1.5 text-sm text-green-600 hover:underline"
+                        className="flex items-center gap-1.5 text-sm text-green-700 hover:underline"
                       >
                         <MessageSquare className="h-3.5 w-3.5" />
                         WhatsApp

@@ -288,7 +288,7 @@ function ImageUploadField({
           <div className="flex-1 min-w-0">
             <p className="text-xs text-muted-foreground truncate">{value.split("/").pop()}</p>
           </div>
-          <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={onRemove}>
+          <Button aria-label="Excluir" size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={onRemove}>
             <Trash2 className="h-4 w-4" />
           </Button>
         </div>
@@ -469,7 +469,7 @@ function AnexosPanel({ modeloId, isEdicao }: { modeloId: number | null; isEdicao
                     </p>
                   )}
                 </div>
-                <button type="button" className="text-destructive hover:text-destructive/80 shrink-0" onClick={() => removeAnexoMutation.mutate({ id: anexo.id })}>
+                <button aria-label="Excluir" type="button" className="text-destructive hover:text-destructive/80 shrink-0" onClick={() => removeAnexoMutation.mutate({ id: anexo.id })}>
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -828,9 +828,9 @@ export default function ModeloEditor() { const [, params] = useRoute("/modelos-d
                   {logoUrl && (
                     <div className="space-y-3">
                       <div className="space-y-1.5">
-                        <Label className="text-xs">Posição vertical</Label>
+                        <Label htmlFor="campo-posicao-vertical" className="text-xs">Posição vertical</Label>
                         <Select value={logoPosicaoVertical} onValueChange={(v) => setLogoPosicaoVertical(v as any)}>
-                          <SelectTrigger className="h-8 text-xs">
+                          <SelectTrigger id="campo-posicao-vertical" className="h-8 text-xs">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -840,9 +840,9 @@ export default function ModeloEditor() { const [, params] = useRoute("/modelos-d
                         </Select>
                       </div>
                       <div className="space-y-1.5">
-                        <Label className="text-xs">Alinhamento horizontal</Label>
+                        <Label htmlFor="campo-alinhamento-horizontal" className="text-xs">Alinhamento horizontal</Label>
                         <Select value={logoAlinhamento} onValueChange={(v) => setLogoAlinhamento(v as any)}>
-                          <SelectTrigger className="h-8 text-xs">
+                          <SelectTrigger id="campo-alinhamento-horizontal" className="h-8 text-xs">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -883,9 +883,9 @@ export default function ModeloEditor() { const [, params] = useRoute("/modelos-d
                   {marcaDaguaUrl && (
                     <div className="space-y-3">
                       <div className="space-y-1.5">
-                        <Label className="text-xs">Posição</Label>
+                        <Label htmlFor="campo-posicao" className="text-xs">Posição</Label>
                         <Select value={marcaDaguaPosicao} onValueChange={(v) => setMarcaDaguaPosicao(v as any)}>
-                          <SelectTrigger className="h-8 text-xs">
+                          <SelectTrigger id="campo-posicao" className="h-8 text-xs">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>

@@ -1,4 +1,5 @@
 import { BtgBoletoParcela } from "@/components/btg/BtgBoletoParcela";
+import { AvisoIntegracaoBtg } from "@/components/btg/AvisoIntegracaoBtg";
 import { useEffect, useMemo, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
@@ -459,7 +460,7 @@ export default function BTGRemessas() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {erroRemessas ? <Alert variant="destructive"><AlertDescription>{erroRemessas.message}<Button size="sm" variant="outline" className="mt-2" onClick={() => void refetchRemessas()}>Tentar novamente</Button></AlertDescription></Alert> : carregandoRemessas ? (
+          {erroRemessas ? <AvisoIntegracaoBtg erro={erroRemessas} onTentarDeNovo={() => void refetchRemessas()} /> : carregandoRemessas ? (
             <div className="flex justify-center py-10">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             </div>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useConfirmar } from "@/components/ConfirmarProvider";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
@@ -45,6 +46,7 @@ const NOME_MODELO: Record<Modelo, string> = {
 const formVazio: Form = { nome: NOME_MODELO.boleto_cpf, descricao: "", instanciaId: "todas", gatilho: "primeira_mensagem", palavraChave: "", modelo: "boleto_cpf" };
 
 export default function FluxosAtendimento() {
+  const confirmar = useConfirmar();
   const utils = trpc.useUtils();
   const { data: fluxos = [], isLoading } = trpc.fluxos.listar.useQuery();
   const { data: instancias = [] } = trpc.fluxos.listarInstancias.useQuery();
@@ -147,7 +149,7 @@ export default function FluxosAtendimento() {
                 <div className="flex-1 min-w-[220px]">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="font-semibold">{f.nome}</h3>
-                    <Badge variant={f.ativo ? "default" : "secondary"} className={f.ativo ? "bg-green-600" : ""}>{f.ativo ? "Ligado" : "Desligado"}</Badge>
+                    <Badge variant={f.ativo ? "default" : "secondary"} className={f.ativo ? "bg-green-700" : ""}>{f.ativo ? "Ligado" : "Desligado"}</Badge>
                     {f.sessoesAtivas > 0 && <Badge variant="outline">{f.sessoesAtivas} conversa(s) em andamento</Badge>}
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">
@@ -170,7 +172,7 @@ export default function FluxosAtendimento() {
                   </Button>
                   <Button
                     variant="ghost" size="icon" className="h-8 w-8 text-destructive" aria-label="Excluir fluxo"
-                    onClick={() => { if (confirm(`Excluir o fluxo "${f.nome}"? Conversas em andamento com este fluxo serão encerradas.`)) excluir.mutate({ id: f.id }); }}
+                    onClick={async () => { if (await confirmar({ titulo: `Excluir o fluxo "${f.nome}"?`, descricao: "Conversas em andamento com este fluxo serão encerradas.", acao: "Excluir", destrutivo: true })) excluir.mutate({ id: f.id }); }}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -213,17 +215,17 @@ export default function FluxosAtendimento() {
                 </div>
               )}
               <div className="space-y-1.5">
-                <Label>Nome</Label>
-                <Input value={form.nome} maxLength={100} onChange={(e) => setForm({ ...form, nome: e.target.value })} />
+                <Label htmlFor="campo-nome">Nome</Label>
+                <Input id="campo-nome" value={form.nome} maxLength={100} onChange={(e) => setForm({ ...form, nome: e.target.value })} />
               </div>
               <div className="space-y-1.5">
-                <Label>Descrição (opcional)</Label>
-                <Textarea rows={2} value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} />
+                <Label htmlFor="campo-descricao-opcional">Descrição (opcional)</Label>
+                <Textarea id="campo-descricao-opcional" rows={2} value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} />
               </div>
               <div className="space-y-1.5">
-                <Label>Instância de WhatsApp</Label>
+                <Label htmlFor="campo-instancia-de-whatsapp">Instância de WhatsApp</Label>
                 <Select value={form.instanciaId} onValueChange={(v) => setForm({ ...form, instanciaId: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="campo-instancia-de-whatsapp"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="todas">Todas as instâncias</SelectItem>
                     {(instancias as any[]).map((i) => <SelectItem key={i.id} value={String(i.id)}>{i.nome}</SelectItem>)}
@@ -231,9 +233,9 @@ export default function FluxosAtendimento() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label>Quando começa</Label>
+                <Label htmlFor="campo-quando-comeca">Quando começa</Label>
                 <Select value={form.gatilho} onValueChange={(v) => setForm({ ...form, gatilho: v as Form["gatilho"] })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="campo-quando-comeca"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="primeira_mensagem">Em qualquer mensagem nova</SelectItem>
                     <SelectItem value="palavra_chave">Só quando a mensagem tiver uma palavra</SelectItem>

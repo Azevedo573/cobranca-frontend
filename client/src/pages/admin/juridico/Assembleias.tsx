@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useConfirmar } from "@/components/ConfirmarProvider";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -113,9 +114,9 @@ function ModalAssembleia({ open, onClose, assembleia }: {
         </DialogHeader>
         <div className="grid grid-cols-2 gap-4 py-2">
           <div className="col-span-2">
-            <Label>Condomínio</Label>
+            <Label htmlFor="campo-condominio">Condomínio</Label>
             <Select value={form.condominioId} onValueChange={v => setForm(f => ({ ...f, condominioId: v }))}>
-              <SelectTrigger className="overflow-hidden">
+              <SelectTrigger id="campo-condominio" className="overflow-hidden">
                 <span className="truncate block max-w-full">
                   <SelectValue placeholder="Selecione o condomínio" />
                 </span>
@@ -129,9 +130,9 @@ function ModalAssembleia({ open, onClose, assembleia }: {
             </Select>
           </div>
           <div>
-            <Label>Tipo *</Label>
+            <Label htmlFor="campo-tipo">Tipo *</Label>
             <Select value={form.tipo} onValueChange={v => setForm(f => ({ ...f, tipo: v }))}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger id="campo-tipo"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {Object.entries(TIPO_ASSEMBLEIA).map(([k, v]) => (
                   <SelectItem key={k} value={k}>{v.label}</SelectItem>
@@ -140,17 +141,17 @@ function ModalAssembleia({ open, onClose, assembleia }: {
             </Select>
           </div>
           <div>
-            <Label>Data *</Label>
-            <Input type="date" value={form.data} onChange={e => setForm(f => ({ ...f, data: e.target.value }))} />
+            <Label htmlFor="campo-data">Data *</Label>
+            <Input id="campo-data" type="date" value={form.data} onChange={e => setForm(f => ({ ...f, data: e.target.value }))} />
           </div>
           <div>
-            <Label>Horário *</Label>
-            <Input type="time" value={form.hora} onChange={e => setForm(f => ({ ...f, hora: e.target.value }))} />
+            <Label htmlFor="campo-horario">Horário *</Label>
+            <Input id="campo-horario" type="time" value={form.hora} onChange={e => setForm(f => ({ ...f, hora: e.target.value }))} />
           </div>
           <div>
-            <Label>Advogado Responsável</Label>
+            <Label htmlFor="campo-advogado-responsavel">Advogado Responsável</Label>
             <Select value={form.advogadoNome} onValueChange={v => setForm(f => ({ ...f, advogadoNome: v }))}>
-              <SelectTrigger><SelectValue placeholder="Selecione um advogado..." /></SelectTrigger>
+              <SelectTrigger id="campo-advogado-responsavel"><SelectValue placeholder="Selecione um advogado..." /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="__none__">Nenhum</SelectItem>
                 {advogados.map(adv => (
@@ -163,12 +164,12 @@ function ModalAssembleia({ open, onClose, assembleia }: {
             )}
           </div>
           <div className="col-span-2">
-            <Label>Local / Endereço</Label>
-            <Input placeholder="Salão de festas, endereço..." value={form.endereco} onChange={e => setForm(f => ({ ...f, endereco: e.target.value }))} />
+            <Label htmlFor="campo-local-endereco">Local / Endereço</Label>
+            <Input id="campo-local-endereco" placeholder="Salão de festas, endereço..." value={form.endereco} onChange={e => setForm(f => ({ ...f, endereco: e.target.value }))} />
           </div>
           <div className="col-span-2">
-            <Label>Pauta</Label>
-            <Textarea
+            <Label htmlFor="campo-pauta">Pauta</Label>
+            <Textarea id="campo-pauta"
               placeholder="Itens da pauta da assembleia..."
               rows={4}
               value={form.pauta}
@@ -215,12 +216,12 @@ function ModalAta({ open, onClose, assembleia }: { open: boolean; onClose: () =>
         </DialogHeader>
         <div className="space-y-4 py-2">
           <div>
-            <Label>Horas Gastas</Label>
-            <Input placeholder="Ex: 2h30min" value={horasGastas} onChange={e => setHorasGastas(e.target.value)} />
+            <Label htmlFor="campo-horas-gastas">Horas Gastas</Label>
+            <Input id="campo-horas-gastas" placeholder="Ex: 2h30min" value={horasGastas} onChange={e => setHorasGastas(e.target.value)} />
           </div>
           <div>
-            <Label>Ata da Assembleia</Label>
-            <Textarea
+            <Label htmlFor="campo-ata-da-assembleia">Ata da Assembleia</Label>
+            <Textarea id="campo-ata-da-assembleia"
               placeholder="Registre aqui o conteúdo da ata..."
               rows={8}
               value={ata}
@@ -228,8 +229,8 @@ function ModalAta({ open, onClose, assembleia }: { open: boolean; onClose: () =>
             />
           </div>
           <div>
-            <Label>Observações</Label>
-            <Textarea
+            <Label htmlFor="campo-observacoes">Observações</Label>
+            <Textarea id="campo-observacoes"
               placeholder="Observações adicionais..."
               rows={3}
               value={observacoes}
@@ -307,7 +308,7 @@ function CardAssembleia({ a, onEdit, onAta, onDelete }: {
               </div>
             )}
             {a.ata && (
-              <div className="mt-2 flex items-center gap-1 text-xs text-green-600">
+              <div className="mt-2 flex items-center gap-1 text-xs text-green-700">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 Ata registrada
                 {a.horasGastas && ` · ${a.horasGastas}`}
@@ -320,10 +321,10 @@ function CardAssembleia({ a, onEdit, onAta, onDelete }: {
                 <FileText className="h-3 w-3 mr-1" />Ata
               </Button>
             )}
-            <Button size="sm" variant="ghost" className="h-7" onClick={onEdit}>
+            <Button aria-label="Editar" size="sm" variant="ghost" className="h-7" onClick={onEdit}>
               <Edit2 className="h-3.5 w-3.5" />
             </Button>
-            <Button size="sm" variant="ghost" className="h-7 text-red-500 hover:text-red-600" onClick={onDelete}>
+            <Button aria-label="Excluir" size="sm" variant="ghost" className="h-7 text-red-500 hover:text-red-600" onClick={onDelete}>
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
           </div>
@@ -336,6 +337,7 @@ function CardAssembleia({ a, onEdit, onAta, onDelete }: {
 // ─── Página Principal ─────────────────────────────────────────────────────────
 
 export default function Assembleias() {
+  const confirmar = useConfirmar();
   const [modalAberto, setModalAberto] = useState(false);
   const [modalAta, setModalAta] = useState<any>(null);
   const [editando, setEditando] = useState<any>(null);
@@ -380,8 +382,8 @@ export default function Assembleias() {
             a={a}
             onEdit={() => setEditando(a)}
             onAta={() => setModalAta(a)}
-            onDelete={() => {
-              if (confirm("Excluir esta assembleia?")) deleteMutation.mutate({ id: a.id });
+            onDelete={async () => {
+              if (await confirmar({ titulo: "Excluir esta assembleia?", acao: "Excluir", destrutivo: true })) deleteMutation.mutate({ id: a.id });
             }}
           />
         ))}

@@ -299,20 +299,20 @@ export default function CanvasEditor({ elements, onChange, variaveisDisponiveis 
             {/* Posição e tamanho */}
             <div className="grid grid-cols-2 gap-1.5">
               <div>
-                <Label className="text-[10px]">X</Label>
-                <Input type="number" value={Math.round(selectedEl.x)} className="h-7 text-xs" onChange={e => updateEl(selectedEl.id, { x: Number(e.target.value) })} />
+                <Label htmlFor="campo-x" className="text-[10px]">X</Label>
+                <Input id="campo-x" type="number" value={Math.round(selectedEl.x)} className="h-7 text-xs" onChange={e => updateEl(selectedEl.id, { x: Number(e.target.value) })} />
               </div>
               <div>
-                <Label className="text-[10px]">Y</Label>
-                <Input type="number" value={Math.round(selectedEl.y)} className="h-7 text-xs" onChange={e => updateEl(selectedEl.id, { y: Number(e.target.value) })} />
+                <Label htmlFor="campo-y" className="text-[10px]">Y</Label>
+                <Input id="campo-y" type="number" value={Math.round(selectedEl.y)} className="h-7 text-xs" onChange={e => updateEl(selectedEl.id, { y: Number(e.target.value) })} />
               </div>
               <div>
-                <Label className="text-[10px]">Largura</Label>
-                <Input type="number" value={Math.round(selectedEl.width)} className="h-7 text-xs" onChange={e => updateEl(selectedEl.id, { width: Number(e.target.value) })} />
+                <Label htmlFor="campo-largura" className="text-[10px]">Largura</Label>
+                <Input id="campo-largura" type="number" value={Math.round(selectedEl.width)} className="h-7 text-xs" onChange={e => updateEl(selectedEl.id, { width: Number(e.target.value) })} />
               </div>
               <div>
-                <Label className="text-[10px]">Altura</Label>
-                <Input type="number" value={Math.round(selectedEl.height)} className="h-7 text-xs" onChange={e => updateEl(selectedEl.id, { height: Number(e.target.value) })} />
+                <Label htmlFor="campo-altura" className="text-[10px]">Altura</Label>
+                <Input id="campo-altura" type="number" value={Math.round(selectedEl.height)} className="h-7 text-xs" onChange={e => updateEl(selectedEl.id, { height: Number(e.target.value) })} />
               </div>
             </div>
 
@@ -322,16 +322,16 @@ export default function CanvasEditor({ elements, onChange, variaveisDisponiveis 
             {selectedEl.type === "text" && (
               <>
                 <div>
-                  <Label className="text-[10px]">Texto</Label>
-                  <textarea
+                  <Label htmlFor="campo-texto" className="text-[10px]">Texto</Label>
+                  <textarea id="campo-texto"
                     className="w-full border rounded p-1 text-xs resize-none h-16 mt-0.5"
                     value={selectedEl.text ?? ""}
                     onChange={e => updateEl(selectedEl.id, { text: e.target.value })}
                   />
                 </div>
                 <div>
-                  <Label className="text-[10px]">Tamanho da fonte</Label>
-                  <Input type="number" value={selectedEl.fontSize ?? 14} className="h-7 text-xs" onChange={e => updateEl(selectedEl.id, { fontSize: Number(e.target.value) })} />
+                  <Label htmlFor="campo-tamanho-da-fonte" className="text-[10px]">Tamanho da fonte</Label>
+                  <Input id="campo-tamanho-da-fonte" type="number" value={selectedEl.fontSize ?? 14} className="h-7 text-xs" onChange={e => updateEl(selectedEl.id, { fontSize: Number(e.target.value) })} />
                 </div>
                 <div className="flex gap-1">
                   <button
@@ -415,14 +415,14 @@ export default function CanvasEditor({ elements, onChange, variaveisDisponiveis 
 
             {(selectedEl.type === "rect") && (
               <div>
-                <Label className="text-[10px]">Arredondamento</Label>
-                <Input type="number" value={selectedEl.borderRadius ?? 0} className="h-7 text-xs" onChange={e => updateEl(selectedEl.id, { borderRadius: Number(e.target.value) })} />
+                <Label htmlFor="campo-arredondamento" className="text-[10px]">Arredondamento</Label>
+                <Input id="campo-arredondamento" type="number" value={selectedEl.borderRadius ?? 0} className="h-7 text-xs" onChange={e => updateEl(selectedEl.id, { borderRadius: Number(e.target.value) })} />
               </div>
             )}
 
             <div>
-              <Label className="text-[10px]">Opacidade (%)</Label>
-              <Input type="number" min={0} max={100} value={Math.round((selectedEl.opacity ?? 1) * 100)} className="h-7 text-xs" onChange={e => updateEl(selectedEl.id, { opacity: Number(e.target.value) / 100 })} />
+              <Label htmlFor="campo-opacidade" className="text-[10px]">Opacidade (%)</Label>
+              <Input id="campo-opacidade" type="number" min={0} max={100} value={Math.round((selectedEl.opacity ?? 1) * 100)} className="h-7 text-xs" onChange={e => updateEl(selectedEl.id, { opacity: Number(e.target.value) / 100 })} />
             </div>
 
             <Separator />

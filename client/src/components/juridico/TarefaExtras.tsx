@@ -71,7 +71,7 @@ export function TarefaExtras({ tarefa, podeEditar }: { tarefa: TarefaTrabalho; p
                 maxLength={30}
                 onChange={e => setNovaEtiqueta(e.target.value)}
               />
-              <Button type="submit" size="sm" variant="ghost" className="h-7 w-7 p-0" disabled={ocupado || !novaEtiqueta.trim()}>
+              <Button aria-label="Adicionar" type="submit" size="sm" variant="ghost" className="h-7 w-7 p-0" disabled={ocupado || !novaEtiqueta.trim()}>
                 <Plus className="h-3.5 w-3.5" />
               </Button>
             </form>

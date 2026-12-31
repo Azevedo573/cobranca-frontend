@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
+import { useConfirmar } from "@/components/ConfirmarProvider";
 import { AbaTarefas } from "@/components/AbaTarefas";
 import { PrioridadeBadge, PRIORIDADE_CONFIG } from "@/components/PrioridadeBadge";
 import { Link } from "wouter";
@@ -246,7 +247,7 @@ function EditorDescricao({ value, onSave }: { value: string; onSave: (html: stri
           <p className="text-sm text-muted-foreground italic">Clique para adicionar uma descrição...</p>
         )}
         {!editing && (
-          <p className="text-xs text-muted-foreground/50 mt-1 opacity-0 group-hover:opacity-100 transition-opacity">
+          <p className="text-xs text-muted-foreground mt-1 opacity-0 group-hover:opacity-100 transition-opacity">
             Clique para editar
           </p>
         )}
@@ -398,6 +399,7 @@ interface UploadItem {
 }
 
 function AbaAnexos({ demandaId }: { demandaId: number }) {
+  const confirmar = useConfirmar();
   const utils = trpc.useUtils();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -526,7 +528,7 @@ function AbaAnexos({ demandaId }: { demandaId: number }) {
           onChange={e => handleFiles(e.target.files)}
         />
         <div className="flex flex-col items-center gap-2">
-          <Upload className={`h-8 w-8 ${isDragging ? "text-primary" : "text-muted-foreground/50"} transition-colors`} />
+          <Upload className={`h-8 w-8 ${isDragging ? "text-primary" : "text-muted-foreground"} transition-colors`} />
           <p className="text-sm font-medium">
             {isDragging ? "Solte os arquivos aqui" : "Arraste arquivos aqui ou clique para selecionar"}
           </p>
@@ -561,7 +563,7 @@ function AbaAnexos({ demandaId }: { demandaId: number }) {
                 }`}
               />
               {item.status === "error" && item.error && (
-                <p className="text-xs text-red-500">{item.error}</p>
+                <p className="text-xs text-red-600">{item.error}</p>
               )}
             </div>
           ))}
@@ -622,7 +624,7 @@ function AbaAnexos({ demandaId }: { demandaId: number }) {
                   <button
                     className="h-6 w-6 rounded bg-background/90 border flex items-center justify-center hover:bg-red-50 hover:border-red-200 hover:text-red-500"
                     title="Remover"
-                    onClick={() => { if (confirm("Remover este anexo?")) deleteMutation.mutate({ id: anexo.id }); }}
+                    onClick={async () => { if (await confirmar({ titulo: "Remover este anexo?", acao: "Remover", destrutivo: true })) deleteMutation.mutate({ id: anexo.id }); }}
                   >
                     <Trash2 className="h-3 w-3" />
                   </button>
@@ -644,7 +646,7 @@ function AbaAnexos({ demandaId }: { demandaId: number }) {
             className="max-w-full max-h-full rounded-lg shadow-2xl"
             onClick={e => e.stopPropagation()}
           />
-          <button
+          <button aria-label="Fechar visualização"
             className="absolute top-4 right-4 h-8 w-8 rounded-full bg-white/20 flex items-center justify-center text-white hover:bg-white/30"
             onClick={() => setPreviewUrl(null)}
           >
@@ -665,6 +667,7 @@ interface ModalDemandaDetalhesProps {
 }
 
 export function ModalDemandaDetalhes({ demandaId, onClose, onDeleted }: ModalDemandaDetalhesProps) {
+  const confirmar = useConfirmar();
   const utils = trpc.useUtils();
   const [comentario, setComentario] = useState("");
   const [tipoComentario, setTipoComentario] = useState<"comentario" | "email" | "whatsapp" | "outro">("comentario");
@@ -763,7 +766,7 @@ export function ModalDemandaDetalhes({ demandaId, onClose, onDeleted }: ModalDem
                   <span className="text-xs font-mono text-muted-foreground">{d.numero}</span>
                   <PrioridadeBadge prioridade={d.prioridade} variant="pill" />
                   {atrasada && (
-                    <Badge variant="outline" className="text-xs text-red-500 border-red-200">
+                    <Badge variant="outline" className="text-xs text-red-600 border-red-200">
                       <AlertTriangle className="h-3 w-3 mr-1" />Em atraso
                     </Badge>
                   )}
@@ -779,8 +782,8 @@ export function ModalDemandaDetalhes({ demandaId, onClose, onDeleted }: ModalDem
                   variant="outline"
                   size="sm"
                   className="text-red-500 hover:text-red-600 hover:border-red-300"
-                  onClick={() => {
-                    if (confirm("Excluir esta demanda? Esta ação não pode ser desfeita.")) {
+                  onClick={async () => {
+                    if (await confirmar({ titulo: "Excluir esta demanda?", descricao: "Esta ação não pode ser desfeita.", acao: "Excluir", destrutivo: true })) {
                       deleteMutation.mutate({ id: demandaId! });
                     }
                   }}
@@ -1005,9 +1008,9 @@ export function ModalDemandaDetalhes({ demandaId, onClose, onDeleted }: ModalDem
                   <CardContent className="space-y-3">
                     {/* Prioridade */}
                     <div>
-                      <Label className="text-xs text-muted-foreground">Prioridade</Label>
+                      <Label htmlFor="campo-prioridade" className="text-xs text-muted-foreground">Prioridade</Label>
                       <Select value={d.prioridade} onValueChange={v => handleUpdate("prioridade", v)}>
-                        <SelectTrigger className="mt-0.5">
+                        <SelectTrigger id="campo-prioridade" className="mt-0.5">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>

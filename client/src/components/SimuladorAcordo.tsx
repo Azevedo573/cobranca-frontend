@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { toast } from "sonner";
 import { Link } from "wouter";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -90,7 +91,7 @@ export function SimuladorAcordo({
     const texto = gerarTextoAcordo(planoAcordo, devedorNome, condominioNome);
     navigator.clipboard.writeText(texto);
     setCopiado(true);
-    alert("Texto copiado! Proposta de acordo copiada para a área de transferência.");
+    toast.success("Proposta de acordo copiada para a área de transferência.");
     setTimeout(() => setCopiado(false), 2000);
   };
 
@@ -137,7 +138,7 @@ export function SimuladorAcordo({
             className={`mt-1 ${numeroParcelas >= maxParcelas ? 'border-amber-400 focus-visible:ring-amber-400' : ''}`}
           />
           {numeroParcelas >= maxParcelas ? (
-            <p className="text-xs text-amber-600 dark:text-amber-400 mt-1 font-medium">
+            <p className="text-xs text-amber-700 dark:text-amber-400 mt-1 font-medium">
               Limite máximo do condomínio: {maxParcelas}x
             </p>
           ) : (
@@ -173,7 +174,7 @@ export function SimuladorAcordo({
             onChange={(e) => {
               const valor = parseFloat(e.target.value || "0");
               if (valor > descontoMaximo) {
-                alert(`Desconto máximo permitido: ${descontoMaximo}%`);
+                toast.warning(`O desconto máximo permitido é ${descontoMaximo}%.`);
                 setPercentualDesconto(descontoMaximo);
               } else {
                 setPercentualDesconto(valor);

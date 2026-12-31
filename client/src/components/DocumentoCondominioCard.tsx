@@ -165,7 +165,7 @@ export function DocumentoCondominioCard({
         </button>
       )}
       {!url && !canUpload && (
-        <p className="text-xs text-amber-600 dark:text-amber-400">Salve o condomínio antes de enviar documentos.</p>
+        <p className="text-xs text-amber-700 dark:text-amber-400">Salve o condomínio antes de enviar documentos.</p>
       )}
       {progresso && <DocumentoUploadProgresso estado={progresso} />}
     </section>

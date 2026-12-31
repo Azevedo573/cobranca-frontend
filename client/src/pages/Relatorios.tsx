@@ -555,9 +555,9 @@ export default function Relatorios() {
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="space-y-1">
-                <Label className="text-xs font-medium">Condomínio</Label>
+                <Label htmlFor="campo-condominio" className="text-xs font-medium">Condomínio</Label>
                 <Select value={inadCondominioId || "todos"} onValueChange={v => { setInadCondominioId(v); setInadDevedorId(""); }}>
-                  <SelectTrigger className="h-9"><SelectValue placeholder="Todos os condomínios" /></SelectTrigger>
+                  <SelectTrigger id="campo-condominio" className="h-9"><SelectValue placeholder="Todos os condomínios" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="todos">Todos os condomínios</SelectItem>
                     {(listaCondominios as any[]).map((c: any) => (
@@ -567,9 +567,9 @@ export default function Relatorios() {
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-medium">Unidade</Label>
+                <Label htmlFor="campo-unidade" className="text-xs font-medium">Unidade</Label>
                 <Select value={inadDevedorId || "todos"} onValueChange={setInadDevedorId} disabled={!inadCondominioIdNum}>
-                  <SelectTrigger className="h-9"><SelectValue placeholder={inadCondominioIdNum ? "Todas as unidades" : "Selecione um condomínio"} /></SelectTrigger>
+                  <SelectTrigger id="campo-unidade" className="h-9"><SelectValue placeholder={inadCondominioIdNum ? "Todas as unidades" : "Selecione um condomínio"} /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="todos">Todas as unidades</SelectItem>
                     {(inadListaDevedores as any[]).map((d: any) => (
@@ -581,12 +581,12 @@ export default function Relatorios() {
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-medium">Data Início</Label>
-                <Input type="date" value={inadDataInicio} onChange={(e) => setInadDataInicio(e.target.value)} className="h-9" />
+                <Label htmlFor="campo-data-inicio" className="text-xs font-medium">Data Início</Label>
+                <Input id="campo-data-inicio" type="date" value={inadDataInicio} onChange={(e) => setInadDataInicio(e.target.value)} className="h-9" />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-medium">Data Fim</Label>
-                <Input type="date" value={inadDataFim} onChange={(e) => setInadDataFim(e.target.value)} className="h-9" />
+                <Label htmlFor="campo-data-fim" className="text-xs font-medium">Data Fim</Label>
+                <Input id="campo-data-fim" type="date" value={inadDataFim} onChange={(e) => setInadDataFim(e.target.value)} className="h-9" />
               </div>
             </div>
             {(inadCondominioId || inadDataInicio || inadDataFim) && (
@@ -644,7 +644,7 @@ export default function Relatorios() {
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-sm font-semibold">Filtros do Relatório de Inadimplência</CardTitle>
-                <Button variant="ghost" size="sm" onClick={() => setInadFiltrosAbertos(v => !v)} className="h-7 px-2">
+                <Button variant="ghost" size="sm" aria-expanded={inadFiltrosAbertos} aria-label={inadFiltrosAbertos ? "Ocultar filtros" : "Mostrar filtros"} onClick={() => setInadFiltrosAbertos(v => !v)} className="h-7 px-2">
                   <Filter className="h-3.5 w-3.5 mr-1" />
                   {inadFiltrosAbertos ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                 </Button>
@@ -858,9 +858,9 @@ export default function Relatorios() {
                                   <span className={`font-medium ${r.mesesAtraso > 12 ? "text-red-600" : r.mesesAtraso > 6 ? "text-orange-600" : "text-foreground"}`}>{r.mesesAtraso}</span>
                                 </TableCell>
                                 <TableCell className="text-xs text-right">{fmtBRL(r.valorOriginal ?? 0)}</TableCell>
-                                <TableCell className="text-xs text-right text-orange-600">{fmtBRL(r.juros)}</TableCell>
-                                <TableCell className="text-xs text-right text-orange-600">{fmtBRL(r.multa)}</TableCell>
-                                <TableCell className="text-xs text-right text-orange-600">{fmtBRL(r.correcao)}</TableCell>
+                                <TableCell className="text-xs text-right text-orange-700">{fmtBRL(r.juros)}</TableCell>
+                                <TableCell className="text-xs text-right text-orange-700">{fmtBRL(r.multa)}</TableCell>
+                                <TableCell className="text-xs text-right text-orange-700">{fmtBRL(r.correcao)}</TableCell>
                                 <TableCell className="text-xs text-right text-blue-600">{fmtBRL(r.honorarios)}</TableCell>
                                 <TableCell className="text-xs text-right">{fmtBRL(r.custas + r.custasGlobais)}</TableCell>
                                 <TableCell className="text-xs text-right">{fmtBRL(r.outrasDespesas)}</TableCell>
@@ -875,9 +875,9 @@ export default function Relatorios() {
                         <TableRow className="bg-yellow-50 border-t-2 font-bold">
                           <TableCell colSpan={5} className="text-xs font-bold">TOTAL GERAL</TableCell>
                           <TableCell className="text-xs text-right font-bold">{fmtBRL(dadosInad.totais.totalValorOriginal)}</TableCell>
-                          <TableCell className="text-xs text-right font-bold text-orange-600">{fmtBRL(dadosInad.totais.totalJuros)}</TableCell>
-                          <TableCell className="text-xs text-right font-bold text-orange-600">{fmtBRL(dadosInad.totais.totalMulta)}</TableCell>
-                          <TableCell className="text-xs text-right font-bold text-orange-600">{fmtBRL(dadosInad.totais.totalCorrecao)}</TableCell>
+                          <TableCell className="text-xs text-right font-bold text-orange-700">{fmtBRL(dadosInad.totais.totalJuros)}</TableCell>
+                          <TableCell className="text-xs text-right font-bold text-orange-700">{fmtBRL(dadosInad.totais.totalMulta)}</TableCell>
+                          <TableCell className="text-xs text-right font-bold text-orange-700">{fmtBRL(dadosInad.totais.totalCorrecao)}</TableCell>
                           <TableCell className="text-xs text-right font-bold text-blue-600">{fmtBRL(dadosInad.totais.totalHonorarios)}</TableCell>
                           <TableCell className="text-xs text-right font-bold">{fmtBRL(dadosInad.totais.totalCustas)}</TableCell>
                           <TableCell className="text-xs text-right font-bold">{fmtBRL(dadosInad.totais.totalOutras)}</TableCell>
@@ -903,7 +903,7 @@ export default function Relatorios() {
 
           {!loadingAcordos && dadosAcordos && dadosAcordos.acordos.length === 0 && (
             <div className="flex flex-col items-center justify-center py-16 text-center">
-              <FileText className="h-12 w-12 text-muted-foreground/40 mb-4" />
+              <FileText className="h-12 w-12 text-muted-foreground mb-4" />
               <p className="text-muted-foreground font-medium">Nenhum acordo encontrado no período</p>
             </div>
           )}
@@ -1211,8 +1211,8 @@ export default function Relatorios() {
                           <TableCell className="text-xs">{r.nomeCondominio}</TableCell>
                           <TableCell className="text-xs max-w-[140px] truncate">{r.descricao ?? "—"}</TableCell>
                           <TableCell className="text-xs">{fmtDate(r.dataVencimento)}</TableCell>
-                          <TableCell className="text-xs text-green-600">{fmtDate(r.dataPagamento)}</TableCell>
-                          <TableCell className="text-right text-xs font-semibold text-green-600">{fmtBRL(r.valorOriginal ?? 0)}</TableCell>
+                          <TableCell className="text-xs text-green-700">{fmtDate(r.dataPagamento)}</TableCell>
+                          <TableCell className="text-right text-xs font-semibold text-green-700">{fmtBRL(r.valorOriginal ?? 0)}</TableCell>
                         </TableRow>
                       ))}
                       {!dadosRecup?.rows.length && (
@@ -1237,9 +1237,9 @@ export default function Relatorios() {
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                 {/* 1. Condomínio */}
                 <div className="space-y-1">
-                  <Label className="text-xs">Condomínio</Label>
+                  <Label htmlFor="campo-condominio-2" className="text-xs">Condomínio</Label>
                   <Select value={prodCondominioId} onValueChange={(v) => { setProdCondominioId(v); setProdUnidade(""); }}>
-                    <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Todos os condomínios" /></SelectTrigger>
+                    <SelectTrigger id="campo-condominio-2" className="h-8 text-xs"><SelectValue placeholder="Todos os condomínios" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="todos">Todos os condomínios</SelectItem>
                       {listaCondominios.map((c: any) => (
@@ -1250,9 +1250,9 @@ export default function Relatorios() {
                 </div>
                 {/* 2. Unidade */}
                 <div className="space-y-1">
-                  <Label className="text-xs">Unidade</Label>
+                  <Label htmlFor="campo-unidade-2" className="text-xs">Unidade</Label>
                   <Select value={prodUnidade} onValueChange={setProdUnidade} disabled={listaUnidades.length === 0}>
-                    <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Todas as unidades" /></SelectTrigger>
+                    <SelectTrigger id="campo-unidade-2" className="h-8 text-xs"><SelectValue placeholder="Todas as unidades" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="todas">Todas as unidades</SelectItem>
                       {listaUnidades.map((u: string) => (
@@ -1305,9 +1305,9 @@ export default function Relatorios() {
                 </div>
                 {/* 6. Responsável */}
                 <div className="space-y-1">
-                  <Label className="text-xs">Responsável</Label>
+                  <Label htmlFor="campo-responsavel" className="text-xs">Responsável</Label>
                   <Select value={prodUserId} onValueChange={setProdUserId}>
-                    <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Todos os operadores" /></SelectTrigger>
+                    <SelectTrigger id="campo-responsavel" className="h-8 text-xs"><SelectValue placeholder="Todos os operadores" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="todos">Todos os operadores</SelectItem>
                       {listaOperadores.map((u: any) => (

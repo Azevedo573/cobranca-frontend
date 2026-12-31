@@ -91,7 +91,7 @@ export default function ColaboradorDashboard() {
           <CardContent className="pt-5 flex items-start gap-3">
             <AlertCircle className="h-5 w-5 text-amber-500 mt-0.5 shrink-0" />
             <div>
-              <p className="text-sm font-medium text-amber-600">Nenhum perfil atribuído</p>
+              <p className="text-sm font-medium text-amber-700">Nenhum perfil atribuído</p>
               <p className="text-xs text-muted-foreground mt-0.5">
                 Você ainda não possui um perfil de acesso configurado. Entre em contato com o administrador para que ele atribua um perfil ao seu usuário.
               </p>
@@ -281,7 +281,7 @@ export default function ColaboradorDashboard() {
       {!semPerfil && Object.keys(perms).length === 0 && (
         <Card className="border-dashed">
           <CardContent className="pt-8 pb-8 flex flex-col items-center gap-3 text-center">
-            <AlertCircle className="h-10 w-10 text-muted-foreground/30" />
+            <AlertCircle className="h-10 w-10 text-muted-foreground" />
             <p className="text-sm text-muted-foreground">
               Seu perfil não possui permissões configuradas ainda.
             </p>
